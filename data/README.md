@@ -32,7 +32,7 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 | `landmarks/stl.bin` | 551 designated sites — 454 from the city's register (city landmarks, National Historic Landmarks and National Register sites), 92 of the county's standing landmarks and 5 National Register sites in East St. Louis, one point per building where two registers list it | City of St. Louis `PDA/Historic_Landmarks/FeatureServer/3`, St. Louis County `County_Landmarks`, National Park Service National Register points |
 | `art/stl.bin` | 547 public-art points: the city's 28 murals and 519 OSM works | St. Louis Regional Arts Commission murals (`CDA/RAC_Murals/MapServer/14`) + **OpenStreetMap** |
 | `historic/stl.bin` | 125 historic districts (109 in the city, 16 in the county corridor) dissolved to 79 polygons; committed plainly, not in LFS | City of St. Louis `PDA/Historic_Districts/MapServer/0`, St. Louis County `County_Landmarks_-_Districts_and_Subdivisions` |
-| `buildings/stl.bin` | empty: no source is ingested yet | — |
+| `buildings/stl.bin` | 181,344 building footprints, each with its roof height and base elevation — 99,540 from the city's own layer, 72,695 from the county corridor and 9,131 from East St. Louis — the walls building shade is cast from | City of St. Louis `BASEMAP/MapServer/3` + Overture footprints (ODbL), heights measured from USGS 3DEP LiDAR |
 
 All of these are tracked in **Git LFS** (see `.gitattributes`).
 

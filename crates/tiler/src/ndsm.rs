@@ -24,8 +24,6 @@ use crate::heights::{self, Source, Tmerc};
 const EARTH_RADIUS_METERS: f64 = 6_378_137.0;
 const MERCATOR_HALF_WIDTH_METERS: f64 = 20_037_508.342_789_244;
 
-/// Unclassified: the only class above ground in this flight, which has no building or vegetation class.
-const SURFACE_CLASS: u8 = 1;
 /// Bare earth, read where the staged DEM has no ground.
 const GROUND_CLASS: u8 = 2;
 
@@ -92,6 +90,9 @@ pub struct Params {
     dem: Vec<PathBuf>,
     /// The DEM's projection name, which the surface is binned onto so the two subtract cell for cell.
     crs: String,
+    /// The classes a roof return is filed under; the Alameda flight files all of them unclassified.
+    #[serde(default = "unclassified")]
+    surface_classes: Vec<u8>,
     window: Window,
     /// The directory the two mosaics are written under, as `ndsm/` and `ground/`.
     out: PathBuf,
@@ -103,6 +104,10 @@ pub struct Params {
     heights: Option<PathBuf>,
 }
 
+fn unclassified() -> Vec<u8> {
+    vec![1]
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
@@ -111,7 +116,7 @@ pub struct Report {
     /// Cells whose ground came from the flight's own returns rather than the DEM.
     filled: u64,
     points: u64,
-    /// Points of `SURFACE_CLASS` that landed in a grid.
+    /// Surface-class points that landed in a grid.
     surface_points: u64,
     tiles: usize,
     /// Cells holding a return, and of those the ones a ground height was known under.
@@ -282,7 +287,12 @@ struct Binned {
 }
 
 /// Bins a block: the highest surface return per cell, and the ground returns beside it.
-fn bin(nodes: &[&Reach], grid: &Grid, projection: Tmerc) -> Fallible<Binned> {
+fn bin(
+    nodes: &[&Reach],
+    grid: &Grid,
+    projection: Tmerc,
+    surface_classes: &[bool; 256],
+) -> Fallible<Binned> {
     let cells = grid.width * grid.height;
     let surface: Vec<AtomicU32> = (0..cells).map(|_| AtomicU32::new(0)).collect();
     let ground_sum: Vec<AtomicI32> = (0..cells).map(|_| AtomicI32::new(0)).collect();
@@ -311,7 +321,7 @@ fn bin(nodes: &[&Reach], grid: &Grid, projection: Tmerc) -> Fallible<Binned> {
                 };
                 inside += 1;
                 classes[class as usize] += 1;
-                if class == SURFACE_CLASS {
+                if surface_classes[class as usize] {
                     counted += 1;
                     surface[cell].fetch_max(ordered(z as f32), Ordering::Relaxed);
                 } else if class == GROUND_CLASS {
@@ -717,6 +727,10 @@ fn reaching_dem(tiles: &[TileGrid], grid: &Grid) -> Vec<PathBuf> {
 pub fn run(params_file: &Path, report_file: &Path) -> Fallible<()> {
     let params: Params = serde_json::from_slice(&fs::read(params_file)?)?;
     let projection = heights::projection(&params.crs)?;
+    let mut surface_classes = [false; 256];
+    for &class in &params.surface_classes {
+        surface_classes[class as usize] = true;
+    }
     let whole = Grid::over(&params.window, projection);
     let staged: Vec<TileGrid> = params
         .dem
@@ -784,7 +798,7 @@ pub fn run(params_file: &Path, report_file: &Path) -> Fallible<()> {
             }
             let cover = reaching_dem(&staged, &grid);
             report.squares += 1;
-            let binned = bin(&reaching, &grid, projection)?;
+            let binned = bin(&reaching, &grid, projection, &surface_classes)?;
             let (ground, filled) = ground_of(&grid, &cover, projection, &binned)?;
             report.filled += filled;
             let written = write_tiles(&grid, &binned, &ground, &ndsm_dir, &ground_dir)?;

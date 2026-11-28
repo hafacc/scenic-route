@@ -330,6 +330,7 @@ async function fetchRivers(box: Box): Promise<Ring[][]> {
 interface StlLand {
   land: Polygon[];
   city: Polygon[];
+  eastStLouis: Polygon[]; // the legal line, river and all
 }
 
 // The city's legal line runs mid-river, so the rivers are cut out after the union.
@@ -383,7 +384,11 @@ async function buildStlLand(): Promise<StlLand> {
       ` less ${rivers.length} river polygons = ${kept.length} land polygons` +
       ` (${cut.length - kept.length} slivers under ${MIN_LAND_PIECE_SQUARE_METERS} m² dropped)`,
   );
-  return { land: toPolygons(kept), city: toPolygons(city) };
+  return {
+    land: toPolygons(kept),
+    city: toPolygons(city),
+    eastStLouis: toPolygons(eastStLouis),
+  };
 }
 
 // Memoized: the land, the canopy cut, the county street filter and the elevation all ask for it.
@@ -397,6 +402,11 @@ function memoizedLand(): Promise<StlLand> {
 // The region's land: the city, the corridor and East St. Louis, less the rivers.
 export async function fetchStlLand(): Promise<Polygon[]> {
   return (await memoizedLand()).land;
+}
+
+// The land and the two legal outlines that split it among the building sources.
+export async function fetchStlOutlines(): Promise<StlLand> {
+  return await memoizedLand();
 }
 
 interface CityStreetRow {

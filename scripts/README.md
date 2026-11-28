@@ -263,7 +263,7 @@ in its own band.
 | landmarks | **NYC**: LPC Individual Landmark Sites, Socrata `buis-pvji`. **SF**: Planning's Article 10 landmarks, `rzic-39gi`. **East Bay**: the California OHP's Built Environment Resource Directory for Alameda County, geocoded against the county's address points and parcels (`scripts/alameda.ts`). **St. Louis**: the city's `PDA/Historic_Landmarks/FeatureServer/3`, St. Louis County's `County_Landmarks` (demolished rows out) and the National Park Service's National Register points for East St. Louis (`scripts/stl-heritage.ts`) | designated historic/touristy sites as points — ~1.5k in New York, 458 in the Bay Area, 551 in St. Louis; a committed POI source, magic `LMRK` — fanned out into a per-edge routing discount, not the cover pipeline. **The East Bay's are a different kind of designation from the other two** — federal and state, not a local register, because neither Oakland's nor Berkeley's is published as data; see "Binary layouts" |
 | art | **NYC**: PDC Outdoor Public Art Inventory (Socrata `2pg3-gcaa`). **SF**: the Civic Art Collection, the 1% Art Program and the StreetSmArts murals. **St. Louis**: the Regional Arts Commission's murals, `CDA/RAC_Murals/MapServer/14`. Everywhere: OSM `tourism=artwork` via Overpass | public art and murals (OSM carries the murals a city inventory is thin on), deduped by proximity; a committed POI source, magic `ARTW` — its own routing discount, distinct scenery from landmarks. The East Bay has no city inventory worth reading — Oakland's Socrata set is frozen at 2013 and 59 of its 90 rows share one placeholder coordinate — so its 371 works are OSM's, which the region-wide Overpass query already returns; see "Binary layouts" |
 | highways | OSM big roads (`motorway`, `trunk`, `primary`, `secondary`, `tertiary`, each with its `_link` ramps folded in) and above-ground rail (surface, open cut, or elevated — anything not `tunnel`), via Overpass; tunneled roads are excluded too. **NYC** adds FHWA HPMS 2024 for New York (ArcGIS, `geo.dot.gov/.../HPMS_FULL_NY_2024/FeatureServer/0`), whose per-segment AADT matches NYSDOT's counts (`scripts/hpms.ts`) | the lines walking near is unpleasant, as polylines, each with a class byte and a severity byte; a committed source, magic `HWAY` — proximity to it is a per-edge routing *penalty* scaled by that severity; never itself routed; see "Binary layouts" |
-| buildings | **NYC**: NYC Building Footprints, Socrata `5zhs-2jue` (`feature_code=2100` with a positive `height_roof`, feet→meters). **SF**: DataSF `ynuv-fyni`, whose rows carry their own LiDAR height (`hgt_median_m`) and ground (`gnd_min_m`). **East Bay**: Overture's footprints (ODbL) with the heights `tiler ndsm` measures off the 2021 county LiDAR, merged by `scripts/east-bay-buildings.ts` | 867,920 footprints in New York and 426,509 in the Bay Area, each with its roof height; a committed source, magic `BLDG` — the walls the **building-shade** factor raises to cast shadows, for both the shade overlay pyramid and the signed per-edge shade routing bake; see "Binary layouts" and "The LiDAR building surface" |
+| buildings | **NYC**: NYC Building Footprints, Socrata `5zhs-2jue` (`feature_code=2100` with a positive `height_roof`, feet→meters). **SF**: DataSF `ynuv-fyni`, whose rows carry their own LiDAR height (`hgt_median_m`) and ground (`gnd_min_m`). **East Bay**: Overture's footprints (ODbL) with the heights `tiler ndsm` measures off the 2021 county LiDAR, merged by `scripts/overture-buildings.ts`. **St. Louis**: the city's `BASEMAP/MapServer/3` footprints (`BLDGHEIGHT` feet→meters), the county corridor's and East St. Louis's from Overture, all measured off the 2017 Missouri and 2019 Illinois LiDAR and merged by `scripts/stl-buildings.ts` | 867,920 footprints in New York, 426,509 in the Bay Area and 181,344 in St. Louis, each with its roof height; a committed source, magic `BLDG` — the walls the **building-shade** factor raises to cast shadows, for both the shade overlay pyramid and the signed per-edge shade routing bake; see "Binary layouts" and "The LiDAR building surface" |
 | landuse | NYC PLUTO, Socrata `64uk-42ks` (lots with `landuse` 1..5) | 788,591 tax lots, each with a land-use class byte; a committed source, magic `PLUT` — the commercial-vs-residential signal for the **commercial-area** overlay; see "Binary layouts" |
 | industrial | **NYC**: PLUTO's tax-lot polygons, DCP's MAPPLUTO ArcGIS FeatureServer (`services5.arcgis.com/.../MAPPLUTO/FeatureServer/0`), `LandUse = '06'`. **SF**: DataSF Land Use `c5ge-t6pj` + Zoning `3i4a-hu95`, the rule in `scripts/sf.ts`. **East Bay**: Alameda County's assessor parcels (`services5.arcgis.com/.../Parcels/FeatureServer/0`), `UseCode` in the 4xxx industrial band, plus MTC/SFEI Existing Land Use 2020 for the tax-exempt land no roll carries (`scripts/alameda.ts`) | industrial land as **polygons** — 9,295 lots in New York and 6,269 parcels in the Bay Area (2,573 in San Francisco, 3,696 in the East Bay); a committed source, magic `INDL` — drawn as an overlay so the region's industrial land can be seen, and sampled per edge into the graph's industrial-frontage penalty (the GRPH industrial column). New York's geometry has to come from ArcGIS: the Socrata copy of PLUTO is lot centroids and its `geom` column is null on every row. See "Binary layouts" |
 | historic | **NYC**: LPC **Historic Districts** ArcGIS FeatureServer (`services5.arcgis.com/Oos4pNA2538iVFA1/.../Historic_Districts/FeatureServer/0`). **SF**: DataSF **Historic Districts** `63x5-g3m4`, filtered to `a10='Listed' OR a11='Listed'`. **East Bay**: Oakland's `HistoricDistrict_API_shp` and the S-7/S-20 preservation combining zones (`services.arcgis.com/9tC74aDHuml0x5Yz`); Berkeley publishes none. **St. Louis**: the city's `PDA/Historic_Districts/MapServer/0` (National Register, local, certified local and landmark districts) and St. Louis County's `County_Landmarks_-_Districts_and_Subdivisions` | the designated historic districts as **polygons** — whole landmarked neighborhoods (Park Slope, Brooklyn Heights, Greenwich Village …; Jackson Square, Telegraph Hill, Alamo Square …; Old Oakland, Preservation Park, the Lake Merritt shore …), not the individual buildings `landmarks` carries; 159 districts in New York, 89 in the Bay Area (23 in San Francisco, 66 in the East Bay), 125 in St. Louis; a committed source, magic `HDST` — drawn as an overlay, and sampled per edge into the graph's historic-district discount (the GRPH historic column). Each place's obvious copy is a decoy: see "Binary layouts" |
@@ -573,7 +573,7 @@ two staged tiles needs: the output grid is snapped to the 500 m tile the mosaic 
 every block in this region touches two to four staged tiles and none of them holds one whole.
 
 `tiler ndsm --params .build/ndsm.json` does the rest, and reads only files. It decodes the nodes,
-keeps the returns of **class 1** — this flight carries no building or vegetation class at all, so
+keeps the returns of **class 1** (the source's `surfaceClasses`) — this flight carries no building or vegetation class at all, so
 roofs, walls, trees and rooftop plant are one class, and ground, water and noise are the ones that
 leave — projects them onto the DEM's own UTM 10N grid, and bins them to **1 m cells holding the
 highest return**. Subtracting the DEM cell for cell turns that into height above ground: the exact
@@ -599,7 +599,7 @@ window get a height at all (the two that miss are sheds under 6 m2). Two towers 
 their tags — 1900 Broadway at 10.7 m against 120.4, Forma at 3.0 m against 73 — because they were
 building sites when the flight happened; that is the one failure the merge rule below has to catch.
 
-`scripts/east-bay-buildings.ts` joins the readings back to the footprints they were taken under.
+`scripts/overture-buildings.ts` joins the readings back to the footprints they were taken under.
 The footprints are **Overture's**, ODbL, read out of its GeoParquet the way `scripts/places.ts`
 reads the places theme and clipped to the seven municipalities' own Overture outlines — 253,948 of
 them. The merge is one rule: **the measurement wins**; an **OSM-sourced** published height replaces
@@ -625,6 +625,47 @@ The costs, for the record: 26,610 cached point-cloud nodes and 9 staged ground t
 **32 minutes** of the tiler on half a laptop's cores, against the method's estimate of 3–5. The fetch
 that fills the cache is another ~20, once. The estimate was made over Oakland and Berkeley alone;
 the seven municipalities and the water between them are four times that ground.
+
+### St. Louis's roof heights (the same pass, three more areas)
+
+St. Louis runs the same two scripts as the East Bay, as three more entries in their per-area tables:
+`AREAS` in `scripts/lidar.ts` (flight, window, and the part of the window the walk may enter) and
+`FOOTPRINT_AREAS` in `scripts/overture-buildings.ts` (whose footprints, and how they merge). Each
+area writes its own `.build/<area>-footprints.geojson` and `.build/<area>-heights.json`, and `bun run
+build-stl-heights` runs all three. The walk is narrowed to the area's own land on a 100 m grid rather
+than the window's whole box, which halves the county corridor's download.
+
+- **The city** (`stl-city`): the city's own `BASEMAP/MapServer/3` layer, 101,000 rows paged by object
+  id. `BLDGHEIGHT` is feet; 1,437 rows have none, 18 read under 2 m or over 200 m, 16 carry a
+  demolition date and 6 are the same polygon twice, and all of those leave — 99,540 footprints. The
+  city's heights agree with the 2017 flight (75th percentile **-0.56 m** median, 1.17 m mean
+  absolute over 99,452 of them), except on a block-sized footprint holding a tower, where the city
+  wrote the podium: One Metropolitan Square is 30.5 m in the layer and 171.5 m measured, One AT&T
+  Center 68.6 against 177.6. So a footprint of **1,000 m²** or more that the city puts under **70%**
+  of the measurement takes the measurement — 103 of them. Smaller ones are left alone: 565 of the 634
+  that read 10 m over the city are garages under trees.
+- **The county corridor** (`stl-county`): Overture's footprints (release `2026-11-18.0`) whose middle
+  is on the land, outside the city and outside East St. Louis — 72,703. Same flight, same merge as the
+  East Bay: 72,621 measured, 1,386 patched by an OSM tag. The flight is classified (class 1, ground,
+  noise, water, bridge deck), and class 1 is still everything above ground. A tag over **130 m**
+  patches nothing: one Clayton footprint is tagged 175 m and measures 0.7, and the corridor's tallest,
+  the Plaza in Clayton, measures 112. Against 61,884 OSM-tagged heights: **+1.66 m** median, 2.58 m
+  mean absolute.
+- **East St. Louis** (`east-st-louis`): Overture's again — 9,135 — off the Illinois flight
+  `IL_HicksDome_FluorsparDist_3_2019`, whose DEM is staged on zone 15 along its west edge. The
+  delivery is in US feet, but EPT's z is meters: its ground returns sit on the DEM within 0.2 m. That
+  flight has vegetation classes and no building class, and roofs land in classes 3-5 as often as in
+  1; class 1 alone reads houses 3 m under their tags, so the surface is classes **1, 3, 4 and 5**:
+  **+1.21 m** median, 1.74 m mean absolute against 6,969 tags.
+
+A county or East St. Louis footprint whose middle falls inside a city footprint is dropped (22 of
+them): the city's line runs through buildings. The result: 181,344 footprints, median 6.9 m, p99
+18.6 m, tallest 177.6 m. The Gateway Arch is in no source.
+
+The costs: 5,666 point-cloud nodes, 2.8 GB, and 15 staged ground tiles in `.cache/` (the ground tiles
+are the ones `scripts/elevation.ts` already fetches for St. Louis, plus two off-land squares in the
+city's box); about a minute of the tiler per area on four threads, 2.4 GB at most. The Overture read
+takes four minutes once.
 
 ### The pedestrian and park paths (`PATH` v1)
 
@@ -1197,11 +1238,13 @@ bun run build-tree-data                  # every city; uses .cache/ if warm
 bun run build-tree-data:sf               # one city
 REFRESH=1 bun run build-tree-data:sf     # bypass .cache/, go back to the network
 bun run build-east-bay-heights           # the East Bay's roof heights; see below
+bun run build-stl-heights                # St. Louis's, the same way
 bun run build-buildings sf               # after it; the other ingests take a city the same way
 bun run build-tiles                      # every city's pyramids and graphs
 ```
 
-**`build-buildings sf` needs `build-east-bay-heights` to have run first.** That is the pass that
+**`build-buildings sf` needs `build-east-bay-heights` to have run first**, and `build-buildings stl`
+needs `build-stl-heights`. That is the pass that
 measures the East Bay's roofs off the LiDAR ("The LiDAR building surface", below); it writes
 `.build/east-bay-heights.json`, which is gitignored build glue and so is absent on a fresh checkout,
 and the ingest refuses to start without it rather than shipping half a city's walls. It refuses
@@ -4546,7 +4589,8 @@ someone forgot, not a license to skip one.
 
 1. Re-fetch and commit the sources — `REFRESH=1 bun run build-tree-data:<city>`, plus whichever of
    `build-buildings`, `build-dining`, `build-landuse`, `build-openstreets` the refresh covers. A
-   refresh that covers `build-buildings sf` runs `bun run build-east-bay-heights` **first**: the
+   refresh that covers `build-buildings sf` runs `bun run build-east-bay-heights` **first** (and
+   `build-buildings stl`, `bun run build-stl-heights`): the
    ingest refuses to start without the measurement it writes. These
    are LFS blobs: commit them with **git**, not `sl`, and push the objects (above).
 2. `bun run build-tiles` — the graph, its `version.json` hashes, the SHDB bake and every pyramid.

@@ -183,6 +183,11 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
         "City limits · City of St. Louis, municipal boundaries · St. Louis County GIS, and East St. Louis and the rivers from US Census TIGER",
     },
     {
+      label: "Building shade",
+      detail:
+        "Buildings with roof heights · City of St. Louis, and Overture Maps Foundation footprints (ODbL) with heights measured from the USGS 3DEP 2017 St. Louis and 2019 Hicks Dome LiDAR (public domain)",
+    },
+    {
       label: "Elevation",
       detail: "USGS 3DEP 1 m digital elevation models (public domain)",
     },
