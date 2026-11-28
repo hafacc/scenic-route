@@ -15,10 +15,17 @@ import {
   parseHouseNumber,
 } from "../src/search/address-format";
 import { ALAMEDA_PLACES } from "./alameda";
-import { featurePages } from "./arcgis";
+import {
+  envelopeQuery,
+  featureCount,
+  featurePages,
+  keysetPages,
+} from "./arcgis";
 import { cachedFile } from "./cache";
 import { writeVarint, zigzag } from "./geometry";
 import { fetchBytes, type HttpRequest } from "./http";
+import { loadLandContext } from "./land";
+import type { Bounds } from "./manifest";
 import { parseWktPoint } from "./socrata";
 
 const PUBLIC_DIR = join(import.meta.dirname, "..", "public");
@@ -448,6 +455,290 @@ const ALAMEDA_ADDRESS_POINTS: Feed = {
   },
 };
 
+// The county's own layer; the city's has no address points, so its parcels stand in, one per lot.
+const STL_COUNTY_ADDRESS_SERVICE =
+  "https://maps.stlouisco.com/hosting/rest/services/OpenData/OpenData/FeatureServer/0";
+const STL_CITY_PARCEL_SERVICE =
+  "https://maps8.stlouis-mo.gov/arcgis/rest/services/ASSESSOR/PARCEL_PTS/MapServer/0";
+const STL_PAGE_SIZE = 2_000;
+// Floors that catch a truncated read; at the 2026-11-27 read, 106,457 county rows in the
+// municipalities, 48,523 unincorporated ones in the land's box and 134,252 parcels.
+const STL_COUNTY_FLOOR = 95_000;
+const STL_UNINCORPORATED_FLOOR = 44_000;
+const STL_CITY_FLOOR = 120_000;
+const ST_LOUIS = "St. Louis";
+
+// The corridor municipalities in scripts/stl.ts, by the county's code; unincorporated rows are
+// kept where the region's land holds them.
+const STL_COUNTY_PLACES: Readonly<Record<string, string>> = {
+  BEV: "Beverly Hills",
+  BRW: "Brentwood",
+  CLY: "Clayton",
+  FRT: "Frontenac",
+  GLN: "Glendale",
+  HLD: "Hillsdale",
+  HLH: "Hanley Hills",
+  HUN: "Huntleigh",
+  KRW: "Kirkwood",
+  LAD: "Ladue",
+  MPL: "Maplewood",
+  MRB: "Marlborough",
+  OAK: "Oakland",
+  OLV: "Olivette",
+  PGD: "Pagedale",
+  RKH: "Rock Hill",
+  RMH: "Richmond Heights",
+  SHR: "Shrewsbury",
+  UCT: "University City",
+  UPL: "Uplands Park",
+  VEH: "Velda Village Hills",
+  VEL: "Velda City",
+  VIP: "Vinita Park",
+  WAR: "Warson Woods",
+  WEB: "Webster Groves",
+  WEL: "Wellston",
+  UNI: "St. Louis County",
+};
+
+// The city's street layer, which the graph names come from, writes AVE and LN.
+const STL_CITY_STREET_TYPES: Readonly<Record<string, string>> = {
+  AV: "AVE",
+  LA: "LN",
+};
+
+interface PointFeature<Row> {
+  geometry?: { coordinates?: [number, number] } | null;
+  properties?: Row;
+}
+
+function arcgisPageUrl(
+  service: string,
+  where: string,
+  outFields: string,
+): (offset: number) => string {
+  return (offset) => {
+    const url = new URL(`${service}/query`);
+    url.searchParams.set("where", where);
+    url.searchParams.set("outFields", outFields);
+    url.searchParams.set("returnGeometry", "true");
+    url.searchParams.set("outSR", "4326");
+    url.searchParams.set("orderByFields", "OBJECTID");
+    url.searchParams.set("resultOffset", String(offset));
+    url.searchParams.set("resultRecordCount", String(STL_PAGE_SIZE));
+    url.searchParams.set("f", "geojson");
+    return url.toString();
+  };
+}
+
+// The rows past OBJECTID `after` within the land's box, for a keyset read.
+function boxedPageUrl(
+  service: string,
+  where: string,
+  outFields: string,
+  box: Bounds,
+): (after: number) => string {
+  return (after) => {
+    const url = new URL(`${service}/query`);
+    url.searchParams.set("where", `(${where}) AND OBJECTID > ${after}`);
+    envelopeQuery(url, box);
+    url.searchParams.set("outFields", outFields);
+    url.searchParams.set("returnGeometry", "true");
+    url.searchParams.set("outSR", "4326");
+    url.searchParams.set("orderByFields", "OBJECTID");
+    url.searchParams.set("resultRecordCount", String(STL_PAGE_SIZE));
+    url.searchParams.set("f", "geojson");
+    return url.toString();
+  };
+}
+
+interface ArcgisPart {
+  id: string;
+  where: string;
+  // Read within the land's box, and checked against the server's count of it.
+  boxed: boolean;
+  floor: number;
+}
+
+interface ArcgisFeed<Row> {
+  name: string;
+  service: string;
+  parts: readonly ArcgisPart[];
+  outFields: string;
+  read(row: Row, lat: number, lng: number): AddressRow | null;
+}
+
+function partPages<Row>(
+  feed: ArcgisFeed<Row>,
+  part: ArcgisPart,
+  box: Bounds,
+): AsyncGenerator<PointFeature<Row>[]> {
+  if (part.boxed) {
+    return keysetPages<PointFeature<Row & { OBJECTID?: number }>>({
+      pageUrl: boxedPageUrl(feed.service, part.where, feed.outFields, box),
+      idOf: (feature) => feature.properties?.OBJECTID,
+      cacheName: `addresses.${part.id}`,
+      ...download(feed.name),
+    });
+  } else {
+    return featurePages<PointFeature<Row>>({
+      pageUrl: arcgisPageUrl(feed.service, part.where, feed.outFields),
+      pageSize: STL_PAGE_SIZE,
+      cacheName: `addresses.${part.id}`,
+      ...download(feed.name),
+    });
+  }
+}
+
+function arcgisFeed<Row>(feed: ArcgisFeed<Row>): Feed {
+  return {
+    name: feed.name,
+    async collect(): Promise<Collected> {
+      const { onLand, box } = await loadLandContext("stl");
+      const rows: AddressRow[] = [];
+      let unparsed = 0;
+      for (const part of feed.parts) {
+        let total = 0;
+        let offLand = 0;
+        for await (const page of partPages(feed, part, box)) {
+          for (const feature of page) {
+            total += 1;
+            const point = feature.geometry?.coordinates;
+            const row =
+              point === undefined || feature.properties === undefined
+                ? null
+                : feed.read(feature.properties, point[1], point[0]);
+            if (row === null) {
+              unparsed += 1;
+            } else if (onLand(row)) {
+              rows.push(row);
+            } else {
+              offLand += 1;
+            }
+          }
+          if (total % 20_000 === 0) {
+            console.error(`  ${part.id}: ${total} rows`);
+          }
+        }
+        if (total < part.floor) {
+          throw new Error(
+            `${feed.name} answered ${total} rows, too few to be all of them`,
+          );
+        }
+        if (part.boxed) {
+          const pageUrl = boxedPageUrl(
+            feed.service,
+            part.where,
+            feed.outFields,
+            box,
+          );
+          const count = await featureCount(
+            pageUrl(0),
+            `addresses.${part.id}`,
+            download(feed.name),
+          );
+          if (total !== count) {
+            throw new Error(
+              `${feed.name} answered ${total} rows in the land's box, but counts ${count} there`,
+            );
+          }
+        }
+        console.error(`  ${part.id}: ${offLand} outside the region's land`);
+      }
+      return { rows, unparsed };
+    },
+  };
+}
+
+interface StlCountyRow {
+  ADRNO?: number | null;
+  FULL_NAME?: string | null;
+  MUNI?: string | null;
+}
+
+// Unincorporated county runs far past the region, so only its rows in the land's box are read.
+const STL_UNINCORPORATED = "UNI";
+
+const STL_COUNTY_ADDRESS_POINTS = arcgisFeed<StlCountyRow>({
+  name: "St. Louis County Address Points",
+  service: STL_COUNTY_ADDRESS_SERVICE,
+  parts: [
+    {
+      id: "stl-county-municipalities",
+      where: `STATUS = 'Current' AND MUNI IN (${Object.keys(STL_COUNTY_PLACES)
+        .filter((code) => code !== STL_UNINCORPORATED)
+        .map((code) => `'${code}'`)
+        .join(",")})`,
+      boxed: false,
+      floor: STL_COUNTY_FLOOR,
+    },
+    {
+      id: "stl-county-unincorporated",
+      where: `STATUS = 'Current' AND MUNI = '${STL_UNINCORPORATED}'`,
+      boxed: true,
+      floor: STL_UNINCORPORATED_FLOOR,
+    },
+  ],
+  outFields: "OBJECTID,ADRNO,FULL_NAME,MUNI",
+  read(row, lat, lng) {
+    const place = STL_COUNTY_PLACES[(row.MUNI ?? "").trim()];
+    const number =
+      typeof row.ADRNO === "number" && row.ADRNO > 0
+        ? parseHouseNumber(String(row.ADRNO))
+        : null;
+    const street = (row.FULL_NAME ?? "").trim().toUpperCase();
+    if (place === undefined || number === null || street === "") {
+      return null;
+    } else {
+      return { street, place, number, lat, lng };
+    }
+  },
+});
+
+interface StlParcelRow {
+  LowAddrNum?: number | null;
+  LowAddrSuf?: string | null;
+  StPreDir?: string | null;
+  StName?: string | null;
+  StType?: string | null;
+  StSufDir?: string | null;
+}
+
+// A lot spanning several numbers is found by its lowest.
+const STL_CITY_PARCELS = arcgisFeed<StlParcelRow>({
+  name: "City of St. Louis parcel points",
+  service: STL_CITY_PARCEL_SERVICE,
+  parts: [
+    {
+      id: "stl-city",
+      where: "LowAddrNum > 0",
+      boxed: false,
+      floor: STL_CITY_FLOOR,
+    },
+  ],
+  outFields: "OBJECTID,LowAddrNum,LowAddrSuf,StPreDir,StName,StType,StSufDir",
+  read(row, lat, lng) {
+    const number = parseHouseNumber(
+      `${row.LowAddrNum ?? ""}${(row.LowAddrSuf ?? "").trim()}`,
+    );
+    const type = (row.StType ?? "").trim();
+    const street = [
+      row.StPreDir,
+      row.StName,
+      STL_CITY_STREET_TYPES[type] ?? type,
+      row.StSufDir,
+    ]
+      .map((part) => (part ?? "").trim())
+      .filter((part) => part !== "")
+      .join(" ")
+      .toUpperCase();
+    if (number === null || (row.StName ?? "").trim() === "") {
+      return null;
+    } else {
+      return { street, place: ST_LOUIS, number, lat, lng };
+    }
+  },
+});
+
 function csvFeed(feed: CsvFeed): Feed {
   return { name: feed.name, collect: () => collectCsv(feed) };
 }
@@ -460,6 +751,8 @@ interface CityAddresses {
 const CITIES: readonly CityAddresses[] = [
   { id: "nyc", feeds: [csvFeed(NYC_ADDRESS_POINT)] },
   { id: "sf", feeds: [csvFeed(SF_EAS), ALAMEDA_ADDRESS_POINTS] },
+  // East St. Louis publishes no address points.
+  { id: "stl", feeds: [STL_CITY_PARCELS, STL_COUNTY_ADDRESS_POINTS] },
 ];
 
 async function fetchCsv(feed: CsvFeed): Promise<string> {

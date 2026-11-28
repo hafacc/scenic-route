@@ -28,18 +28,36 @@ jobs:
       - run: bun install --frozen-lockfile
 
       # Indexes the deployed graph, so every name is one the app can route to; a 404 means absent.
+      # A city whose graph 404s isn't deployed yet, so its committed index is left as it is.
       - name: what the deployed site is serving
         env:
           SITE: https://scenic.hafa.cc
         run: |
           mkdir -p public/routing
-          for name in nyc.bin nyc.version.json sf.bin sf.version.json; do
-            curl --fail --silent --show-error --location \
-              --output "public/routing/$name" "$SITE/routing/$name"
+          deployed=""
+          for city in nyc sf stl; do
+            found=yes
+            for name in "$city.bin" "$city.version.json"; do
+              code="$(curl --silent --show-error --location \
+                --write-out '%{http_code}' \
+                --output "public/routing/$name" "$SITE/routing/$name")"
+              case "$code" in
+                200) ;;
+                404) found="" ;;
+                *) echo "$SITE/routing/$name: HTTP $code" >&2; exit 1 ;;
+              esac
+            done
+            if [ -n "$found" ]; then
+              deployed="$deployed $city"
+            else
+              rm -f "public/routing/$city.bin" "public/routing/$city.version.json"
+              echo "::warning::$SITE serves no routing graph for $city; its search index is not rebuilt"
+            fi
           done
+          echo "SEARCH_CITIES=${deployed# }" >> "$GITHUB_ENV"
           for set in art dining landmarks legacy subway; do
             mkdir -p "public/$set"
-            for city in nyc sf; do
+            for city in nyc sf stl; do
               code="$(curl --silent --show-error --location \
                 --write-out '%{http_code}' \
                 --output "public/$set/$city.bin" "$SITE/$set/$city.bin")"

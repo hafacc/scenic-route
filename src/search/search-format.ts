@@ -11,7 +11,7 @@
 //     nameLen                   the display name, UTF-8, original case and punctuation
 //     <name>
 //     kindFlags                 1 byte: kind (low 4 bits) | hasStreet (0x10) | hasNumber (0x20)
-//     tokenInfo                 1 byte: display-name words ≤ 15 (high 4) | ADDR place + 1 or 0 (low 4)
+//     tokenInfo                 2 bytes: display-name words ≤ 15, then ADDR place + 1 or 0
 //     prominence                1 byte, how much a name outranks another on an equal match
 //     category                  index into <categories> plus one; 0 where the doc has none
 //     latDelta, lngDelta        zigzag, units of 1e-5°, from the previous doc
@@ -37,7 +37,7 @@
 // No positions or payloads: match quality comes from which token matched, known before postings.
 
 export const SEARCH_MAGIC = "SRCH";
-export const SEARCH_FORMAT = 1;
+export const SEARCH_FORMAT = 2;
 
 // Imported so pins from this file and from ADDR land on the same grid.
 export { COORD_SCALE } from "./address-format";
@@ -85,11 +85,16 @@ export function unpackKind(kindFlags: number): DocKind {
   return DOC_KINDS[kindFlags & KIND_MASK];
 }
 
-// Zero in the low nibble means no place, leaving 15.
-export const MAX_PLACES = 15;
+// A zero place byte means no place, leaving 255.
+export const MAX_PLACES = 255;
 
 export function packTokenInfo(tokenCount: number, placeIndex: number): number {
-  return Math.min(tokenCount, MAX_NAME_TOKENS) * 16 + (placeIndex + 1);
+  if (placeIndex >= MAX_PLACES) {
+    throw new Error(
+      `place ${placeIndex} is past the ${MAX_PLACES} a doc can name`,
+    );
+  }
+  return Math.min(tokenCount, MAX_NAME_TOKENS) * 256 + (placeIndex + 1);
 }
 
 export function unpackTokenInfo(tokenInfo: number): {
@@ -97,8 +102,8 @@ export function unpackTokenInfo(tokenInfo: number): {
   placeIndex: number; // -1 where the document has none
 } {
   return {
-    tokenCount: Math.floor(tokenInfo / 16),
-    placeIndex: (tokenInfo % 16) - 1,
+    tokenCount: Math.floor(tokenInfo / 256),
+    placeIndex: (tokenInfo % 256) - 1,
   };
 }
 

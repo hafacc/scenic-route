@@ -2844,6 +2844,8 @@ publisher's idea of one:
 | New York | NYC AddressPoint (`uf93-f8nk`) | 967,871 | one CSV export |
 | Bay Area | SF EAS (`ramy-di5m`) | 388,568 | one CSV export |
 | Bay Area | Alameda County `Address_Points` | 296,494 | ArcGIS feature service, paged |
+| St. Louis | the city's `ASSESSOR/PARCEL_PTS` parcel points | 134,252 | ArcGIS map service, paged |
+| St. Louis | St. Louis County `OpenData` Address Points | 265,791 | ArcGIS feature service, paged |
 
 `bun run update-addresses` (`scripts/addresses.ts`) concatenates a city's feeds and encodes them
 **once**, so a name occurring in two of them is two streets in the artifact rather than one run
@@ -2907,9 +2909,9 @@ they are needed rather than merely tidy: **5th Street runs in Berkeley, Oakland 
 Street in five of the eight, and Park Avenue in three. San Francisco's own rows carried the empty
 place while it was the only half of the city; they carry the city's name now, because a street with
 nothing beside it in a file where every other one says which town it is in reads as a missing label
-rather than as the one place that needs none. `MAX_PLACES` in `src/search/search-format.ts` is 15,
-so the eight leave room for seven more municipalities before the search index's place nibble runs
-out.
+rather than as the one place that needs none. St. Louis's 28 places are past the 15 a nibble could
+name, which is why the search index's place moved to a byte of its own in SRCH v2; `MAX_PLACES` in
+`src/search/search-format.ts` is now 255.
 
 A house number is three parts because the two cities disagree about what one is. `major` is the
 number everyone has; `minor` is Queens' hyphen ("25-07" is house 7 on block 25, and sorts by both);
@@ -2940,6 +2942,21 @@ Area — 24 San Francisco half addresses whose suffix is "½" rather than a lett
 County ones written the other way round, "489.5". A New York row whose `boroughcode` is not one of
 the five would join them, as would a county row whose `MUN` is not one of the seven; today every row
 has one.
+
+St. Louis has two feeds and a gap. **The city publishes no address points**, so its parcel points
+stand in: one point per lot at the lot's lowest number (`LowAddrNum`), with the street put together
+from `StPreDir StName StType StSufDir` and the assessor's `AV` and `LA` written `AVE` and `LN`, the
+way the city's street layer — and so the graph — spells them. A corner lot or a row of flats on one
+parcel answers only its lowest number. The county's layer is real address points, read where
+`STATUS` is `Current` and the municipality code is one of the 26 corridor municipalities or
+unincorporated; each row is then kept only where the region's land holds it, which drops 159,303 of
+the 265,791, nearly all of them unincorporated county far from the corridor. Places are the
+municipality names, "St. Louis County" for the unincorporated pockets the land filled, and "St. Louis"
+for the city — 28 places in all. **East St. Louis publishes no address layer** that turned up
+(St. Clair County's GIS has none in public), so its doors are found only by Overture place or street
+name. The region is 0.60 MB gzipped over 234,078 addresses on 4,317 streets, 2.6 bytes an address;
+40 rows could not be carried. Both St. Louis feeds are read with the repo's user agent, since the
+county's server refuses the default ones.
 
 ### `data/places/<city>.jsonl` — the named places (derived, gitignored, **intermediate**)
 
@@ -2973,6 +2990,14 @@ in the city is Overture's own `divisions` theme, the `New York` **locality** and
 box (which holds Newark, Jersey City and Yonkers) and **464,742** in New York. San Francisco's county
 polygon reaches out to the Farallon Islands, so the division is prefiltered by *intersection* with
 the city box rather than containment, or its own box would fail the test.
+
+A source is a **list** of divisions, because St. Louis is not one: Overture files the independent
+city as the `Saint Louis` **county**, and the region adds `East Saint Louis` and the 26 corridor
+municipalities as **localities**, each checked to be there exactly once. Land divisions do not
+overlap, so a place joins at most one outline. The corridor's four unincorporated pockets have no
+division, so the places in them are missed. Against release `2026-10-21.0` St. Louis reads 34,027
+places and keeps 29,858, 63.6% of them joined to an address — lower than the other two because East
+St. Louis has no address file and the county's points miss part of Kirkwood's numbers.
 
 Places are kept where `confidence >= 0.5` and Overture does not say `permanently_closed`. Below that
 the names stop being things anyone would type — a phone number where the name goes, a half-read
@@ -3044,7 +3069,7 @@ attribution string is compelled. That text ships as `public/licenses/CDLA-Permis
 Foursquare's NOTICE — which Apache-2.0 asks be preserved in full — as
 `public/licenses/foursquare-places-NOTICE.txt`; the About dialog links both.
 
-### `public/search/<city>.bin.gz` — the offline search index, magic `SRCH` (v1, derived, **committed**)
+### `public/search/<city>.bin.gz` — the offline search index, magic `SRCH` (v2, derived, **committed**)
 
 One index over every name in a city, so the search box answers with no network. `bun run
 update-search-index` (`scripts/search-index.ts`) reads every name the app already ships — all of it
@@ -3127,7 +3152,7 @@ nothing in the query path needs a cap.
 | offset | type | field |
 | --- | --- | --- |
 | 0 | u8[4] | magic `SRCH` |
-| 4 | u8 | format version = 1 |
+| 4 | u8 | format version = 2 |
 | 5 | varint | category blob bytes |
 | .. | UTF-8 | the Overture category slugs, `"\n"`-joined, ascending |
 | .. | varint | document count |
@@ -3138,7 +3163,7 @@ Then that many documents, in **Hilbert order** over their quantized coordinates:
 | --- | --- |
 | name | varint length, then UTF-8, original case and punctuation |
 | kindFlags | u8: kind in the low four bits, `hasStreet` 0x10, `hasNumber` 0x20 |
-| tokenInfo | u8: token count capped at 15 in the high nibble, ADDR place index **plus one** in the low nibble |
+| tokenInfo | u8 token count capped at 15, then u8 ADDR place index **plus one**, 0 for none |
 | prominence | u8 |
 | category | varint, index into the blob **plus one**; 0 where the document has none — the Overture slug for a place, the routes for a station |
 | latitude, longitude | zigzag varint deltas from the previous document, units of 1e-5° |

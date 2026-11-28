@@ -525,3 +525,16 @@ test("a document's token count is the words of its name, however often one repea
     found.find((hit) => hit.name === name)?.text ?? Number.NaN;
   expect(textOf("Boutique Boutique")).toBeLessThan(textOf("Boutique"));
 });
+
+test("a place past the fifteenth round-trips", () => {
+  const rows: AddressRow[] = Array.from({ length: 20 }, (_, place) =>
+    address("MAIN ST", `Town ${String(place).padStart(2, "0")}`, "1", BROOKLYN),
+  );
+  const addresses = addressFile(rows);
+  const { docs } = buildDocs([], addresses);
+  const index = decodeSearchIndex(encodeSearch(docs).bytes);
+  const places = [...index.tokenInfo].map(
+    (info) => unpackTokenInfo(info).placeIndex,
+  );
+  expect(Math.max(...places)).toBe(19);
+});

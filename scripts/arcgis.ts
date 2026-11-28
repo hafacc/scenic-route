@@ -159,3 +159,46 @@ export async function featureCount(
         quiet: true,
       });
 }
+
+// A read paged by OBJECTID rather than by offset.
+export interface KeysetQuery<Feature> extends QueryOptions {
+  // The rows past OBJECTID `after`, ordered by OBJECTID.
+  pageUrl: (after: number) => string;
+  idOf: (feature: Feature) => number | undefined;
+  // Cached per page as `${cacheName}-after-${after}`; `null` bypasses the disk cache.
+  cacheName: string | null;
+}
+
+// Paged by the last OBJECTID rather than an offset: under an envelope one server returns short,
+// overlapping offset pages, so only an empty page ends the read.
+export async function* keysetPages<Feature>({
+  pageUrl,
+  idOf,
+  cacheName,
+  ...options
+}: KeysetQuery<Feature>): AsyncGenerator<Feature[]> {
+  for (let after = 0; ; ) {
+    const url = pageUrl(after);
+    const read = (): Promise<Feature[]> =>
+      readFeatures<Feature>(url, options, true);
+    const page =
+      cacheName === null
+        ? await read()
+        : await cached(`${cacheName}-after-${after}`, url, read, {
+            quiet: true,
+          });
+    if (page.length === 0) {
+      return;
+    }
+    yield page;
+    let last = after;
+    for (const feature of page) {
+      const id = idOf(feature);
+      if (id === undefined || id <= after) {
+        throw new Error(`${url}: a row without an OBJECTID past ${after}`);
+      }
+      last = Math.max(last, id);
+    }
+    after = last;
+  }
+}
