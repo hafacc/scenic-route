@@ -48,6 +48,7 @@ function load(cityId: string): City {
 
 const nyc = load("nyc");
 const sf = load("sf");
+const stl = load("stl");
 
 function metersApart(left: Point, right: Point): number {
   const north = (left.lat - right.lat) * 111_320;
@@ -62,6 +63,7 @@ const UNION_SQUARE: Point = { lat: 40.73, lng: -73.99 };
 const UPPER_EAST_SIDE: Point = { lat: 40.773, lng: -73.963 };
 const DUMBO: Point = { lat: 40.7033, lng: -73.9938 };
 const MISSION: Point = { lat: 37.7599, lng: -122.4148 };
+const CENTRAL_WEST_END: Point = { lat: 38.6424, lng: -90.258 };
 
 // MAX_LOCAL_RESULTS in src/geocode.ts; the correction pass only runs below it, so it changes answers.
 const ASKED = 8;
@@ -268,6 +270,66 @@ const SF_GOLDEN: readonly Golden[] = [
   },
 ];
 
+const STL_GOLDEN: readonly Golden[] = [
+  {
+    query: "Forest Park",
+    from: CENTRAL_WEST_END,
+    name: "Forest Park",
+    // Overture has the park twice, both inside it; which leads moves with the map center.
+    at: { lat: 38.637, lng: -90.285 },
+    within: 2000,
+    kind: "place",
+    why: "the park, not Forest Park Avenue or Forest Park Southeast",
+  },
+  {
+    query: "Missouri Botanical Garden",
+    from: CENTRAL_WEST_END,
+    name: "Missouri Botanical Garden",
+    at: { lat: 38.6156, lng: -90.2581 },
+    within: 300,
+    kind: "place",
+    why: "the garden itself, not one of its pavilions",
+  },
+  {
+    query: "Union Station",
+    from: CENTRAL_WEST_END,
+    name: "Union Station",
+    at: { lat: 38.6266, lng: -90.2065 },
+    within: 300,
+    kind: "station",
+    why: "the MetroLink stop, which leads the Amtrak station across the tracks",
+  },
+  {
+    query: "Forest Park DeBaliviere",
+    from: CENTRAL_WEST_END,
+    name: "Forest Park DeBaliviere",
+    at: { lat: 38.6478, lng: -90.2846 },
+    within: 300,
+    kind: "station",
+    why: "a MetroLink station by its full name",
+  },
+  {
+    query: "4651 Maryland Ave",
+    from: CENTRAL_WEST_END,
+    name: "4651 Maryland Avenue",
+    at: { lat: 38.645, lng: -90.261 },
+    within: 100,
+    kind: "street",
+    exact: true,
+    why: "a city door, found through the parcel points",
+  },
+  {
+    query: "7700 Forsyth Blvd",
+    from: CENTRAL_WEST_END,
+    name: "7700 Forsyth Boulevard",
+    at: { lat: 38.6497, lng: -90.3343 },
+    within: 100,
+    kind: "street",
+    exact: true,
+    why: "a Clayton door, found through the county's address points",
+  },
+];
+
 function check(city: City, golden: Golden): void {
   const { query, from, name, at, within, kind, exact, why } = golden;
   const [top] = searchCity(city.index, city.addresses, {
@@ -292,6 +354,12 @@ for (const golden of NYC_GOLDEN) {
 for (const golden of SF_GOLDEN) {
   test(`sf: "${golden.query}" — ${golden.why}`, () => {
     check(sf, golden);
+  });
+}
+
+for (const golden of STL_GOLDEN) {
+  test(`stl: "${golden.query}" — ${golden.why}`, () => {
+    check(stl, golden);
   });
 }
 

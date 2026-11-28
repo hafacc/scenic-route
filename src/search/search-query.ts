@@ -151,7 +151,7 @@ export interface SearchIndex {
   nameOffset: Uint32Array;
   nameLength: Uint16Array; // bytes; the longest name either city has is 306
   kindFlags: Uint8Array;
-  tokenInfo: Uint8Array;
+  tokenInfo: Uint16Array;
   prominence: Uint8Array;
   category: Uint32Array;
   latUnits: Int32Array;
@@ -188,7 +188,7 @@ export function decodeSearchIndex(bytes: Uint8Array): SearchIndex {
   const nameOffset = new Uint32Array(docCount);
   const nameLength = new Uint16Array(docCount);
   const kindFlags = new Uint8Array(docCount);
-  const tokenInfo = new Uint8Array(docCount);
+  const tokenInfo = new Uint16Array(docCount);
   const prominence = new Uint8Array(docCount);
   const category = new Uint32Array(docCount);
   const latUnits = new Int32Array(docCount);
@@ -208,9 +208,9 @@ export function decodeSearchIndex(bytes: Uint8Array): SearchIndex {
     cursor.offset += length;
     const flags = bytes[cursor.offset];
     kindFlags[doc] = flags;
-    tokenInfo[doc] = bytes[cursor.offset + 1];
-    prominence[doc] = bytes[cursor.offset + 2];
-    cursor.offset += 3;
+    tokenInfo[doc] = bytes[cursor.offset + 1] * 256 + bytes[cursor.offset + 2];
+    prominence[doc] = bytes[cursor.offset + 3];
+    cursor.offset += 4;
     category[doc] = readUnsignedVarint(bytes, cursor);
     lat += unzigzag(readUnsignedVarint(bytes, cursor));
     lng += unzigzag(readUnsignedVarint(bytes, cursor));

@@ -53,7 +53,23 @@ const GRAPH_DIR = join(ROOT, "public", "routing");
 const POINT_DIR = join(ROOT, "public");
 const SEARCH_DIR = join(ROOT, "public", "search");
 
-const CITIES = ["nyc", "sf"] as const;
+const CITIES = ["nyc", "sf", "stl"] as const;
+
+// `SEARCH_CITIES`, space-separated, narrows the run: the monthly job skips a city not yet deployed.
+function citiesToIndex(): readonly string[] {
+  const named = process.env.SEARCH_CITIES?.split(/\s+/).filter(Boolean);
+  if (named === undefined) {
+    return CITIES;
+  }
+  const known: readonly string[] = CITIES;
+  const unknown = named.filter((city) => !known.includes(city));
+  if (unknown.length > 0) {
+    throw new Error(
+      `SEARCH_CITIES names ${unknown.join(", ")}, which have no index`,
+    );
+  }
+  return named;
+}
 
 const MAX_VARINT_BYTES = 5;
 
@@ -428,7 +444,7 @@ export function encodeSearch(docs: readonly SearchDoc[]): EncodedSearch {
       categoryBlob.length +
       MAX_VARINT_BYTES +
       nameBytes +
-      ordered.length * (3 + 6 * MAX_VARINT_BYTES) +
+      ordered.length * (4 + 6 * MAX_VARINT_BYTES) +
       3 * MAX_VARINT_BYTES +
       restartCount * RESTART_BYTES +
       tokens.length * 4 * MAX_VARINT_BYTES +
@@ -462,8 +478,10 @@ export function encodeSearch(docs: readonly SearchDoc[]): EncodedSearch {
     );
     offset += 1;
     // The display name's word count; `tokens` is deduplicated and holds a street's other spellings.
-    bytes[offset] = packTokenInfo(tokenize(doc.name).length, doc.placeIndex);
-    offset += 1;
+    const tokenInfo = packTokenInfo(tokenize(doc.name).length, doc.placeIndex);
+    bytes[offset] = tokenInfo >> 8;
+    bytes[offset + 1] = tokenInfo & 0xff;
+    offset += 2;
     bytes[offset] = doc.prominence;
     offset += 1;
     offset = writeVarint(
@@ -1289,7 +1307,7 @@ async function buildCity(
 
 export async function updateSearchIndex(): Promise<void> {
   await mkdir(SEARCH_DIR, { recursive: true });
-  for (const cityId of CITIES) {
+  for (const cityId of citiesToIndex()) {
     console.error(`search-index: reading ${cityId}`);
     const { docs, summary, dropped } = await buildCity(cityId);
     const encoded = encodeSearch(docs);

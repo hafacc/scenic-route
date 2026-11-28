@@ -269,7 +269,12 @@ export function matchAddress(
   }
 }
 
-// The box only prefilters the parquet; the division's outline decides.
+interface Division {
+  name: string;
+  subtype: string;
+}
+
+// The box only prefilters the parquet; the divisions' outlines decide.
 interface Source {
   id: string;
   name: string;
@@ -278,8 +283,10 @@ interface Source {
   east: number;
   north: number;
   // NYC is a locality of all five boroughs; SF is a county, whose land class leaves out the bay.
-  division: { name: string; subtype: string };
+  divisions: readonly Division[];
 }
+
+const locality = (name: string): Division => ({ name, subtype: "locality" });
 
 const SOURCES: readonly Source[] = [
   {
@@ -289,7 +296,7 @@ const SOURCES: readonly Source[] = [
     south: 40.47,
     east: -73.68,
     north: 40.93,
-    division: { name: "New York", subtype: "locality" },
+    divisions: [locality("New York")],
   },
   {
     id: "sf",
@@ -298,7 +305,48 @@ const SOURCES: readonly Source[] = [
     south: 37.69,
     east: -122.34,
     north: 37.84,
-    division: { name: "San Francisco", subtype: "county" },
+    divisions: [{ name: "San Francisco", subtype: "county" }],
+  },
+  // Overture files the independent city as a county; the corridor's unincorporated pockets have no division.
+  {
+    id: "stl",
+    name: "St. Louis",
+    west: -90.46,
+    south: 38.53,
+    east: -90.03,
+    north: 38.78,
+    divisions: [
+      { name: "Saint Louis", subtype: "county" },
+      ...[
+        "Beverly Hills",
+        "Brentwood",
+        "Clayton",
+        "East Saint Louis",
+        "Frontenac",
+        "Glendale",
+        "Hanley Hills",
+        "Hillsdale",
+        "Huntleigh",
+        "Kirkwood",
+        "Ladue",
+        "Maplewood",
+        "Marlborough",
+        "Oakland",
+        "Olivette",
+        "Pagedale",
+        "Richmond Heights",
+        "Rock Hill",
+        "Shrewsbury",
+        "University City",
+        "Uplands Park",
+        "Velda City",
+        "Velda Village Hills",
+        "Vinita Park",
+        "Warson Woods",
+        "Webster Groves",
+        "Wellston",
+      ].map(locality),
+    ],
   },
 ];
 
@@ -307,13 +355,18 @@ function sqlText(value: string): string {
 }
 
 // Intersection, not containment: SF's county polygon reaches out to the Farallon Islands.
+// A row per division; land divisions don't overlap, so no place joins two.
 function outlineSql(source: Source): string {
-  const { name, subtype } = source.division;
-  return `SELECT geometry FROM read_parquet(${sqlText(DIVISIONS_PARQUET)})
+  const matches = source.divisions
+    .map(
+      ({ name, subtype }) =>
+        `(subtype = ${sqlText(subtype)} AND names.primary = ${sqlText(name)})`,
+    )
+    .join(" OR ");
+  return `SELECT names.primary AS name, geometry FROM read_parquet(${sqlText(DIVISIONS_PARQUET)})
     WHERE country = 'US'
-      AND subtype = ${sqlText(subtype)}
+      AND (${matches})
       AND class = 'land'
-      AND names.primary = ${sqlText(name)}
       AND bbox.xmin < ${source.east} AND bbox.xmax > ${source.west}
       AND bbox.ymin < ${source.north} AND bbox.ymax > ${source.south}`;
 }
@@ -407,14 +460,20 @@ async function fetchPlaces(
   const sql = placesSql(source);
   return await cached(`places.${source.id}`, sql, async () => {
     const outlines = await connection.runAndReadAll(
-      `SELECT count(*) AS found FROM (${outlineSql(source)})`,
+      `SELECT name, count(*) AS found FROM (${outlineSql(source)}) GROUP BY name`,
     );
-    const found = Number(outlines.getRowObjects()[0].found);
-    if (found !== 1) {
-      // Overture renames divisions between releases, which would silently clip every place away.
-      throw new Error(
-        `${source.name}: ${found} divisions named ${source.division.name}, expected 1`,
+    const found = new Map(
+      outlines
+        .getRowObjects()
+        .map((row) => [String(row.name), Number(row.found)]),
+    );
+    // Overture renames divisions between releases, which would silently clip every place away.
+    const wrong = source.divisions.filter(({ name }) => found.get(name) !== 1);
+    if (wrong.length > 0) {
+      const counts = wrong.map(
+        ({ name }) => `${found.get(name) ?? 0} named ${name}`,
       );
+      throw new Error(`${source.name}: ${counts.join(", ")}; expected 1 each`);
     }
     const reader = await connection.runAndReadAll(sql);
     return reader.getRowObjects().map((row) => ({
