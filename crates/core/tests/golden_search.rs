@@ -1,16 +1,16 @@
 //! The golden place search: the web's search, rows, reverse naming and shared-text lookup over
-//! each region's shipped index, reproduced string for string and in order, scores to 1e-9. They
-//! read web/public/search and web/public/addresses, which CI does not have, so a region whose files
-//! are missing or have changed since the answers were written is skipped.
+//! each region's index, reproduced string for string and in order, scores to 1e-9. They read the
+//! index the answers were written from, kept in shared/fixtures/search/sources/.
 //!
 //! Run in release for timing: `cargo test --release -p scenic-core --test golden_search -- --nocapture`.
 
 mod common;
 
 use std::fs;
+use std::path::PathBuf;
 use std::time::Instant;
 
-use common::{CITIES, close, number, public, read_json, repo, stale_input};
+use common::{CITIES, close, number, read_json, repo, stale_input_in};
 use scenic_core::{
     LatLng, PlaceHit, PlaceIndex, PlaceRow, RowGlyph, place_rows, resolve_shared, reverse_label,
     shared_queries,
@@ -22,6 +22,11 @@ fn point(value: &Value) -> LatLng {
         lat: number(&value["lat"]),
         lng: number(&value["lng"]),
     }
+}
+
+/// The search files the answers were written from.
+fn sources() -> PathBuf {
+    repo().join("shared/fixtures/search/sources")
 }
 
 fn text(value: &Value) -> Option<&str> {
@@ -78,15 +83,12 @@ fn list_mismatch<T>(
 }
 
 /// Checks one region; returns how many answers matched of how many.
-fn check_region(region: &str) -> Option<(usize, usize)> {
+fn check_region(region: &str) -> (usize, usize) {
     let golden = read_json(&repo().join(format!("shared/fixtures/search/{region}.json")));
-    if let Some(reason) = stale_input(&golden) {
-        eprintln!(
-            "{region}: skipped, {reason}; rerun `cd web && bun run golden-search` to rewrite the answers"
-        );
-        return None;
+    if let Some(reason) = stale_input_in(&golden, &sources()) {
+        panic!("{region}: {reason}; `cd web && bun run golden-search` rewrites both");
     }
-    let read = |path: String| fs::read(public(&path)).expect("a search file");
+    let read = |path: String| fs::read(sources().join(path)).expect("a search file");
     let started = Instant::now();
     let index = PlaceIndex::decode(
         &read(format!("search/{region}.bin.gz")),
@@ -199,18 +201,17 @@ fn check_region(region: &str) -> Option<(usize, usize)> {
     for mismatch in mismatches.iter().take(20) {
         eprintln!("  {mismatch}");
     }
-    Some((checked - mismatches.len(), checked))
+    (checked - mismatches.len(), checked)
 }
 
 #[test]
 fn place_search_matches_the_web() {
     let mut failed = Vec::new();
     for region in CITIES {
-        if let Some((matched, total)) = check_region(region) {
-            eprintln!("{region}: {matched}/{total} answers match");
-            if matched != total {
-                failed.push(region);
-            }
+        let (matched, total) = check_region(region);
+        eprintln!("{region}: {matched}/{total} answers match");
+        if matched != total {
+            failed.push(region);
         }
     }
     assert!(failed.is_empty(), "answers differ in {failed:?}");
@@ -219,12 +220,8 @@ fn place_search_matches_the_web() {
 /// The budget the apps hold search to: decode under a second, a query under 30 ms.
 #[test]
 fn new_york_decodes_and_answers_in_time() {
-    let read = |path: &str| fs::read(public(path)).ok();
-    let (Some(search), Some(addresses)) = (read("search/nyc.bin.gz"), read("addresses/nyc.bin.gz"))
-    else {
-        eprintln!("nyc: skipped, no search files");
-        return;
-    };
+    let read = |path: &str| fs::read(sources().join(path)).expect("a search file");
+    let (search, addresses) = (read("search/nyc.bin.gz"), read("addresses/nyc.bin.gz"));
     let started = Instant::now();
     let index = PlaceIndex::decode(&search, &addresses).expect("nyc decodes");
     let decoded = started.elapsed();

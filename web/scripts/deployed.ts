@@ -8,17 +8,12 @@ import { unitOf } from "../src/data/units";
 import { type DataConfig, DEPLOYED_DATA } from "./data-config";
 import { PUBLIC_DIR } from "./data-units";
 
-// Before the first deploy that writes data.json, the site still serves its data at the plain paths.
-const SITE = "https://scenic.hafa.cc/";
+let deployed: Promise<DataConfig> | null = null;
 
-let deployed: Promise<DataConfig | null> | null = null;
-
-function deployedData(): Promise<DataConfig | null> {
+function deployedData(): Promise<DataConfig> {
   deployed ??= (async () => {
     const response = await fetch(DEPLOYED_DATA, { cache: "no-cache" });
-    if (response.status === 404) {
-      return null;
-    } else if (!response.ok) {
+    if (!response.ok) {
       throw new Error(
         `${DEPLOYED_DATA}: ${response.status} ${response.statusText}`,
       );
@@ -31,13 +26,10 @@ function deployedData(): Promise<DataConfig | null> {
 /** Null when the live deploy has no such unit. */
 export async function deployedUrl(path: string): Promise<string | null> {
   const data = await deployedData();
-  if (data === null) {
-    return `${SITE}${path}`;
-  }
   const hash = data.units[unitOf(path)];
   return hash === undefined
     ? null
-    : `${new URL(data.base, SITE).href}d/${hash}/${path}`;
+    : `${new URL(data.base, DEPLOYED_DATA).href}d/${hash}/${path}`;
 }
 
 // False for a file the live deploy does not have.

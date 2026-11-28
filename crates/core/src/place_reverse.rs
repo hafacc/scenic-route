@@ -306,32 +306,19 @@ impl PlaceIndex {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::Path;
     use std::time::Instant;
 
     use super::*;
 
-    // Reverse naming checked against the shipped artifacts, since only real files have the real
-    // tenants; a checkout without web/public's data skips (SCENIC_PUBLIC_DIR points elsewhere).
-    fn load(region: &str) -> Option<PlaceIndex> {
-        let public = std::env::var_os("SCENIC_PUBLIC_DIR").map_or_else(
-            || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web/public"),
-            PathBuf::from,
-        );
-        let search = std::fs::read(public.join(format!("search/{region}.bin.gz"))).ok();
-        let addresses = std::fs::read(public.join(format!("addresses/{region}.bin.gz"))).ok();
-        match (search, addresses) {
-            (Some(search), Some(addresses)) => {
-                Some(PlaceIndex::decode(&search, &addresses).expect("the region decodes"))
-            }
-            _ => {
-                eprintln!(
-                    "{region}: skipped, no search files under {}",
-                    public.display()
-                );
-                None
-            }
-        }
+    // Reverse naming checked against a real index, since only real files have the real tenants.
+    fn load(region: &str) -> PlaceIndex {
+        let sources =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shared/fixtures/search/sources");
+        let read = |kind: &str| {
+            std::fs::read(sources.join(format!("{kind}/{region}.bin.gz"))).expect("a search file")
+        };
+        PlaceIndex::decode(&read("search"), &read("addresses")).expect("the region decodes")
     }
 
     fn meters_apart(left: LatLng, right: LatLng) -> f64 {
@@ -478,10 +465,9 @@ mod tests {
     #[test]
     fn named_points_are_named_as_the_web_names_them() {
         for (region, cases) in [("nyc", &NYC_NAMED[..]), ("sf", &SF_NAMED[..])] {
-            if let Some(index) = load(region) {
-                for case in cases {
-                    check(&index, case);
-                }
+            let index = load(region);
+            for case in cases {
+                check(&index, case);
             }
         }
     }
@@ -527,9 +513,7 @@ mod tests {
     #[test]
     fn a_point_on_a_building_is_that_building() {
         for region in ["nyc", "sf"] {
-            if let Some(index) = load(region) {
-                own_doorstep(&index, region);
-            }
+            own_doorstep(&load(region), region);
         }
     }
 
@@ -542,9 +526,7 @@ mod tests {
 
     #[test]
     fn no_house_number_is_ever_invented_and_naming_a_point_costs_milliseconds() {
-        let Some(nyc) = load("nyc") else {
-            return;
-        };
+        let nyc = load("nyc");
         let mut checked = 0;
         for step in 0..120 {
             let Some(hit) = nyc.reverse(grid_point(step)) else {

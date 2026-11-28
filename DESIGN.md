@@ -60,19 +60,16 @@ and "git keeps a whole copy of every version" is the sentence that kept it off `
 **1.7 KB a day** at `--aggressive`, 22 KB at git's default `pack.window=10` — 44× to 550× under the
 naive figure. The text file it is now churns less than that binary did: a standing job's line is the
 same every day, so a day's change is the header and the lines of the jobs that went up, came down or
-were re-read. Packfile size is not a reason to keep a daily artifact off `main`, and it no longer
-keeps this one off: `public/sheds/` is committed and the
-daily job pushes a commit there, which the client then reads off `main` through
-raw.githubusercontent.com. `main` always exists, so nothing has to be bootstrapped before the first
-read, and the read is as fresh as the job rather than as the last deploy.
+were re-read. Packfile size is not a reason to keep a daily artifact off `main`. It is off `main`
+now for another one: the map's data lives in a Cloudflare R2 bucket, and the daily and monthly files
+(sheds, timetables, addresses, search) are published there by the jobs that write them, with no
+commit. Each of those files already carries its own history — the shed file holds every shed's whole
+life since 2017, the timetables keep their past — so git's copy of every version added nothing the
+file did not, and the bucket keeps only the current version and the one before it.
 
 **The same sentence is exactly true of LFS**, which stores each version whole and deltas nothing:
-1.7 MB × 365 = **640 MB a year**, charged to the account's quota rather than the repo's. That is what
-picked `public/sheds/` over `data/sheds/` for the committed copy. `.gitattributes` tracks
-`data/<name>/*.bin` per directory, so a fifteenth directory under `data/` sits one habitual line away
-from being tracked — and the line would read as restoring an oversight rather than as signing up for
-400 MB a year. Outside `data/` there is no line to restore, and that is the whole of the reason: the
-deploy copies `public/sheds/` out with the rest of `public/`, but the client does not read it there.
+1.7 MB × 365 = **640 MB a year**, charged to the account's quota rather than the repo's. Any file a
+job rewrites on a schedule belongs in the bucket, never in LFS.
 
 ## Shade
 
@@ -488,8 +485,7 @@ the first corner.
 
 OSM's NYC sidewalk network tripled between 2022 and 2026 and the mapping campaign is still running,
 mostly on the Bronx frontier. So a refresh is deliberate and roughly annual rather than continuous,
-and it always carries `build-sheds` in the same deploy — see *A source refresh and its re-place are
-one deploy*. Under the existence gate a refresh is monotone improvement, sides upgrading from derived
+and the deploy re-places the sheds on the graph it builds — see *The deploy re-places them*. Under the existence gate a refresh is monotone improvement, sides upgrading from derived
 to OSM, but route diffs between deploys now include OSM edits, which they did not before.
 
 ### The order conflation runs in
@@ -568,13 +564,6 @@ regression measures — rather than at a number somebody liked the look of. Wher
 to measure, the bound says so. And a property that cannot separate a real defect from correct
 topology, like the hairpin at a cul-de-sac head, is counted and reported rather than asserted:
 inventing a join over an arbitrary distance would be a worse lie than the honest break.
-
-**One caller runs the pipeline and holds none of them.** `tiler key-probe` builds a graph out of nine
-slices of the city so the shed gate can stamp what the key assignment *does* rather than what its
-source text says (`scripts/README.md`, "What the stamp covers"). Every bound above is held over a
-whole city's population — a fixture has 17 km of alley where the floor is 50, and seven scored cells
-where it is 500 — so on that path they are reported and not asserted. It is the one place a fixture
-*is* the point: what is being measured is the key space, not the network.
 
 **A walk has properties no edge can answer**, and four of the same campaign's findings are of that
 kind: how far a route goes against the straight line, whether it doubles back over a street it has
@@ -667,19 +656,15 @@ lot at their north end, where they end on parking aisles the extract leaves out.
 
 ## Sidewalk sheds
 
-Scaffolding is the one thing on the map whose source changes every morning, so it is the one artifact
-rebuilt by a daily job rather than by a deploy — and therefore the one committed thing under
-`public/`, since a job that runs no build has to be able to read the last one out of the checkout.
-The client does not read it out of the deploy either: Pages ships on `workflow_dispatch` and the
-artifact changes every morning, so anything read same-origin would be exactly as fresh as the last
-manual deploy — ~16 new permits a day against ~13k standing, so a month between deploys is ~4% of the
-standing set wrong. It is fetched off `main` through raw.githubusercontent.com instead, which is as
-fresh as the job: `raw` serves any branch with `access-control-allow-origin: *`, gzip, an etag, a
-five-minute cache and range requests. `main` rather than a side branch because that is where the
-artifact is committed and because `main` always exists — there is no branch to bootstrap before the
-client can read anything. It is also why this is the one store that may never move to LFS (above):
-`raw` would serve a pointer's text rather than its bytes. A dev server reads the local `web/public/sheds/`
-like every other artifact. `web/scripts/README.md` says what it holds; this is why.
+Scaffolding is the one thing on the map whose source changes every morning, so it is rebuilt by a
+daily job rather than by a deploy. The client cannot read it out of a deploy: deploys run by hand and
+the artifact changes every morning, so anything a deploy names would be exactly as fresh as the last
+one — ~16 new permits a day against ~13k standing, so a month between deploys is ~4% of the standing
+set wrong. The job publishes the file to the data bucket under its content hash and moves the
+bucket's feed pointer, `live/feeds.json`, to it; the page reads the pointer once per load (a
+five-minute cache) and the file through the hash it names, so a shed is as fresh as the job. The job
+starts each day from the live copy (`bun run pull-feeds`), which is also how a laptop gets one.
+`web/scripts/README.md` says what it holds; this is why.
 
 ### The feed is a git repo with five traps in it
 
@@ -861,14 +846,14 @@ over 531,520 keys is expected to collide about 33 times, which is 33 sheds silen
 street. A rebuild settled it: 13,666 of 13,671 standing spans landed on a different edge id, not one
 changed street, and the 7 that moved more than 5 m were the same source row contracted differently.
 
-### A source refresh and its re-place are one deploy
+### The deploy re-places them
 
 A durable key survives a rebuild without promising to still name the same edge across one — the
 ordinal in it is a within-build disambiguator and nothing more. So the artifact's header carries the
 hash of the graph's whole **key space**, and `shedsOn` resolves nothing at all against a graph that
 does not carry the same one. That is the fail-safe direction: bare pavement is a failure anyone can
-see, scaffolding down the wrong street is not. What it costs is a deploy discipline the rest of the
-site does not have, because every shed vanishing is also invisible until someone looks at the map.
+see, scaffolding down the wrong street is not. What it costs is a re-place on every deploy, because
+every shed vanishing is also invisible until someone looks at the map.
 
 The gate is on the key space rather than on the graph's bytes, which is where it started and where it
 could not stay. The bytes carry an f32 length per edge, and the geodesic and offset maths land a few
@@ -879,22 +864,25 @@ durable edge, sorted and hashed: integers all the way down, and the only thing a
 through. Ordinals run 0..n-1 within a `(source id, side)`, so a source segment that splits into a
 different number of edges moves the set, which is the shape every conflation and re-noding change
 takes. What it cannot see is a rebuild that keeps every key and moves the pavement under it — the
-same street re-digitized in place — and that is why the re-place below is unconditional rather than
-conditional on the gate.
+same street re-digitized in place — and that is why the deploy re-places on every build rather than
+only when the key space moved.
 
 Proving an individual key still means what it meant would take the re-placement it would be trying to
 avoid, so a refresh that moved nothing near any shed blanks exactly as one that moved everything
 does. Re-placement is the rectification: it re-places every job in the file from its stored reading
 and the tax lots against the new graph, keeping no span from the old placement, which is why a
-forgotten re-place cannot corrupt anything and the next `build-sheds` heals it. A graph-change table
+missed re-place cannot corrupt anything and the next one heals it. A graph-change table
 that migrated the old keys was evaluated and declined — it would make the file a function of the
 chain of graphs it migrated through, and it buys only a cached re-place.
 
-**Enforcement sits at the deploy, because that is the only place holding both halves.** The graph is
-built by the deploy and never committed; the artifact is committed and never built by one. A push or
-a PR therefore has nothing to compare — `build.yml` runs `check-sheds` between the tile build and the
-Pages upload, and a refresh that forgot `build-sheds` fails there rather than shipping. That is late,
-but it is not after the fact: nothing reaches the site.
+**The re-place sits in the deploy, because that is the only place holding both halves.** The graph
+is built by the deploy and published with it; the artifact is published by the daily job. After the
+tile build, `build.yml` pulls the live shed file, and `web/scripts/replace-sheds.ts` re-places it on the
+new graph (about half a minute: it re-reads the tax lots, never the DOB feed). `check-sheds` then
+holds the pair, so a mismatch fails the deploy rather than shipping. The
+re-placed file goes up to the bucket with the deploy's data, and the feed pointer moves to it only
+after the Pages deploy, so sheds are blank for the seconds between the two rather than for as long as
+a hand re-place took.
 
 **The daily job has to refuse rather than re-stamp**, which is the sharper edge of the same rule. It
 carries every held record forward untouched and writes the `keySpace` line itself, so stamping the deployed
@@ -903,9 +891,12 @@ the new graph's name — turning the blank map into a wrong one within a day of 
 the one symptom anybody would have noticed. It reads the deployed graph first and stops on the
 disagreement instead, leaving the map blank until the pairing is fixed.
 
-What is left is a window rather than a hole: the artifact is committed before the deploy that catches
-the graph up, so the live map draws no sheds between the two, and the daily job refuses inside it.
-`scripts/README.md` has the procedure.
+A daily run that overlaps a deploy could still place the day on the old graph and publish it over
+the re-placed file. So `update-sheds` records the graph it placed on, and before the pointer moves
+`publish-feeds` reads the bucket's newest deploy manifest — written just before the deploy moves the
+pointer — and holds the shed file back if that deploy serves another graph. The check runs inside the
+conditional write's retry, so a deploy that lands between the read and the write is seen on the
+retry. The day is not lost: the next run extends the re-placed file.
 
 ### A function of the feed it has seen, and nothing else
 

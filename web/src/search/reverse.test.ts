@@ -1,7 +1,8 @@
-// Reverse naming checked against the shipped artifacts, since only real files have the real tenants.
+// Reverse naming checked against a real index, since only real files have the real tenants.
 
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { formatHouseNumber } from "./address-format";
 import {
@@ -26,10 +27,13 @@ interface City {
   addresses: AddressIndex;
 }
 
+// The kept index, or the one under PUBLIC: the monthly job tests what it just built.
+const DATA_DIR =
+  process.env.PUBLIC ??
+  join(import.meta.dirname, "../../../shared/fixtures/search/sources");
+
 function artifact(name: string): Uint8Array {
-  return new Uint8Array(
-    gunzipSync(readFileSync(new URL(`../../public/${name}`, import.meta.url))),
-  );
+  return new Uint8Array(gunzipSync(readFileSync(join(DATA_DIR, name))));
 }
 
 function load(cityId: string): City {

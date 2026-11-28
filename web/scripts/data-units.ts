@@ -22,12 +22,9 @@ export interface DataUnits {
   feeds: Record<string, UnitEntry>;
 }
 
-/** The tiler's stamps, and the shed gate's record of what the file was placed against. */
+/** Whether a path is one of the tiler's stamps, which never leave the build. */
 export function skipped(path: string): boolean {
-  return (
-    path.split("/").some((segment) => segment.startsWith(".")) ||
-    /^sheds\/[^/]+\/inputs\.json$/.test(path)
-  );
+  return path.split("/").some((segment) => segment.startsWith("."));
 }
 
 /** Every data file under `root`, relative and sorted, the tiler's stamps left out. */

@@ -243,8 +243,6 @@ pub struct Args {
     pub canopy: Option<PathBuf>,
     /// Cache locations and keys, or none for a run that must not write cache entries.
     pub cache: Option<graph_cache::Keys>,
-    // `tiler key-probe`: build a fixture's key space and skip the whole-city bounds.
-    pub probe: bool,
     // Where to write the stats line instead of stdout.
     pub report: Option<PathBuf>,
     /// Bytes the shade bake's bins in flight may hold; it sets only speed, so no key reads it.
@@ -4759,35 +4757,32 @@ fn topology(args: &Args) -> Fallible<Base> {
     let dropped_fraction = 1.0 - kept_side_km / derived_side_km;
     let demoted_alley_fraction = demoted_alley_km / alley_km;
     // Each guard catches the rule being wrong; with no denominator at all the build stops here.
-    if !args.probe {
-        if derived_side_km < MIN_DERIVED_SIDEWALK_KM || (args.alleys && alley_km < MIN_ALLEY_KM) {
-            return Err(format!(
-                "the gate was handed {derived_side_km:.1} km of derived sidewalk and {alley_km:.1} \
-                 km of alley, under the {MIN_DERIVED_SIDEWALK_KM:.0} / {MIN_ALLEY_KM:.0} km \
-                 floors: the two shares below are held over those, so an empty one passes them both"
-            )
-            .into());
-        }
-        if dropped_fraction > ceilings.dropped_sidewalk_fraction {
-            broken.push(format!(
-                "the existence gate dropped {:.1}% of derived sidewalk km, over the {:.0}% \
-                 ceiling: the STRT per-side bits look unstamped, which reads as a city with no \
-                 pavement",
-                100.0 * dropped_fraction,
-                100.0 * ceilings.dropped_sidewalk_fraction
-            ));
-        }
-        if args.alleys && demoted_alley_fraction < ceilings.demoted_alley_fraction {
-            broken.push(format!(
-                "only {:.1}% of alley km demoted to its centerline, under the {:.0}% floor: alleys \
-                 have no sidewalks, so a build that keeps them has the gate the wrong way round",
-                100.0 * demoted_alley_fraction,
-                100.0 * ceilings.demoted_alley_fraction
-            ));
-        }
+    if derived_side_km < MIN_DERIVED_SIDEWALK_KM || (args.alleys && alley_km < MIN_ALLEY_KM) {
+        return Err(format!(
+            "the gate was handed {derived_side_km:.1} km of derived sidewalk and {alley_km:.1} \
+             km of alley, under the {MIN_DERIVED_SIDEWALK_KM:.0} / {MIN_ALLEY_KM:.0} km \
+             floors: the two shares below are held over those, so an empty one passes them both"
+        )
+        .into());
     }
-    // Whole-city bounds, so `key-probe` reports them and holds none.
-    if !broken.is_empty() && !args.probe {
+    if dropped_fraction > ceilings.dropped_sidewalk_fraction {
+        broken.push(format!(
+            "the existence gate dropped {:.1}% of derived sidewalk km, over the {:.0}% \
+             ceiling: the STRT per-side bits look unstamped, which reads as a city with no \
+             pavement",
+            100.0 * dropped_fraction,
+            100.0 * ceilings.dropped_sidewalk_fraction
+        ));
+    }
+    if args.alleys && demoted_alley_fraction < ceilings.demoted_alley_fraction {
+        broken.push(format!(
+            "only {:.1}% of alley km demoted to its centerline, under the {:.0}% floor: alleys \
+             have no sidewalks, so a build that keeps them has the gate the wrong way round",
+            100.0 * demoted_alley_fraction,
+            100.0 * ceilings.demoted_alley_fraction
+        ));
+    }
+    if !broken.is_empty() {
         return Err(broken.join("; and ").into());
     }
 

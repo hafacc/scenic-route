@@ -5,8 +5,7 @@ import { join } from "node:path";
 import type { GraphIdentity } from "../src/routing/graph";
 import { SHED_CITIES } from "../src/routing/shed-cities";
 import { parseShedFile } from "../src/routing/shed-file";
-import { loadGraphBytes } from "./build-sheds";
-import { shedDir as shedDirOf } from "./graph-inputs";
+import { loadGraphBytes, shedDir as shedDirOf } from "./build-sheds";
 import { listedCount } from "./shed-permits";
 import { shedGraphMismatch } from "./update-sheds";
 
@@ -44,8 +43,8 @@ export async function checkSheds(
   if (mismatch !== null) {
     throw new Error(
       `${mismatch}, so every shed would resolve to nothing on the deployed map.` +
-        " A graph-input change and its re-place are one deploy: `bun run build-sheds`, commit" +
-        ` ${shedDir}, then deploy. scripts/README.md has the whole refresh procedure.`,
+        " The deploy re-places sheds when the graph's key space moves (scripts/replace-sheds.ts);" +
+        ` ${shedDir} was not re-placed.`,
     );
   }
   console.error(

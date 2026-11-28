@@ -1,24 +1,19 @@
 name: build
 
-# Only main pushes build, sparing a Sapling stack's commits; the scheduled jobs' outputs are ignored.
+# Only main pushes build, sparing a Sapling stack's commits.
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "web/public/sheds/**"
-      - "web/public/ferry-schedule/**"
-      - "web/public/transit-schedule/**"
-      - "web/public/addresses/**"
-      - "web/public/search/**"
-      - "web/public/pollen/**"
   pull_request:
   workflow_call:
     inputs:
       upload-pages:
         type: boolean
         default: false
-    # The bucket's write key, passed by deploy.yml alone; pull requests never see it or need it.
+    # Passed by deploy.yml alone; pull requests never see them or need them.
     secrets:
+      SOCRATA_APP_TOKEN:
+        required: false
       R2_ACCESS_KEY_ID:
         required: false
       R2_SECRET_ACCESS_KEY:
@@ -115,8 +110,6 @@ jobs:
             echo "::error::shared/ is stale: run bun run export-shared in web/ and commit the result"
             exit 1
           fi
-      # Fails a graph-input change without `build-sheds`; it reads only LFS pointer text.
-      - run: bun run check-shed-inputs
       # The DEMs (SF's 1.6 GB WERK, the East Bay's and St. Louis's 3DEP tiles); upstream never
       # changes a published collection, so the key tracks the scripts that name the URLs.
       - if: inputs.upload-pages
@@ -130,7 +123,7 @@ jobs:
           key: dem-${{ hashFiles('web/scripts/elevation.ts', 'web/scripts/lidar.ts') }}
           restore-keys: |
             dem-
-      # Pointers carry their object's sha256, so hashing them keys on content; after check-shed-inputs.
+      # Pointers carry their object's sha256, so hashing them keys on content.
       - if: inputs.upload-pages
         uses: actions/cache@v6
         with:
@@ -178,6 +171,14 @@ jobs:
         with:
           path: *tiles
           key: tiles-${{ github.run_id }}
+      # Sheds resolve through the graph, so every deploy re-places them on the one it built;
+      # the publish job points the feed at the re-placed file once Pages serves this graph.
+      - if: inputs.upload-pages
+        run: bun run pull-feeds --refresh sheds
+      - if: inputs.upload-pages
+        run: bun run replace-sheds
+        env:
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
       - if: inputs.upload-pages
         run: bun run data-units
       # The shell names the hashes it reads, so it is built before anything is uploaded or deployed.
@@ -185,28 +186,28 @@ jobs:
         run: bun run build-shell
         env:
           DATA_BASE: https://data.scenic.hafa.cc/
-      # Sheds placed against another graph silently vanish from the map, so block the mismatch here.
+      # Sheds placed against another graph silently vanish from the map, so never ship that.
       - if: inputs.upload-pages
         run: bun run check-sheds
       # Needs the freshly built graph and real LFS files, which only this path has.
       - if: inputs.upload-pages
         run: bun run test-routes
       # Only units with no done/ marker; the shell that names a hash deploys only once every unit is marked.
+      # Re-placed sheds go up here too, under their hash, with the pointer left alone.
       - if: inputs.upload-pages
         run: bun run r2-upload --verify
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      # The data at the old paths too, for shells from before the move until they take the update.
-      - if: inputs.upload-pages
-        run: rsync -a --exclude='.*' public/ out/
-      # The publish job writes the deploy's manifest from it once Pages has flipped.
+      # The publish job writes the deploy's manifest and moves any staged feed once Pages has flipped.
       - if: inputs.upload-pages
         uses: actions/upload-artifact@v7
         with:
           name: data-units
-          path: web/.build/data-units.json
+          path: |
+            web/.build/data-units.json
+            web/.build/pending-feeds.json
           retention-days: 7
       - if: inputs.upload-pages
         uses: actions/upload-pages-artifact@v5

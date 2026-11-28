@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Instant;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use crate::dem::{Dem, MosaicTiles};
@@ -228,8 +228,6 @@ const SCOPES: [(&[&str], usize); 11] = [
 const OUTPUT_NEUTRAL_ROOT_ITEMS: [&str; 5] =
     ["Fallible", "gib", "peak_rss", "trim_heap", "write_report"];
 
-/// `tiler key-probe`'s mode, which a build never runs; stamped so a flip reruns the graph.
-const GRAPH_PROBE: bool = false;
 /// Where the graph pass writes its stats line; a build writes none, and a change reruns it.
 const GRAPH_REPORT: Option<&str> = None;
 
@@ -1241,7 +1239,6 @@ impl<'a> Stamps<'a> {
         field(&mut digest, &demoted_alley_fraction.to_le_bytes());
         field(&mut digest, &alley_mouth_p90_meters.to_le_bytes());
         // The value settings the call site passes, read through the same consts and fns.
-        field(&mut digest, if GRAPH_PROBE { b"probe" } else { b"build" });
         field(&mut digest, GRAPH_REPORT.unwrap_or("").as_bytes());
         field(
             &mut digest,
@@ -2199,7 +2196,6 @@ pub fn run(
                     .existence_ceilings
                     .unwrap_or(graph::SURVEYED_CEILINGS),
                 cache: Some(graph_keys[index].clone()),
-                probe: GRAPH_PROBE,
                 report: GRAPH_REPORT.map(PathBuf::from),
                 memory_budget,
             },
@@ -2318,93 +2314,6 @@ fn input_oid(path: &Path) -> Fallible<String> {
         Some(oid) => Ok(oid),
         None => Ok(hex(&Sha256::digest(&bytes))),
     }
-}
-
-/// What `bun run check-shed-inputs` compares against each `public/sheds/<city>/inputs.json`.
-#[derive(Serialize)]
-struct GraphInputs {
-    cities: BTreeMap<String, CityInputs>,
-}
-
-#[derive(Serialize, Debug, PartialEq)]
-struct CityInputs {
-    stamp: String,
-    files: usize,
-}
-
-/// What the graph's durable key space is a function of, stamped for the committed shed artifact.
-impl Plan {
-    /// The files that can put a key in the space; the exhaustive match forces a call per source.
-    fn key_space_files(&self, city: &City, planned: &PlanCity) -> Vec<PathBuf> {
-        let mut files = vec![
-            Some(self.data.join("streets").join(&city.streets.file)),
-            city.paths
-                .as_ref()
-                .map(|layer| self.data.join("paths").join(&layer.file)),
-        ];
-        for source in Source::ALL {
-            files.push(match source {
-                Source::Sidewalks => planned.source(&self.data, source),
-                Source::Ferries
-                | Source::Transit
-                | Source::Landmarks
-                | Source::Art
-                | Source::Highways
-                | Source::Industrial
-                | Source::Historic
-                | Source::Buildings => None,
-            });
-        }
-        files.into_iter().flatten().collect()
-    }
-
-    /// The stamp and its file count, over data-relative paths in manifest order.
-    fn key_space_stamp(&self, cities: &[(&City, &PlanCity)]) -> Fallible<(String, usize)> {
-        let mut digest = Sha256::new();
-        let mut files = 0;
-        for (city, planned) in cities {
-            digest.update(planned.id.as_bytes());
-            digest.update([0]);
-            digest.update(if planned.alleys { "alleys" } else { "none" });
-            digest.update([0]);
-            for path in self.key_space_files(city, planned) {
-                let name = path
-                    .strip_prefix(&self.data)
-                    .map_err(|_| format!("{} is not under the plan's data root", path.display()))?;
-                digest.update(name.to_string_lossy().as_bytes());
-                digest.update([0]);
-                digest.update(input_oid(&path)?.as_bytes());
-                digest.update([0]);
-                files += 1;
-            }
-        }
-        Ok((hex(&digest.finalize()), files))
-    }
-
-    /// One stamp per city, so a city's shed artifact goes stale on its own sources alone.
-    fn key_space_stamps(
-        &self,
-        cities: &[(&City, &PlanCity)],
-    ) -> Fallible<BTreeMap<String, CityInputs>> {
-        cities
-            .iter()
-            .map(|&pair| {
-                let (stamp, files) = self.key_space_stamp(&[pair])?;
-                Ok((pair.1.id.clone(), CityInputs { stamp, files }))
-            })
-            .collect()
-    }
-}
-
-/// `tiler graph-inputs`: stamps the key space of the plan's sources decision without building.
-pub fn graph_inputs(plan_file: &Path, report: &Path) -> Fallible<()> {
-    let plan: Plan = serde_json::from_slice(&fs::read(plan_file)?)?;
-    let manifest: Manifest = serde_json::from_slice(&fs::read(&plan.manifest)?)?;
-    let cities = plan.key_space_stamps(&plan.pair(&manifest)?)?;
-    for (id, CityInputs { stamp, files }) in &cities {
-        eprintln!("graph inputs: {id}: {files} files stamped {stamp}");
-    }
-    crate::write_report(report, &GraphInputs { cities })
 }
 
 #[cfg(test)]
@@ -4141,7 +4050,6 @@ mod tests {
             .expect("a module that lexes")
             .to_string();
         for setting in [
-            "probe : GRAPH_PROBE ,",
             "report : GRAPH_REPORT . map (PathBuf :: from) ,",
             "elevation_bounds : graph_elevation_bounds (city , planned) ,",
             "land : graph_land (& plan . data , city) ,",
@@ -4209,175 +4117,12 @@ mod tests {
         assert!(error.to_string().contains("twice"), "{error}");
     }
 
-    /// NY: sidewalks and three attribute sources; SF: sidewalks only; they differ on alleys.
-    const KEY_SPACE: &str = r#"[
-      {"id": "nyc", "alleys": true, "sources": ["sidewalks", "ferries", "buildings"]},
-      {"id": "sf", "alleys": false, "sources": ["sidewalks"]}
-    ]"#;
-
-    /// Every file the manifest and plan can name, each containing its own path.
-    const SOURCES: [(&str, &str); 5] = [
-        ("streets", "nyc.bin"),
-        ("streets", "sf.bin"),
-        ("paths", "nyc.bin"),
-        ("sidewalks", "nyc.bin"),
-        ("sidewalks", "sf.bin"),
-    ];
-
-    fn planted_data(name: &str) -> PathBuf {
-        let root = scratch(name);
-        for (kind, file) in SOURCES {
-            fs::create_dir_all(root.join(kind)).expect("a source directory");
-            fs::write(root.join(kind).join(file), format!("{kind}/{file}")).expect("a source");
-        }
-        root
-    }
-
-    fn key_space_plan(data: &Path, cities: &str) -> Plan {
-        let mut plan = plan(cities);
-        plan.data = data.to_path_buf();
-        plan
-    }
-
-    fn stamped(plan: &Plan) -> (String, usize) {
-        let manifest = manifest();
-        let cities = plan.pair(&manifest).expect("a pairing");
-        plan.key_space_stamp(&cities).expect("a stamp")
-    }
-
     fn pointer_for(bytes: &[u8]) -> String {
         format!(
             "version https://git-lfs.github.com/spec/v1\noid sha256:{}\nsize {}\n",
             hex(&Sha256::digest(bytes)),
             bytes.len()
         )
-    }
-
-    #[test]
-    fn the_stamp_is_the_files_a_durable_key_can_come_out_of_and_no_others() {
-        let data = planted_data("stamp");
-        let (_, files) = stamped(&key_space_plan(&data, KEY_SPACE));
-
-        // New York's streets, paths, sidewalks; SF's streets, sidewalks. No ferries or buildings.
-        assert_eq!(files, 5);
-    }
-
-    /// The stamp is compared across machines, so no checkout-local path may enter it.
-    #[test]
-    fn two_checkouts_holding_the_same_sources_stamp_alike() {
-        let here = planted_data("stamp-here");
-        let there = planted_data("stamp-there");
-
-        assert_eq!(
-            stamped(&key_space_plan(&here, KEY_SPACE)),
-            stamped(&key_space_plan(&there, KEY_SPACE))
-        );
-    }
-
-    #[test]
-    fn a_checkout_that_took_the_lfs_pointers_stamps_what_one_that_smudged_them_does() {
-        let smudged = planted_data("stamp-smudged");
-        let pointers = planted_data("stamp-pointers");
-        for (kind, file) in SOURCES {
-            let object = fs::read(smudged.join(kind).join(file)).expect("an object");
-            fs::write(pointers.join(kind).join(file), pointer_for(&object)).expect("a pointer");
-        }
-
-        // The pointer's oid is the object's sha256, so the `lfs: false` CI job agrees.
-        assert_eq!(
-            stamped(&key_space_plan(&smudged, KEY_SPACE)),
-            stamped(&key_space_plan(&pointers, KEY_SPACE))
-        );
-    }
-
-    #[test]
-    fn a_source_whose_bytes_moved_moves_the_stamp() {
-        let data = planted_data("stamp-moved");
-        let before = stamped(&key_space_plan(&data, KEY_SPACE));
-        fs::write(data.join("sidewalks").join("nyc.bin"), "re-ingested").expect("a source");
-
-        assert_ne!(stamped(&key_space_plan(&data, KEY_SPACE)), before);
-    }
-
-    /// Each city's shed artifact is stamped apart, so one city's data never stales another's.
-    #[test]
-    fn a_city_s_stamp_does_not_move_with_another_city_s_sources() {
-        let data = planted_data("stamp-per-city");
-        let manifest = manifest();
-        let plan = key_space_plan(&data, KEY_SPACE);
-        let stamps = |plan: &Plan| {
-            plan.key_space_stamps(&plan.pair(&manifest).expect("a pairing"))
-                .expect("the stamps")
-        };
-        let before = stamps(&plan);
-        fs::write(data.join("streets").join("sf.bin"), "re-ingested").expect("a source");
-        fs::write(data.join("sidewalks").join("sf.bin"), "re-ingested").expect("a source");
-        let after = stamps(&plan);
-
-        // New York's streets, paths, sidewalks; SF's streets, sidewalks.
-        assert_eq!(before["nyc"].files, 3);
-        assert_eq!(before["sf"].files, 2);
-        assert_eq!(after["nyc"], before["nyc"]);
-        assert_ne!(after["sf"], before["sf"]);
-    }
-
-    /// A withheld source moves the stamp as much as a changed file.
-    #[test]
-    fn a_city_that_stops_handing_over_its_sidewalks_moves_the_stamp() {
-        let data = planted_data("stamp-withheld");
-        let before = stamped(&key_space_plan(&data, KEY_SPACE));
-        let withheld = key_space_plan(
-            &data,
-            r#"[{"id": "nyc", "alleys": true, "sources": ["ferries", "buildings"]},
-                {"id": "sf", "alleys": false, "sources": ["sidewalks"]}]"#,
-        );
-
-        let (stamp, files) = stamped(&withheld);
-        assert_ne!(stamp, before.0);
-        assert_eq!(files, 4);
-    }
-
-    #[test]
-    fn a_city_that_changes_its_mind_about_alleys_moves_the_stamp() {
-        let data = planted_data("stamp-alleys");
-        let before = stamped(&key_space_plan(&data, KEY_SPACE));
-
-        assert_ne!(
-            stamped(&key_space_plan(&data, &KEY_SPACE.replace("false", "true"))),
-            before
-        );
-    }
-
-    /// Attribute-only sources `graph::run` reads are excluded: their edges were final.
-    #[test]
-    fn the_sources_that_only_bake_an_attribute_byte_are_not_in_the_stamp() {
-        let data = planted_data("stamp-attributes");
-        let before = stamped(&key_space_plan(&data, KEY_SPACE));
-
-        assert_eq!(
-            stamped(&key_space_plan(
-                &data,
-                r#"[{"id": "nyc", "alleys": true,
-                     "sources": ["sidewalks", "landmarks", "art", "highways"]},
-                    {"id": "sf", "alleys": false, "sources": ["sidewalks", "buildings"],
-                     "elevation": [{"crs": "sf-cs13", "band": 0, "tiles": ["a.tif"]}]}]"#
-            )),
-            before
-        );
-    }
-
-    /// A named file missing on disk is an error rather than silently left out.
-    #[test]
-    fn a_source_the_plan_names_and_the_checkout_lacks_is_rejected() {
-        let data = planted_data("stamp-missing");
-        fs::remove_file(data.join("paths").join("nyc.bin")).expect("a removal");
-        let manifest = manifest();
-        let plan = key_space_plan(&data, KEY_SPACE);
-        let error = plan
-            .key_space_stamp(&plan.pair(&manifest).expect("a pairing"))
-            .expect_err("a source that is not there");
-
-        assert!(error.to_string().contains("paths/nyc.bin"), "{error}");
     }
 
     #[test]
