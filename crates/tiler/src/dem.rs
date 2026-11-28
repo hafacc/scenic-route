@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
-use tiff::decoder::{Decoder, DecodingResult, Limits};
+use tiff::decoder::{ChunkType, Decoder, DecodingResult, Limits};
 use tiff::tags::Tag;
 
 use crate::Fallible;
@@ -17,6 +17,9 @@ use crate::raster::{lat_to_pixel_y, lng_to_pixel_x};
 const NODATA_BELOW: f32 = -9000.0;
 
 const METERS_PER_DEGREE_LAT: f64 = 111_320.0;
+
+/// The share of a tile's chunks that may fail to decode before the tile fails the build.
+const MAX_LOST_CHUNK_PERCENT: usize = 1;
 
 /// One tile's georeferencing and pixel extent, read from its own tags.
 pub struct TileGrid {
@@ -102,6 +105,8 @@ pub struct Dem {
     /// The one decoded tile; holding a city of float32 would be gigabytes.
     loaded: Option<(usize, Vec<f32>)>,
     pub decoded: usize,
+    /// Chunks whose compressed stream would not decode, left as nodata.
+    pub lost_chunks: usize,
 }
 
 impl Dem {
@@ -170,6 +175,7 @@ impl Dem {
             tiles,
             loaded: None,
             decoded: 0,
+            lost_chunks: 0,
         })
     }
 
@@ -294,19 +300,25 @@ impl Dem {
         // Dropped before the decode, so two tiles are never held at once.
         self.loaded = None;
         let tile = &self.tiles[position];
-        // The default decode limit rejects the staged 1 m DEM's 401 MB tiles.
-        let mut decoder =
-            Decoder::new(BufReader::new(File::open(&tile.path)?))?.with_limits(Limits::unlimited());
-        let values = match decoder.read_image()? {
-            DecodingResult::F32(values) => values,
-            DecodingResult::U16(values) => values.iter().map(|&v| f32::from(v)).collect(),
-            DecodingResult::I16(values) => values.iter().map(|&v| f32::from(v)).collect(),
-            _ => {
-                return Err(format!(
-                    "{}: unsupported sample type in an elevation tile",
+        let values = match open_unlimited(&tile.path)?.read_image() {
+            Ok(result) => samples(result, &tile.path)?,
+            // One 3DEP tile in St. Louis ships a chunk with no LZW end code; the rest of it is good.
+            Err(error) => {
+                let (values, lost, chunks) = read_by_chunk(tile)?;
+                eprintln!(
+                    "  {}: {error}; read a chunk at a time, {lost} of {chunks} chunks lost",
                     tile.path.display()
-                )
-                .into());
+                );
+                if lost * 100 > chunks * MAX_LOST_CHUNK_PERCENT {
+                    return Err(format!(
+                        "{}: {lost} of {chunks} chunks would not decode, more than \
+                         {MAX_LOST_CHUNK_PERCENT}% of the tile",
+                        tile.path.display()
+                    )
+                    .into());
+                }
+                self.lost_chunks += lost;
+                values
             }
         };
         self.loaded = Some((position, values));
@@ -322,6 +334,63 @@ impl Dem {
     pub fn release(&mut self) {
         self.loaded = None;
     }
+}
+
+/// A decoder without the default limit, which rejects the staged 1 m DEM's 401 MB tiles.
+fn open_unlimited(path: &Path) -> Fallible<Decoder<BufReader<File>>> {
+    Ok(Decoder::new(BufReader::new(File::open(path)?))?.with_limits(Limits::unlimited()))
+}
+
+/// A decoded image or chunk as float32.
+fn samples(result: DecodingResult, path: &Path) -> Fallible<Vec<f32>> {
+    match result {
+        DecodingResult::F32(values) => Ok(values),
+        DecodingResult::U16(values) => Ok(values.iter().map(|&v| f32::from(v)).collect()),
+        DecodingResult::I16(values) => Ok(values.iter().map(|&v| f32::from(v)).collect()),
+        _ => Err(format!(
+            "{}: unsupported sample type in an elevation tile",
+            path.display()
+        )
+        .into()),
+    }
+}
+
+/// A tile decoded a chunk at a time, NaN where a chunk fails, how many failed and how many it has.
+fn read_by_chunk(tile: &TileGrid) -> Fallible<(Vec<f32>, usize, usize)> {
+    let mut decoder = open_unlimited(&tile.path)?;
+    let (chunk_width, chunk_height) = decoder.chunk_dimensions();
+    let across = tile.width.div_ceil(chunk_width as usize);
+    let down = tile.height.div_ceil(chunk_height as usize);
+    let chunks = match decoder.get_chunk_type() {
+        ChunkType::Strip => decoder.strip_count()?,
+        ChunkType::Tile => decoder.tile_count()?,
+    } as usize;
+    if chunks != across * down {
+        return Err(format!(
+            "{}: {chunks} chunks for a {across} x {down} layout; only one plane is read",
+            tile.path.display()
+        )
+        .into());
+    }
+    let mut values = vec![f32::NAN; tile.width * tile.height * tile.bands];
+    let mut lost = 0;
+    for chunk in 0..chunks {
+        let Ok(result) = decoder.read_chunk(chunk as u32) else {
+            lost += 1;
+            continue;
+        };
+        let chunk_values = samples(result, &tile.path)?;
+        let (data_width, data_height) = decoder.chunk_data_dimensions(chunk as u32);
+        let row_len = data_width as usize * tile.bands;
+        let left = (chunk % across) * chunk_width as usize;
+        let top = (chunk / across) * chunk_height as usize;
+        for row in 0..data_height as usize {
+            let start = ((top + row) * tile.width + left) * tile.bands;
+            values[start..start + row_len]
+                .copy_from_slice(&chunk_values[row * row_len..(row + 1) * row_len]);
+        }
+    }
+    Ok((values, lost, chunks))
 }
 
 /// The resampled ground surface on a regular longitude/latitude grid over the city's bounds.
@@ -692,8 +761,8 @@ pub fn resample(bounds: &Bounds, zoom: u32, dem: &mut Dem) -> Fallible<Field> {
     let cell_meters = step_lat * METERS_PER_DEGREE_LAT;
     let patched = close_holes(&mut meters, width, height, cell_meters);
     eprintln!(
-        "  field {width} x {height}, {filled} cells with ground ({:.0} m to {:.0} m), {patched} holes closed, {} tiles decoded",
-        low, high, dem.decoded
+        "  field {width} x {height}, {filled} cells with ground ({:.0} m to {:.0} m), {patched} holes closed, {} tiles decoded, {} chunks lost",
+        low, high, dem.decoded, dem.lost_chunks
     );
     Ok(Field {
         west,
@@ -852,7 +921,7 @@ mod mosaic_tests {
     use std::io::BufWriter;
     use std::path::{Path, PathBuf};
 
-    use tiff::encoder::{TiffEncoder, colortype};
+    use tiff::encoder::{Compression, TiffEncoder, colortype};
     use tiff::tags::Tag;
 
     use super::{CellGrid, Dem, MosaicTiles, resample, sample_cells};
@@ -1098,5 +1167,70 @@ mod mosaic_tests {
         let mut dem = three_tiles("resample-decodes-once");
         resample(&bounds, 19, &mut dem).expect("a field");
         assert_eq!(dem.decoded, 3);
+    }
+
+    /// An LZW tile of 5 m readings, `height` rows tall, whose `broken` strip will not decode.
+    fn write_broken_strip(path: &Path, height: usize, rows_per_strip: u32, broken: usize) {
+        let mut encoder = TiffEncoder::new(BufWriter::new(File::create(path).expect("a tile")))
+            .expect("a tiff")
+            .with_compression(Compression::Lzw);
+        let mut image = encoder
+            .new_image::<colortype::Gray32Float>(SIDE as u32, height as u32)
+            .expect("an image");
+        image
+            .rows_per_strip(rows_per_strip)
+            .expect("strips of a few rows");
+        georeference(&mut image, 0.0, height as f64);
+        image
+            .write_data(&vec![5.0; SIDE * height])
+            .expect("the samples");
+        drop(encoder);
+
+        let mut decoder =
+            tiff::decoder::Decoder::new(File::open(path).expect("the tile")).expect("a decoder");
+        let offsets = decoder
+            .get_tag_u64_vec(Tag::StripOffsets)
+            .expect("strip offsets");
+        let counts = decoder
+            .get_tag_u64_vec(Tag::StripByteCounts)
+            .expect("strip byte counts");
+        let mut bytes = fs::read(path).expect("the bytes");
+        let (start, count) = (offsets[broken] as usize, counts[broken] as usize);
+        bytes[start..start + count].fill(0xff);
+        fs::write(path, bytes).expect("the corrupted tile");
+    }
+
+    #[test]
+    fn a_chunk_that_will_not_decode_is_lost_and_the_rest_of_the_tile_kept() {
+        // 200 one-row strips, so the one lost is half a percent of the tile.
+        let height = 200;
+        let path = scratch("lost-chunk", "lzw.tif");
+        write_broken_strip(&path, height, 1, 2);
+        let mut dem = Dem::open(&[path], UTM_10N, 0).expect("a dem");
+        let values = dem
+            .sample_grid(0.0, height as f64, 1.0, SIDE, height)
+            .expect("a grid");
+        assert_eq!(dem.lost_chunks, 1);
+        for (cell, value) in values.iter().enumerate() {
+            if cell / SIDE == 2 {
+                assert!(value.is_nan(), "cell {cell} read {value}");
+            } else {
+                assert_eq!(*value, 5.0, "cell {cell}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_tile_losing_more_than_a_percent_of_its_chunks_fails() {
+        let path = scratch("lost-chunks", "lzw.tif");
+        write_broken_strip(&path, SIDE, 8, 2);
+        let mut dem = Dem::open(std::slice::from_ref(&path), UTM_10N, 0).expect("a dem");
+        let error = dem
+            .sample_grid(0.0, SIDE as f64, 1.0, SIDE, SIDE)
+            .expect_err("one of five strips is too many to lose");
+        assert!(
+            error.to_string().contains(&path.display().to_string()),
+            "{error}"
+        );
     }
 }
