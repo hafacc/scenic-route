@@ -240,6 +240,13 @@ test("a city offers the lenses its layers can answer, with the layers it has", (
     "historic",
   ]);
   expect(bay[1].overlays).toEqual(["treecover"]);
+  const stl = lensesForCity(cityNamed("stl"));
+  expect(stl.map((lens) => lens.id)).toEqual([
+    "naturalist",
+    "rain",
+    "historic",
+  ]);
+  expect(stl[2].overlays).toEqual(["historic", "landmarks", "art"]);
   expect(nyc[1].overlays).toEqual(["treecover", "scaffolding"]);
 });
 

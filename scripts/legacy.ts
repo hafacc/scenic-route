@@ -199,11 +199,20 @@ export async function ingestLegacy(
   };
 }
 
+const LEGACY_BY_CITY: Record<string, LegacySource | null> = {
+  nyc: NYC_LEGACY,
+  sf: SF_LEGACY,
+  stl: null,
+};
+
 if (import.meta.main) {
   const cityId = process.argv[2] ?? "nyc";
+  if (!(cityId in LEGACY_BY_CITY)) {
+    throw new Error(`no legacy source for ${cityId}`);
+  }
   await ingestLegacy(
     cityId,
-    cityId === "sf" ? SF_LEGACY : NYC_LEGACY,
+    LEGACY_BY_CITY[cityId],
     await loadLandContext(cityId),
   );
 }

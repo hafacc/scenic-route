@@ -34,6 +34,15 @@ const SF_WHERE = "a10='Listed' OR a11='Listed'";
 // 16 Article 10 plus 7 Article 11; the reader tolerates 5% either way.
 const SF_DISTRICTS = 23;
 
+// National Register, local and certified local districts; county districts and landmark subdivisions.
+const STL_CITY_DISTRICTS =
+  "https://maps8.stlouis-mo.gov/arcgis/rest/services/PDA/Historic_Districts/MapServer/0/query";
+const STL_COUNTY_DISTRICTS =
+  "https://services2.arcgis.com/w657bnjzrjguNyOy/arcgis/rest/services/County_Landmarks_-_Districts_and_Subdivisions/FeatureServer/0/query";
+// 109 and 18 on 2026-11-26; each layer answers in one page.
+const STL_CITY_DISTRICT_FLOOR = 100;
+const STL_COUNTY_DISTRICT_FLOOR = 16;
+
 type GeoJsonGeometry =
   | { type: "Polygon"; coordinates: [number, number][][] }
   | { type: "MultiPolygon"; coordinates: [number, number][][][] };
@@ -182,26 +191,108 @@ async function fetchSfDistricts(land: LandContext): Promise<Districts> {
   return { polygons, districts, offLand };
 }
 
+async function fetchBayAreaDistricts(land: LandContext): Promise<Districts> {
+  const [city, eastBay] = await Promise.all([
+    fetchSfDistricts(land),
+    fetchEastBayHistoric(land),
+  ]);
+  return {
+    polygons: [...city.polygons, ...eastBay.polygons],
+    districts: city.districts + eastBay.districts,
+    offLand: city.offLand + eastBay.offLand,
+  };
+}
+
+interface StlDistrictFeature extends DistrictFeature {
+  properties?: { DIS_TYPE?: string; Landmark_type?: string } | null;
+}
+
+async function fetchStlLayer(
+  cacheName: string,
+  service: string,
+  outFields: string,
+  floor: number,
+): Promise<StlDistrictFeature[]> {
+  const url = new URL(service);
+  url.searchParams.set("where", "1=1");
+  url.searchParams.set("outFields", outFields);
+  url.searchParams.set("returnGeometry", "true");
+  url.searchParams.set("outSR", "4326");
+  url.searchParams.set("f", "geojson");
+  const page = await cached(cacheName, url.toString(), () =>
+    fetchPage(url.toString()),
+  );
+  const features = (page.features ?? []) as StlDistrictFeature[];
+  if (features.length < floor) {
+    throw new Error(
+      `${service} answered ${features.length} districts, ${floor} expected: the read was truncated`,
+    );
+  }
+  return features;
+}
+
+// The format has no district type, so every designation is drawn and routed alike.
+async function fetchStlDistricts(land: LandContext): Promise<Districts> {
+  const [city, county] = await Promise.all([
+    fetchStlLayer(
+      "stl-city-historic-districts",
+      STL_CITY_DISTRICTS,
+      "OBJECTID,DIS_TYPE",
+      STL_CITY_DISTRICT_FLOOR,
+    ),
+    fetchStlLayer(
+      "stl-county-historic-districts",
+      STL_COUNTY_DISTRICTS,
+      "OBJECTID,Landmark_type",
+      STL_COUNTY_DISTRICT_FLOOR,
+    ),
+  ]);
+  const polygons: Polygon[] = [];
+  const kept = new Map<string, number>();
+  let districts = 0;
+  let offLand = 0;
+  for (const feature of [...city, ...county]) {
+    if (!feature.geometry) {
+      continue;
+    }
+    if (keepDistrict(feature.geometry, land.onLand, polygons)) {
+      districts += 1;
+      const type = (
+        feature.properties?.DIS_TYPE ??
+        feature.properties?.Landmark_type ??
+        ""
+      ).trim();
+      kept.set(type, (kept.get(type) ?? 0) + 1);
+    } else {
+      offLand += 1;
+    }
+  }
+  const byType = [...kept].map(([type, count]) => `${type} ${count}`);
+  console.error(
+    `  stl historic: ${city.length} city and ${county.length} county districts, kept by type: ${byType.join(", ")}`,
+  );
+  return { polygons, districts, offLand };
+}
+
+// Another city's districts clipped to this shoreline would write an empty artifact, so no fallback.
+const DISTRICTS_BY_CITY: Record<
+  string,
+  (land: LandContext) => Promise<Districts>
+> = {
+  nyc: fetchNycDistricts,
+  sf: fetchBayAreaDistricts,
+  stl: fetchStlDistricts,
+};
+
 async function fetchCityDistricts(
   cityId: string,
   land: LandContext,
 ): Promise<Districts> {
-  if (cityId === "nyc") {
-    return await fetchNycDistricts(land);
-  } else if (cityId === "sf") {
-    const [city, eastBay] = await Promise.all([
-      fetchSfDistricts(land),
-      fetchEastBayHistoric(land),
-    ]);
-    return {
-      polygons: [...city.polygons, ...eastBay.polygons],
-      districts: city.districts + eastBay.districts,
-      offLand: city.offLand + eastBay.offLand,
-    };
-  } else {
-    // Another city's districts clipped to this shoreline would write an empty artifact.
+  const fetchDistricts = DISTRICTS_BY_CITY[cityId];
+  if (fetchDistricts === undefined) {
     throw new Error(`no historic-district source for ${cityId}`);
   }
+  return await fetchDistricts(land);
 }
 
 // Overlaps would composite darker under the overlay's alpha; the graph ORs them anyway.
