@@ -44,18 +44,33 @@ const ALLEY: u8 = 10;
 // SWLK byte 20; a traffic island becomes a crossing edge, being the middle of its crossing.
 const SWLK_SIDEWALK: u8 = 20;
 
-/// Per-region existence-gate ceilings: share of derived km dropped, and p90 unpaved share per cell.
+/// Per-region existence-gate bounds: share of derived km dropped, p90 unpaved share per cell, the
+/// alley km floor demoted to centerline, and the p90 walk from an alley mouth to OSM pavement.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExistenceCeilings {
     pub dropped_sidewalk_fraction: f64,
     pub cell_demoted_share: f64,
+    #[serde(default = "default_demoted_alley_fraction")]
+    pub demoted_alley_fraction: f64,
+    #[serde(default = "default_alley_mouth_p90_meters")]
+    pub alley_mouth_p90_meters: f64,
+}
+
+fn default_demoted_alley_fraction() -> f64 {
+    MIN_DEMOTED_ALLEY_FRACTION
+}
+
+fn default_alley_mouth_p90_meters() -> f64 {
+    MAX_ALLEY_MOUTH_P90_METERS
 }
 
 /// Ceilings for a region with a municipal sidewalk survey, and the default.
 pub const SURVEYED_CEILINGS: ExistenceCeilings = ExistenceCeilings {
     dropped_sidewalk_fraction: 0.30,
     cell_demoted_share: 0.30,
+    demoted_alley_fraction: MIN_DEMOTED_ALLEY_FRACTION,
+    alley_mouth_p90_meters: MAX_ALLEY_MOUTH_P90_METERS,
 };
 
 // GRPH edge flags; contraction requires equal flags, so they never mix within one edge.
@@ -4694,17 +4709,22 @@ fn topology(args: &Args) -> Fallible<Base> {
             100.0 * MAX_STRANDED_ALLEY_FRACTION
         ));
     }
+    let ceilings = args.existence_ceilings;
     if args.alleys
         && (mouth_walk.median_meters > MAX_ALLEY_MOUTH_MEDIAN_METERS
-            || mouth_walk.p90_meters > MAX_ALLEY_MOUTH_P90_METERS
+            || mouth_walk.p90_meters > ceilings.alley_mouth_p90_meters
             || mouth_walk.stranded > MAX_STRANDED_ALLEY_MOUTHS)
     {
         broken.push(format!(
             "an alley mouth walks {:.0} m to mapped pavement at the median and {:.0} m at the 90th \
              percentile, with {} of {} reaching none at all, over {MAX_ALLEY_MOUTH_MEDIAN_METERS:.0} \
-             / {MAX_ALLEY_MOUTH_P90_METERS:.0} m and {MAX_STRANDED_ALLEY_MOUTHS}: the mouth is \
-             meters from the pavement it faces and is going round the block to reach it",
-            mouth_walk.median_meters, mouth_walk.p90_meters, mouth_walk.stranded, mouth_walk.mouths
+             / {:.0} m and {MAX_STRANDED_ALLEY_MOUTHS}: the mouth is meters from the pavement it \
+             faces and is going round the block to reach it",
+            mouth_walk.median_meters,
+            mouth_walk.p90_meters,
+            mouth_walk.stranded,
+            mouth_walk.mouths,
+            ceilings.alley_mouth_p90_meters
         ));
     }
     if phantoms > MAX_PHANTOM_SIDEWALKS {
@@ -4726,7 +4746,6 @@ fn topology(args: &Args) -> Fallible<Base> {
             link_lengths.p99_meters, link_lengths.longest_meters
         ));
     }
-    let ceilings = args.existence_ceilings;
     if pavement_cells.p90_demoted_share > ceilings.cell_demoted_share {
         broken.push(format!(
             "a tenth of the city's {} half-kilometer cells are over {:.0}% streets with no \
@@ -4758,12 +4777,12 @@ fn topology(args: &Args) -> Fallible<Base> {
                 100.0 * ceilings.dropped_sidewalk_fraction
             ));
         }
-        if args.alleys && demoted_alley_fraction < MIN_DEMOTED_ALLEY_FRACTION {
+        if args.alleys && demoted_alley_fraction < ceilings.demoted_alley_fraction {
             broken.push(format!(
                 "only {:.1}% of alley km demoted to its centerline, under the {:.0}% floor: alleys \
                  have no sidewalks, so a build that keeps them has the gate the wrong way round",
                 100.0 * demoted_alley_fraction,
-                100.0 * MIN_DEMOTED_ALLEY_FRACTION
+                100.0 * ceilings.demoted_alley_fraction
             ));
         }
     }
