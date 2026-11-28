@@ -63,6 +63,7 @@ const OVERLAYS_BY_CITY: Record<string, readonly OverlayId[]> = {
     "shade",
     "treecover",
   ],
+  stl: ["canopy", "genus", "elevation", "shade", "treecover", "highways"],
 };
 
 // Ids whose name takes "the" mid-sentence: "outside the Bay Area"; the name itself can't say.
@@ -92,6 +93,7 @@ const EVERGREEN_CITIES: ReadonlySet<string> = new Set(["sf"]);
 const TIME_ZONE_BY_CITY: Record<string, string> = {
   nyc: "America/New_York",
   sf: "America/Los_Angeles",
+  stl: "America/Chicago",
 };
 
 export const CITIES: readonly City[] = manifest.cities.map((city) => ({

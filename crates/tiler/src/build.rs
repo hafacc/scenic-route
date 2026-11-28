@@ -296,6 +296,9 @@ struct PlanCity {
     /// Empty for a city with no elevation product, whose edges are then flat.
     #[serde(default)]
     elevation: Vec<Elevation>,
+    /// How far past the land the elevation overlay keeps a pier; absent means the seaside default.
+    #[serde(default)]
+    shore_reach_meters: Option<f64>,
 }
 
 fn classifies_alleys() -> bool {
@@ -1086,6 +1089,9 @@ impl<'a> Stamps<'a> {
         let mut digest = self.scoped_to("elevation", &self.elevation_code, [city])?;
         field(&mut digest, city.id.as_bytes());
         dem_identity(&mut digest, &planned.elevation)?;
+        if let Some(reach) = planned.shore_reach_meters {
+            field(&mut digest, &reach.to_le_bytes());
+        }
         let land = self.plan.data.join("land").join(&city.field.land.file);
         self.file(&mut digest, &land)?;
         Ok(hex(&digest.finalize()))
@@ -1942,6 +1948,9 @@ pub fn run(
                     city: city.id.clone(),
                     // The DEM answers over water too, so the overlay is clipped to land.
                     land: plan.data.join("land").join(&city.field.land.file),
+                    shore_reach_meters: planned
+                        .shore_reach_meters
+                        .unwrap_or(elevation::SHORE_REACH_METERS),
                 },
                 dem,
             )?;

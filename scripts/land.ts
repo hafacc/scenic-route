@@ -5,6 +5,7 @@ import type { Bounds } from "./manifest";
 import type { Polygon } from "./overpass";
 import { fetchSfLand } from "./sf";
 import { type Coord, NYC_OPEN_DATA } from "./socrata";
+import { fetchStlLand } from "./stl";
 
 const NYC_BOROUGH_COUNT = 5;
 
@@ -60,7 +61,16 @@ export async function fetchBayAreaLand(): Promise<Polygon[]> {
   return [...sanFrancisco, ...eastBay];
 }
 
+const LAND_BY_CITY: Record<string, () => Promise<Polygon[]>> = {
+  nyc: fetchNycLand,
+  sf: fetchBayAreaLand,
+  stl: fetchStlLand,
+};
+
 export async function loadLandContext(cityId: string): Promise<LandContext> {
-  const fetchLand = cityId === "sf" ? fetchBayAreaLand : fetchNycLand;
+  const fetchLand = LAND_BY_CITY[cityId];
+  if (fetchLand === undefined) {
+    throw new Error(`no land source for ${cityId}`);
+  }
   return await landContextOf(fetchLand);
 }

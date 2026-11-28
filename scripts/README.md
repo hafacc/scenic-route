@@ -249,13 +249,13 @@ in its own band.
 
 | what | source | notes |
 | --- | --- | --- |
-| trees | **NYC**: ForMS "Forestry Tree Points", Socrata `hn5i-inap`. **SF**: Public Works street trees, DataSF `tkzw-k3nq`. **East Bay**: the Oakland Public Tree Inventory (ArcGIS, live) and Berkeley's Arborwell survey (a committed copy, see below) | standing trees only — no stumps, empty pits or planting sites; a trunk diameter in inches is read to size each crown, and the species to give it a genus. Drives the genus overlay ONLY: cover and shade come from the canopy polygons |
-| streets | NYC CSCL street centerline, Socrata `inkn-q76z` | `rw_type` in 1, 5, 6, 7, 10 = street, boardwalk, path/trail, step street, alley, plus pedestrian bridges/tunnels (3, 4) where `nonped != 'V'` |
-| land | **NYC**: borough boundaries (water areas excluded), Socrata `gthc-hcne`. **Bay Area**: SF's analysis neighborhoods, DataSF `j2bu-swwd`, unioned with seven Alameda County city limits (`Administrative_Boundaries/2`) and the ridge parkland above Oakland (CPAD `cpad_2024a_holdingsgdb`), less the Census TIGER tidal water that legal boundary runs out into | the population the cover distribution is taken over, and the clip that drops New Jersey — and, in the Bay Area, the bay itself and southern Marin |
-| canopy | **NYC**: the 2017 LiDAR tree canopy, ArcGIS `TreeCanopy2017_Simplified_1ft`. **SF**: the 2013 Urban Forest Plan canopy analysis, DataSF `ni2e-vpbg`. **East Bay**: the Alameda / Contra Costa 1 m lidar canopy height model, thresholded and vectorized here (`scripts/alcc.ts` + `scripts/canopy-raster.ts`) | the *measured* canopy footprint the cover field is blurred from, a committed source, magic `CNPY` — feeds the density blobs and, through them, routing; see below |
-| canopy heights | **NYC**: the 1 m LiDAR canopy height model of Ma et al. 2023, figshare doi `10.6084/m9.figshare.20522895` (`NY_CHM_10Int260m.tif`, CC BY 4.0). **SF**: band 2 of the same 3DEP tiles the terrain overlay reads. **East Bay**: the Alameda / Contra Costa 1 m lidar CHM, the same raster its canopy cover is traced from | rasters cached but never committed; `tiler ingest` samples each per canopy polygon and writes the result *into* the `CNPY` file — a region may name several, and a polygon keeps the reading of whichever covered it — see below |
+| trees | **NYC**: ForMS "Forestry Tree Points", Socrata `hn5i-inap`. **SF**: Public Works street trees, DataSF `tkzw-k3nq`. **East Bay**: the Oakland Public Tree Inventory (ArcGIS, live) and Berkeley's Arborwell survey (a committed copy, see below) **St. Louis**: the city's `CITY_TREES.geojson` register (genus from its free-typed common name, `scripts/stl-genus.ts`) the Forest Park inventory (`FORESTRY/FORESTRY_TREES/MapServer/4`, a real genus field), Tower Grove Park's (`TowerGroveParkTreesAll_WFL` layers 0-3, a genus field), the Missouri Botanical Garden's plant records (`MBG/MBG_Plants_view_only/FeatureServer/0`, trees only, genus from the Latin name) and Olivette's street trees (`Street_Tree_Inventory/FeatureServer/0`, genus from the Latin name); the rest of the county and East St. Louis get OSM's trees only | standing trees only — no stumps, empty pits or planting sites; a trunk diameter in inches is read to size each crown, and the species to give it a genus. Drives the genus overlay ONLY: cover and shade come from the canopy polygons |
+| streets | NYC CSCL street centerline, Socrata `inkn-q76z`. **St. Louis**: the city's `BASEMAP/MapServer/0`, St. Louis County's `OpenData/FeatureServer/1` outside the city, and IDOT's functional-class roads in East St. Louis (`scripts/stl.ts`) | `rw_type` in 1, 5, 6, 7, 10 = street, boardwalk, path/trail, step street, alley, plus pedestrian bridges/tunnels (3, 4) where `nonped != 'V'` |
+| land | **NYC**: borough boundaries (water areas excluded), Socrata `gthc-hcne`. **Bay Area**: SF's analysis neighborhoods, DataSF `j2bu-swwd`, unioned with seven Alameda County city limits (`Administrative_Boundaries/2`) and the ridge parkland above Oakland (CPAD `cpad_2024a_holdingsgdb`), less the Census TIGER tidal water that legal boundary runs out into **St. Louis**: the city limits, the county's central-corridor municipalities (centroid 38.56–38.69 N, east of -90.43, plus Beverly Hills, Uplands Park and the two Veldas on its north edge) with every enclosed hole filled, and East St. Louis (TIGER place `1722255`), less TIGER's river polygons | the population the cover distribution is taken over, and the clip that drops New Jersey — and, in the Bay Area, the bay itself and southern Marin |
+| canopy | **NYC**: the 2017 LiDAR tree canopy, ArcGIS `TreeCanopy2017_Simplified_1ft`. **SF**: the 2013 Urban Forest Plan canopy analysis, DataSF `ni2e-vpbg`. **East Bay**: the Alameda / Contra Costa 1 m lidar canopy height model, thresholded and vectorized here (`scripts/alcc.ts` + `scripts/canopy-raster.ts`) **St. Louis**: EPA EnviroAtlas's 1 m land cover `SLMO_MULC` (classes 40 tree and 91 woody wetland), traced the East Bay way | the *measured* canopy footprint the cover field is blurred from, a committed source, magic `CNPY` — feeds the density blobs and, through them, routing; see below |
+| canopy heights | **NYC**: the 1 m LiDAR canopy height model of Ma et al. 2023, figshare doi `10.6084/m9.figshare.20522895` (`NY_CHM_10Int260m.tif`, CC BY 4.0). **SF**: band 2 of the same 3DEP tiles the terrain overlay reads. **East Bay**: the Alameda / Contra Costa 1 m lidar CHM, the same raster its canopy cover is traced from **St. Louis**: Meta and WRI's global 1 m canopy height map, tile `023111311` (CC BY 4.0, web mercator), resampled into UTM 15N float32 tiles under `.cache/stl-chm/` | rasters cached but never committed; `tiler ingest` samples each per canopy polygon and writes the result *into* the `CNPY` file — a region may name several, and a polygon keeps the reading of whichever covered it — see below |
 | paths | OSM pedestrian/park ways (footway/path/pedestrian/steps/cycleway/bridleway/track) plus park drives (roads closed to through motor traffic) and cemetery lanes, via Overpass | the park, greenway and car-free-drive network CSCL lacks; a separate committed source, magic `PATH` — see below and "Binary layouts" |
-| sidewalks | OSM `footway=sidewalk`/`crossing`/`traffic_island` ways via Overpass; the city's own survey — NYC's planimetric SIDEWALK polygons, Socrata `52n9-sdep` (`sub_code` 380000 = street right-of-way), or SF's 2014 Sidewalk Widths study; and the `sidewalk`/`sidewalk:left`/`sidewalk:right`/`sidewalk:both` tags OSM puts on the **road** | the ways are a committed source, magic `SWLK`; the three together settle the four per-side sidewalk bits of every offsetted `STRT` record, and the ways themselves are the walking network wherever they exist — see below and "Binary layouts" |
+| sidewalks | OSM `footway=sidewalk`/`crossing`/`traffic_island` ways via Overpass; the city's own survey — NYC's planimetric SIDEWALK polygons, Socrata `52n9-sdep` (`sub_code` 380000 = street right-of-way), or SF's 2014 Sidewalk Widths study; and the `sidewalk`/`sidewalk:left`/`sidewalk:right`/`sidewalk:both` tags OSM puts on the **road** **St. Louis**: MSD's public sidewalk lines (`IGDS_LAYER='PUBSIDEWALK'`), probed per side — see "St. Louis" under "Adding a city" | the ways are a committed source, magic `SWLK`; the three together settle the four per-side sidewalk bits of every offsetted `STRT` record, and the ways themselves are the walking network wherever they exist — see below and "Binary layouts" |
 | ferries | the two NYC ferry GTFS feeds — Staten Island Ferry (NYC DOT) and NYC Ferry (Hornblower, via Connexionz) | consolidated to a time-independent ferry graph, a committed source, magic `FERR` — OSM- and canopy-independent, read by a later phase's routing graph, not the cover pipeline; see below and "Binary layouts" |
 | subway | the MTA's subway GTFS feed, `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | the 29 routes as 93 polylines (every shape variant the feed runs that draws track nothing else does) and the 496 stations, with the colors and names the MTA publishes for each route and, per station, the set of routes that genuinely serve it and the complex `transfers.txt` puts it in; a committed source, magic `SBWY` — **display only**, it enters no routing input (the rail a route rides comes from `TRNS`); see below and "Binary layouts" |
 | transit (Bay Area) | SFMTA's Muni GTFS, `https://muni-gtfs.apps.sfmta.com/data/muni_gtfs-current.zip`, and BART's, `https://www.bart.gov/dev/schedules/google_transit.zip` — both keyless | Muni's rail (the six Metro lines, the F streetcar, the three cable cars) and **all six BART lines**, as 49 polylines drawn whole rather than cut at the region, and the 310 stations (no complexes: neither feed publishes a transfer between two of its stations), in the **same `SBWY`** blob New York's subway ships as; **display only**, it enters no routing input. Muni is San Francisco's alone; BART is what makes this a regional layer rather than a city one; see below |
@@ -1452,12 +1452,15 @@ serves and report success.
         ]
       },
       "elevation": [          // omit for a city with no elevation product: flat edges, no terrain overlay
-        {                     // one entry per SURVEY; where two overlap on the ground, the first wins
+        {                     // one entry per SURVEY; where two overlap with ground, the first wins, and a
+                              // cell the first leaves nodata is read from the next
           "crs": "sf-cs13",   // "sf-cs13", "utm10n" or "utm18n" — a GeoTIFF names an EPSG code, not the parameters
           "band": 0,          // which band carries the ground (default 0)
           "tiles": ["/…/x30y415.tif", "…"] // the mosaic, listed rather than pathed through a temp file
         }
-      ]
+      ],
+      "shoreReachMeters": 0   // optional: how far past the land the elevation overlay keeps a pier standing
+                              // 2.5 m above sea level (default 300); 0 for St. Louis, whose river is ~115 m up
     }
   ]
 }
@@ -4979,3 +4982,72 @@ and came back **byte-for-byte identical**, 0.1439 and 0.0935 against its unchang
 `keyHash` 8a852e58375bbe41. The figures written beside the constants in `graph.rs` are the
 pre-widening pair the ceilings were set from; these are what ships.
 
+
+### St. Louis
+
+`stl` is the third region (`scripts/stl.ts`): the City of St. Louis, the county's central corridor
+and East St. Louis across the river. Every layer comes from a different kind of source than the
+first two regions', so each is worth a line.
+
+**The mask.** The city limits, unioned with each St. Louis County municipality whose centroid lies
+between 38.56 and 38.69 N and east of -90.43, plus Beverly Hills, Uplands Park, Velda City and Velda
+Village Hills, which sit on the corridor's north edge with centroids just above the band. Every hole
+the union leaves is filled (four unincorporated pieces on 2026-11-26), East St. Louis comes in as
+TIGER place `1722255`, and TIGER's river polygons (`H3010`) are cut out. Two land polygons result.
+
+**Streets.** Three sources, one id space: the city's `BASEMAP` layer (ids as published), the
+county's centerlines outside the city (+100,000,000) and IDOT's functional-class roads in East St.
+Louis (+200,000,000), each with interstates and ramps left out. Some city interstate pieces are filed
+as `Road` rather than `Interstate`; the limited-access code `A10` and the `Interstate` name catch
+them. The city gives right-of-way width, not pavement, so the roadway is the right-of-way less 24 ft
+of sidewalk where the right-of-way is 40 ft or more; an alley's pavement is its right-of-way. The
+county's layer is read whole rather than by envelope: with an envelope its pages come back a few rows
+short, which the paging reads as the last page.
+
+**Trees.** The city register has no genus field, only a free-typed common name — 665 distinct strings
+on 2026-11-26, misspellings included — so `scripts/stl-genus.ts` maps each to a genus by hand, and the
+fetch throws on a name the table lacks. Forest Park's and Tower Grove Park's inventories carry a real
+genus field; the Missouri Botanical Garden's plant records (HabitGroup 7, trees) and Olivette's street
+trees name each tree in Latin, read for its first word. Olivette's STATUS has no published domain; its
+rows read 1 tree, 2 stump, 3 and 5 vacant planting site, so only 1 is kept, less the few marked
+Vacancy. The Garden's trees under glass (the Climatron, the display houses, the greenhouses) are left
+out. A row whose genus is blank, "unknown", "stump" or a vacant site is dropped, and a register row
+of any kind within 3 m of one of those three inventories' trunks is the same tree, so the inventory's
+row stands. Neither the Garden nor Tower Grove records a trunk diameter; their trees take the 7 in
+median. 96,416 register trees, 14,200 Forest Park, 6,767 Tower Grove, 4,090 Garden and 2,478 Olivette
+trees, and 37,744 OSM trees; 75.7% of the region's trees and 77.2% of the city's carry a genus. Top
+genera: Acer 22,473, Quercus 17,668, Pyrus 5,930, Ulmus 5,677.
+
+**Canopy.** No one publishes canopy polygons here, so the East Bay route applies: EPA EnviroAtlas's
+1 m land cover (classes 40, tree, and 91, woody wetland) is traced in 256 m blocks, cut to land:
+290,414 polygons, 106.8 km². Mean cover over the land is 31.7%; over the city alone it is 20.2%,
+the leafy county corridor making up the difference. The crown heights are Meta and WRI's global
+canopy height map, in web mercator, resampled nearest-neighbor into float32 UTM 15N tiles under
+`.cache/stl-chm/`, written only for blocks holding canopy on land (5,455 tiles).
+
+**The sidewalk survey.** MSD maps public sidewalks (`IGDS_LAYER='PUBSIDEWALK'`) across the city and
+county as one line per sidewalk. Each street is probed every 15 m on each side: from the assumed
+sidewalk center, the nearest parallel line on that side, measured along the normal. A side is paved
+when half its probes find a line within 4 m; the signed misses cluster within 3 m and the tail past
+that is flat at about 1% a meter (`bun run scripts/stl.ts` prints the histograms). Alleys are bare
+whatever their probes reach, and East St. Louis is unstated, left to OSM. Paved side-km: 67% of
+city streets with a recorded width, 51% of those without, and 36% in the county corridor, whose
+suburbs are largely without sidewalks.
+
+**The existence gate's bounds are per region here too**, and St. Louis needs all four. It measures
+54.0% of derived sidewalk km dropped and a 0.803 p90 cell demoted share — the county corridor's
+missing sidewalks and 937 km of alley, whose sides count in the denominator. 90.9% of alley km
+demotes, under the 95% floor: 8% of alley km runs within reach of an arterial's OSM sidewalk, which
+the OSM match then credits to the alley. And the alley-mouth walk counts only OSM-drawn sidewalk ways
+as pavement, which OSM draws on a fifth of the streets here, so its p90 is 262 m against New York's
+120 m bound. The ceilings in `scripts/write-plan.ts` sit just past those four measurements.
+
+**Elevation.** USGS 3DEP staged 1 m DEMs: `MO_SaintLouis_2017` and, for East St. Louis,
+`IL_HicksDome_FluorsparDistrict_2019_D19`. Both are staged in UTM 15N, Illinois included, so no
+zone-16 projection is needed. Tile `x74y430` carries one LZW chunk with no end code; the DEM reader
+leaves such a chunk as nodata for the hole fill rather than failing the tile. Tile `x74y429` holds
+about 2,000 cells reading near 0 m on the riverfront by the McKinley Bridge, an upstream artifact.
+
+**Not yet here:** buildings (`data/buildings/stl.bin` is empty), landmarks and historic districts
+(the landmarks file is empty), the city's murals (art is OSM's alone, and withheld), MetroLink,
+search, addresses and places.

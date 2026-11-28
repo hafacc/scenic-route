@@ -121,3 +121,41 @@ export async function allFeatures<Feature>(
   }
   return features;
 }
+
+// The rows a page query matches, by `returnCountOnly` over its own filter and `outSR`: one server
+// counts an envelope through the output projection, and differs without it.
+export async function featureCount(
+  pageUrl: string,
+  cacheName: string | null,
+  options: QueryOptions = {},
+): Promise<number> {
+  const url = new URL(pageUrl);
+  for (const name of [
+    "outFields",
+    "orderByFields",
+    "resultOffset",
+    "resultRecordCount",
+    "returnGeometry",
+  ]) {
+    url.searchParams.delete(name);
+  }
+  url.searchParams.set("returnCountOnly", "true");
+  url.searchParams.set("f", "json");
+  const read = async (): Promise<number> =>
+    (
+      await fetchArcgis<{ count?: number }>(
+        url.toString(),
+        options,
+        ({ count }) => {
+          if (typeof count !== "number") {
+            throw new Error(`${url}: no count in the response`);
+          }
+        },
+      )
+    ).count as number;
+  return cacheName === null
+    ? await read()
+    : await cached(`${cacheName}-count`, url.toString(), read, {
+        quiet: true,
+      });
+}

@@ -91,11 +91,20 @@ export async function ingestLandmarks(
   };
 }
 
+const LANDMARKS_BY_CITY: Record<string, LandmarkSource | null> = {
+  nyc: NYC_LANDMARKS,
+  sf: SF_LANDMARKS,
+  stl: null,
+};
+
 if (import.meta.main) {
   const cityId = process.argv[2] ?? "nyc";
+  if (!(cityId in LANDMARKS_BY_CITY)) {
+    throw new Error(`no landmark source for ${cityId}`);
+  }
   await ingestLandmarks(
     cityId,
-    cityId === "sf" ? SF_LANDMARKS : NYC_LANDMARKS,
+    LANDMARKS_BY_CITY[cityId],
     await loadLandContext(cityId),
   );
 }

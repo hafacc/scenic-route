@@ -76,7 +76,7 @@ export interface SidedSegment {
   points: Coord[];
 }
 
-function halfOffsetMeters(segment: SidedSegment): number {
+export function halfOffsetMeters(segment: SidedSegment): number {
   if (
     !WIDTH_BASED_TYPES.includes(segment.roadType) ||
     (segment.flags & FLAG_NON_VEHICULAR) !== 0
@@ -226,7 +226,7 @@ function sampleSides(
   return [left, right];
 }
 
-interface Station {
+export interface Station {
   x: number;
   y: number;
   alongX: number;
@@ -234,7 +234,10 @@ interface Station {
 }
 
 // Centered in equal pieces: a station on an end vertex would probe into the cross street.
-function stations(points: readonly Coord[], stepMeters: number): Station[] {
+export function stations(
+  points: readonly Coord[],
+  stepMeters: number,
+): Station[] {
   const xs = points.map((point) => projectX(point.lng));
   const ys = points.map((point) => projectY(point.lat));
   let total = 0;

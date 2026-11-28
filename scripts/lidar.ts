@@ -5,11 +5,13 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cached, cachedFile } from "./cache";
-import { forwardTmerc, type Tmerc, UTM_10N } from "./canopy-raster";
+import { forwardTmerc, type Tmerc, UTM_10N, UTM_15N } from "./canopy-raster";
 import { fetchBytes, fetchJson } from "./http";
 
 const MAX_ATTEMPTS = 4;
 const NODE_WORKERS = 16;
+// Each staged DEM tile is ~160 MB, so a few at a time.
+const DEM_WORKERS = 4;
 // `x56y419` is the 10 km square east of 560 km and south of 4 190 km.
 export const DEM_SQUARE_METERS = 10_000;
 const PROGRESS_NODES = 25;
@@ -42,6 +44,7 @@ function degrees(x: number, y: number): [number, number] {
 // Keyed by the names crates/tiler/src/heights.rs resolves; needed to name the DEM tiles to fetch.
 export const PROJECTIONS = {
   utm10n: UTM_10N,
+  utm15n: UTM_15N,
 } satisfies Record<string, Tmerc>;
 
 export interface LidarWindow {
@@ -280,9 +283,11 @@ export function demSquaresOf(
 }
 
 // Unstaged bay squares are reported, not thrown on; the tiler fills them from ground returns.
+// `wanted`, when given, narrows the window's squares to those named.
 export async function fetchDemTiles(
-  source: LidarSource,
+  source: Pick<LidarSource, "demProject" | "crs">,
   window: LidarWindow,
+  wanted?: ReadonlySet<string>,
 ): Promise<{ paths: string[]; missing: string[] }> {
   // The S3 mirror: rockyweb serves the same bytes at under a megabyte a second.
   const listUrl = `https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/${source.demProject}/0_file_download_links.txt`;
@@ -299,22 +304,36 @@ export async function fetchDemTiles(
       staged.set(tile, url);
     }
   }
-  const paths: string[] = [];
   const missing: string[] = [];
-  const squares = demSquaresOf(window, source.crs);
+  const squares = demSquaresOf(window, source.crs).filter(
+    ({ name }) => wanted === undefined || wanted.has(name),
+  );
+  const fetches: { tile: string; url: string }[] = [];
   for (const { name: tile } of squares) {
     const url = staged.get(tile);
-    if (!url) {
+    if (url) {
+      fetches.push({ tile, url });
+    } else {
       missing.push(tile);
-      continue;
     }
-    console.error(`  lidar: ground tile ${tile}`);
-    paths.push(
-      await cachedFile(`dem-${source.demProject}-${tile}`, url, () =>
-        fetchBytes(url, { attempts: MAX_ATTEMPTS }),
-      ),
-    );
   }
+  const paths: string[] = new Array(fetches.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < fetches.length) {
+      const index = next++;
+      const { tile, url } = fetches[index];
+      console.error(`  lidar: ground tile ${tile}`);
+      paths[index] = await cachedFile(
+        `dem-${source.demProject}-${tile}`,
+        url,
+        () => fetchBytes(url, { attempts: MAX_ATTEMPTS }),
+      );
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(DEM_WORKERS, fetches.length) }, worker),
+  );
   console.error(
     `  lidar: ${paths.length} of ${squares.length} ground squares staged${
       missing.length > 0 ? `; ${missing.join(", ")} filled from the cloud` : ""

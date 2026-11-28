@@ -12,6 +12,7 @@ import {
 import {
   type CrownAllometry,
   crownDiameterMeters,
+  LOMIDW_RED_MAPLE,
   NOCALC_LONDON_PLANE,
   NOEAST_LONDON_PLANE,
 } from "./allometry";
@@ -25,11 +26,7 @@ import {
   fetchEastBayTrees,
   OAKLAND_TREE_ATTRIBUTION,
 } from "./east-bay-trees";
-import {
-  type ElevationRaster,
-  SF_CANOPY_BAND,
-  SF_ELEVATION,
-} from "./elevation";
+import { SF_CANOPY_BAND, SF_ELEVATION } from "./elevation";
 import { type FerrySource, ingestFerries } from "./ferries";
 import {
   boxOf,
@@ -87,6 +84,21 @@ import {
   type Paging,
 } from "./socrata";
 import {
+  fetchStlLand,
+  fetchStlStreets,
+  fetchStlTrees,
+  STL_CANOPY_ATTRIBUTION,
+  STL_CANOPY_SOURCE_URL,
+  STL_HEIGHT_ATTRIBUTION,
+  STL_HEIGHT_SOURCE_URL,
+  STL_STREET_ATTRIBUTION,
+  STL_STREET_SOURCE_URL,
+  STL_SURVEY,
+  STL_TREE_ATTRIBUTION,
+  STL_TREE_SOURCE_URL,
+  stlCanopy,
+} from "./stl";
+import {
   FLAG_NON_VEHICULAR,
   FLAG_STRUCTURE,
   FLAG_TUNNEL,
@@ -132,7 +144,7 @@ interface StreetRow {
 interface HeightRaster {
   paths: string[];
   band: number | null;
-  crs: "utm18n" | "utm10n" | "sf-cs13";
+  crs: "utm18n" | "utm10n" | "utm15n" | "sf-cs13";
   attribution: string;
   sourceUrl: string;
 }
@@ -204,6 +216,16 @@ const GENUS_COMMON_NAMES: Record<string, string> = {
   Robinia: "Black locust",
   Pinus: "Pine",
   Betula: "Birch",
+  // St. Louis's, from its register's most planted species.
+  Cercis: "Redbud",
+  Nyssa: "Blackgum",
+  Celtis: "Hackberry",
+  Gymnocladus: "Kentucky coffeetree",
+  Liriodendron: "Tuliptree",
+  Taxodium: "Bald cypress",
+  Syringa: "Japanese tree lilac",
+  Amelanchier: "Serviceberry",
+  Malus: "Crabapple",
 };
 const FILL_SIGMA_METERS = 15;
 // Tight across the road, so a park-bounding street's two sides don't blur together.
@@ -717,7 +739,6 @@ interface CitySources {
   buildings: BuildingSource | null;
   // Required: OSM's silence can't tell a mapping gap from a bare curb.
   survey: (paging: Paging) => Promise<Survey>;
-  elevation: (() => Promise<ElevationRaster>) | null;
   // The curve from the nearest climate region's reference town; the median from the city's register.
   crownAllometry: CrownAllometry;
   medianDbhInches: number;
@@ -757,7 +778,6 @@ const NYC: CitySources = {
   art: NYC_ART,
   buildings: NYC_BUILDINGS,
   survey: NYC_SURVEY,
-  elevation: null,
   crownAllometry: NOEAST_LONDON_PLANE,
   medianDbhInches: 9, // ForMS median over standing trees
 };
@@ -814,13 +834,63 @@ const SF: CitySources = {
   art: SF_ART,
   buildings: SF_BUILDINGS,
   survey: SF_SURVEY,
-  elevation: SF_ELEVATION,
   crownAllometry: NOCALC_LONDON_PLANE,
   // Oakland's and Berkeley's registers move the combined median by less than an inch.
   medianDbhInches: 7,
 };
 
-const CITIES: Record<string, CitySources> = { nyc: NYC, sf: SF };
+async function* stlCanopyChunks(): AsyncGenerator<CanopyChunk> {
+  const canopy = await stlCanopy();
+  const polygons = packPolygons(canopy.polygons);
+  // The memo outlives this stage for the height model, which needs only the height tiles.
+  canopy.polygons = [];
+  yield {
+    polygons,
+    landCut: true,
+    features: canopy.fetched,
+    dropped: canopy.dropped,
+  };
+}
+
+const STL: CitySources = {
+  id: "stl",
+  name: "St. Louis",
+  attribution: STL_TREE_ATTRIBUTION,
+  sourceUrl: STL_TREE_SOURCE_URL,
+  streetAttribution: STL_STREET_ATTRIBUTION,
+  streetSourceUrl: STL_STREET_SOURCE_URL,
+  fieldAttribution: "path & tree data © OpenStreetMap contributors",
+  fieldSourceUrl: "https://www.openstreetmap.org/copyright",
+  pathAttribution: "OpenStreetMap contributors",
+  pathSourceUrl: "https://www.openstreetmap.org/copyright",
+  canopyAttribution: STL_CANOPY_ATTRIBUTION,
+  canopySourceUrl: STL_CANOPY_SOURCE_URL,
+  land: fetchStlLand,
+  // Ids can't collide: the county's are offset by 100,000,000 and IDOT's by 200,000,000.
+  streets: (land) => fetchStlStreets(land),
+  trees: async () => treeTableOf(await fetchStlTrees()),
+  canopy: stlCanopyChunks,
+  // Meta's model reads roofs as well as crowns; the canopy polygons mask them out.
+  chm: async () => [
+    {
+      paths: (await stlCanopy()).heightTiles,
+      band: 0,
+      crs: "utm15n",
+      attribution: STL_HEIGHT_ATTRIBUTION,
+      sourceUrl: STL_HEIGHT_SOURCE_URL,
+    },
+  ],
+  ferries: null,
+  alleys: true,
+  landmarks: null,
+  art: null,
+  buildings: null,
+  survey: () => STL_SURVEY(),
+  crownAllometry: LOMIDW_RED_MAPLE,
+  medianDbhInches: 7, // the register's median over standing trees
+};
+
+const CITIES: Record<string, CitySources> = { nyc: NYC, sf: SF, stl: STL };
 
 // Bun's global, declared locally as scripts/build-sw.ts does: its full types clash with the DOM lib.
 declare const Bun: { gc(force: boolean): void };

@@ -143,14 +143,16 @@ export interface AlccCanopy {
   heightTiles: string[];
 }
 
-interface CutBlock {
+export interface CutBlock {
   pieces: Polygon[]; // empty where the block is wholly off the land
   cut: boolean;
 }
 
 // Clipped, not kept or dropped whole: a 256 m block kept whole drew the coast as a staircase.
 // Deciding on the outer ring's vertices can miss an edge between two of them, costing a sliver.
-function landCutter(land: Polygon[]): (polygon: Polygon) => Promise<CutBlock> {
+export function landCutter(
+  land: Polygon[],
+): (polygon: Polygon) => Promise<CutBlock> {
   const onLand = buildLandTest(land);
   // polygon-clipping rings are [lng, lat] pairs.
   const toRings = (polygon: Polygon) =>

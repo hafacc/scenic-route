@@ -5,6 +5,7 @@ import {
   FiMap,
   FiSearch,
   FiX,
+  GiArchBridge,
   GiSuspensionBridge,
   GiTorch,
 } from "../src/icons/glyphs";
@@ -25,6 +26,7 @@ const ROW_CURRENT = "bg-slate-100 dark:bg-slate-700/70";
 const CITY_ICONS: Record<string, IconData> = {
   nyc: GiTorch,
   sf: GiSuspensionBridge,
+  stl: GiArchBridge,
 };
 
 interface CityDialogProps {

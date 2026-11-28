@@ -62,3 +62,13 @@ export const NOCALC_LONDON_PLANE: CrownAllometry = {
   source:
     "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), NoCalC London planetree",
 };
+
+// LoMidW region, fitted on Indianapolis street trees; red maple, St. Louis's most planted tree.
+export const LOMIDW_RED_MAPLE: CrownAllometry = {
+  form: "loglog",
+  a: -0.58934,
+  b: 2.25241,
+  logBiasCorrection: 0.0172 / 2,
+  source:
+    "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), LoMidW red maple",
+};

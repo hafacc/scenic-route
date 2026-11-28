@@ -6,8 +6,8 @@ The interface icons are drawn from the open icon sets below, by way of react-ico
 --------------------------------------------------------------------------------
 Game Icons (https://game-icons.net) - CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
 
-Icons made by Delapouite (http://delapouite.com): "Suspension bridge" and "Torch". Used without
-their black background square; otherwise unchanged.
+Icons made by Delapouite (http://delapouite.com): "Arch bridge", "Suspension bridge" and "Torch".
+Used without their black background square; otherwise unchanged.
 
 --------------------------------------------------------------------------------
 Material Design icons (https://github.com/google/material-design-icons) - Apache License 2.0

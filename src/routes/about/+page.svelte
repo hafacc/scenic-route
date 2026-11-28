@@ -12,7 +12,7 @@ import { pageMetadata, REPO_URL } from "../../site";
 
 // Whole strings, since a line break inside markup text would reach the DOM.
 const INTRO =
-  "Scenic Route finds nicer ways to walk across New York City and the San Francisco Bay Area. Use Directions to plan a path — weighting it toward tree cover, sun or shade, shelter from the rain, landmarks, public art, historic districts, nice commercial streets and ferries, and away from highways, industrial areas and scaffolding — or switch between the map overlays to explore what's around you. Which of those a region offers depends on what its cities publish; the sliders say so when one is missing.";
+  "Scenic Route finds nicer ways to walk across New York City, the San Francisco Bay Area and St. Louis. Use Directions to plan a path — weighting it toward tree cover, sun or shade, shelter from the rain, landmarks, public art, historic districts, nice commercial streets and ferries, and away from highways, industrial areas and scaffolding — or switch between the map overlays to explore what's around you. Which of those a region offers depends on what its cities publish; the sliders say so when one is missing.";
 const HOW_TO =
   "To use it, tap the layers button to toggle overlays like tree canopy or building shade, and drag the clock to see how shade shifts through the day. Open Directions to set a start and destination, then open the sliders to bias the route toward what you care about — the summary shows how much of each the route picks up. Drag either endpoint on the map to nudge the route, and drop it to lock the new point in.";
 const LENSES_INTRO =
@@ -91,7 +91,7 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
         Scenic Route
       </h1>
       <p class="mt-1 text-slate-500 dark:text-slate-400">
-        Nicer ways to walk New York and the Bay Area
+        Nicer ways to walk New York, the Bay Area and St. Louis
       </p>
     </div>
   </header>

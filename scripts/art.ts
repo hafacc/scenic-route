@@ -107,11 +107,16 @@ export async function ingestArt(
   };
 }
 
+const ART_BY_CITY: Record<string, ArtSource | null> = {
+  nyc: NYC_ART,
+  sf: SF_ART,
+  stl: null,
+};
+
 if (import.meta.main) {
   const cityId = process.argv[2] ?? "nyc";
-  await ingestArt(
-    cityId,
-    cityId === "sf" ? SF_ART : NYC_ART,
-    await loadLandContext(cityId),
-  );
+  if (!(cityId in ART_BY_CITY)) {
+    throw new Error(`no art source for ${cityId}`);
+  }
+  await ingestArt(cityId, ART_BY_CITY[cityId], await loadLandContext(cityId));
 }

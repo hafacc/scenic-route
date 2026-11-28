@@ -24,6 +24,12 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 | `landuse/nyc.bin` | 788,591 tax lots, each tagged with its land-use class (1-3 residential, 4 mixed, 5 commercial) — the commercial-vs-residential signal for the "commercial area" overlay | NYC PLUTO (`64uk-42ks`) |
 | `dining/nyc.bin` | outdoor-dining points (licensed sidewalk/roadway cafés + OSM `outdoor_seating`) — a "cute" signal for the commercial overlay | NYC Dining Out (`fpeh-f7ci`) + **OpenStreetMap** |
 | `openstreets/nyc.bin` | non-school Open Streets corridors, sampled every ~10 m along each — a "cute" signal for the commercial overlay | NYC DOT Open Streets (`uiay-nctu`) |
+| `trees/stl.bin` | 161,676 tree points — 96,416 standing trees from the City of St. Louis register, 14,200 from the Forest Park inventory, 6,767 from Tower Grove Park's, 4,090 outdoor trees from the Missouri Botanical Garden's plant records, 2,478 from Olivette's street tree inventory and 37,744 OSM `natural=tree` — each with its crown and genus | City of St. Louis Forestry (`CITY_TREES.geojson`, `FORESTRY/FORESTRY_TREES/MapServer/4`), Tower Grove Park (`TowerGroveParkTreesAll_WFL`), Missouri Botanical Garden (`MBG/MBG_Plants_view_only`), City of Olivette (`Street_Tree_Inventory`) + **OpenStreetMap** |
+| `streets/stl.bin` | 31,628 street segments — the city's, the county corridor's and East St. Louis's — with the canopy cover at every vertex and the per-side sidewalk bits; the survey bits come from MSD's public sidewalk lines | City of St. Louis `BASEMAP/MapServer/0`, St. Louis County `OpenData/FeatureServer/1`, IDOT functional class roads, MSD `Sidewalks/FeatureServer/0` + **OpenStreetMap** |
+| `land/stl.bin` | the city, the county's central corridor and East St. Louis, less the rivers | City of St. Louis city limits, St. Louis County municipalities, US Census TIGER |
+| `canopy/stl.bin` | 290,414 canopy polygons (106.8 km²) traced from a 1 m land-cover raster, with their heights | US EPA EnviroAtlas St. Louis land cover; heights from Meta and WRI's canopy height map (CC BY 4.0) |
+| `paths/stl.bin`, `sidewalks/stl.bin`, `highways/stl.bin`, `art/stl.bin` | as for New York; the art is OSM's alone | **OpenStreetMap** |
+| `landmarks/stl.bin`, `buildings/stl.bin` | empty: no source is ingested yet | — |
 
 All of these are tracked in **Git LFS** (see `.gitattributes`).
 
@@ -102,6 +108,15 @@ model** (East Bay Regional Parks / CAL FIRE / USGS / Tukman Geospatial). The lat
 domain** — Pacific Veg Map, which publishes it, states that "all of the map data accessible via this
 site is in the public domain and is freely accessible to all" — so it carries no share-alike
 obligation and the credit in the About dialog is a courtesy.
+
+The St. Louis files mix three kinds of terms. The **canopy heights** in `canopy/stl.bin` come from
+Meta and the World Resources Institute's High Resolution Canopy Height Maps, **CC BY 4.0**, so their
+credit in the About dialog is a license condition. The canopy footprint is US EPA EnviroAtlas's,
+federal and public domain. The City of St. Louis, St. Louis County, the Metropolitan St. Louis
+Sewer District, the City of Olivette, the Missouri Botanical Garden and Tower Grove Park publish their
+layers with **no stated license at all**, so the credit given to each is a courtesy, and the terms
+are unsettled rather than open. The OSM-derived files and bits follow
+the ODbL as above.
 
 Everything else here comes from **NYC Open Data**, which carries no usage restrictions (Local Law
 11 of 2012); attribution is a courtesy rather than an obligation, and the app gives it anyway.

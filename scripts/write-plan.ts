@@ -61,6 +61,8 @@ interface PlanCity {
   };
   // Where two surveys overlap, the first wins.
   elevation?: { crs: string; band: number; tiles: string[] }[];
+  // Absent means the tiler's 300 m.
+  shoreReachMeters?: number;
 }
 
 // crates/tiler/src/build.rs rejects unknown keys at every level.
@@ -104,15 +106,31 @@ async function codeFiles(): Promise<Record<string, string>> {
   return files;
 }
 
-// Absent regions default to 0.30/0.30. SF has no sidewalk survey; set just above measured 0.357/0.84.
+// Absent regions default to 0.30/0.30, with alley bounds of 0.95 demoted and a 120 m p90 mouth walk.
+// SF has no sidewalk survey; set just above measured 0.357/0.84.
 interface ExistenceCeilings {
   droppedSidewalkFraction: number;
   cellDemotedShare: number;
+  demotedAlleyFraction?: number;
+  alleyMouthP90Meters?: number;
 }
 
 const EXISTENCE_CEILINGS: Record<string, ExistenceCeilings> = {
   sf: { droppedSidewalkFraction: 0.39, cellDemotedShare: 0.88 },
+  // Just past measured 0.540/0.803, 90.9% of alley km demoted and a 262 m p90 mouth walk. The county
+  // corridor's suburbs are largely without sidewalks; 8% of alley km sits within reach of an
+  // arterial's OSM sidewalk; and OSM draws few sidewalk ways here, which is what the mouth walk counts.
+  stl: {
+    droppedSidewalkFraction: 0.56,
+    cellDemotedShare: 0.82,
+    demotedAlleyFraction: 0.89,
+    alleyMouthP90Meters: 280,
+  },
 };
+
+// The elevation overlay keeps a pier past the land if it stands above sea-level water. The
+// Mississippi's surface is ~115 m, so every river cell would pass; St. Louis keeps only its land.
+const SHORE_REACH_METERS: Record<string, number> = { stl: 0 };
 
 // The sun grid is computed here because the client inverts the same module.
 async function planCity(city: City): Promise<PlanCity> {
@@ -129,6 +147,7 @@ async function planCity(city: City): Promise<PlanCity> {
     // The alley invariants assert New York's meaning of an alley.
     alleys: city.streets.alleys ?? true,
     existenceCeilings: EXISTENCE_CEILINGS[city.id],
+    shoreReachMeters: SHORE_REACH_METERS[city.id],
     sources: present.filter((kind): kind is ConventionSource => kind !== null),
     ...(buckets.length > 0
       ? {

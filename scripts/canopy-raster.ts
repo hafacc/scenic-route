@@ -15,9 +15,18 @@ export interface Tmerc {
   falseNorthing: number;
 }
 
-/// NAD83(2011) / UTM zone 10N (EPSG:6339); the tiler calls it `utm10n`.
+// NAD83(2011) / UTM zone 10N (EPSG:6339); the tiler calls it `utm10n`.
 export const UTM_10N: Tmerc = {
   centralMeridian: -123.0,
+  latOrigin: 0.0,
+  scaleFactor: 0.9996,
+  falseEasting: 500_000.0,
+  falseNorthing: 0.0,
+};
+
+// NAD83 / UTM zone 15N (EPSG:26915), St. Louis's land cover and ground; the tiler calls it `utm15n`.
+export const UTM_15N: Tmerc = {
+  centralMeridian: -93.0,
   latOrigin: 0.0,
   scaleFactor: 0.9996,
   falseEasting: 500_000.0,
