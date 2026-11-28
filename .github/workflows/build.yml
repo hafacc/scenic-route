@@ -39,16 +39,17 @@ jobs:
       - run: bun test src scripts components
       # Fails a graph-input change without `build-sheds`; it reads only LFS pointer text.
       - run: bun run check-shed-inputs
-      # The DEMs (SF's 1.6 GB WERK, St. Louis's 3DEP tiles); upstream never changes a published
-      # collection, so the key tracks its URL.
+      # The DEMs (SF's 1.6 GB WERK, the East Bay's and St. Louis's 3DEP tiles); upstream never
+      # changes a published collection, so the key tracks the scripts that name the URLs.
       - if: inputs.upload-pages
         uses: actions/cache@v6
         with:
           path: |
             .cache/werk-*.bin
+            .cache/dem-CA_AlamedaCounty_2021_B21-*.bin
             .cache/dem-MO_SaintLouis_2017-*.bin
             .cache/dem-IL_HicksDome_FluorsparDistrict_2019_D19-*.bin
-          key: dem-${{ hashFiles('scripts/elevation.ts', 'src/tree-cover/manifest.json') }}
+          key: dem-${{ hashFiles('scripts/elevation.ts', 'scripts/lidar.ts') }}
           restore-keys: |
             dem-
       # Pointers carry their object's sha256, so hashing them keys on content; after check-shed-inputs.
