@@ -3,17 +3,15 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  fetchEastBayBuildings,
-  readEastBayHeights,
-} from "./east-bay-buildings";
 import { encodeBuildings, type HeightedBuilding } from "./geometry";
 import { type LandContext, loadLandContext } from "./land";
 import type { SourceFile } from "./manifest";
 import type { Polygon } from "./overpass";
+import { fetchAreaBuildings, readHeights } from "./overture-buildings";
 import { fetchSfBuildings } from "./sf";
 import type { Coord } from "./socrata";
 import { NYC_OPEN_DATA } from "./socrata";
+import { fetchStlBuildings } from "./stl-buildings";
 
 const DATA_DIR = join(import.meta.dirname, "..", "data");
 const BUILDINGS_DIR = join(DATA_DIR, "buildings");
@@ -86,12 +84,15 @@ export const NYC_BUILDINGS: BuildingSource = nycBuildings;
 
 // East Bay heights come from `tiler ndsm`; reading them first throws before any download if unrun.
 export const SF_BUILDINGS: BuildingSource = async (land) => {
-  const readings = await readEastBayHeights();
+  const readings = await readHeights("east-bay");
   return [
     ...(await fetchSfBuildings(land.onLand)),
-    ...(await fetchEastBayBuildings(readings)),
+    ...(await fetchAreaBuildings("east-bay", readings)),
   ];
 };
+
+// St. Louis's buildings: the city's own layer and Overture's beyond it, all measured off LiDAR.
+export const STL_BUILDINGS: BuildingSource = () => fetchStlBuildings();
 
 export async function ingestBuildings(
   cityId: string,
@@ -120,11 +121,10 @@ export async function ingestBuildings(
   };
 }
 
-// St. Louis casts tree shade only until its footprints are wired.
 const BUILDINGS_BY_CITY: Record<string, BuildingSource | null> = {
   nyc: NYC_BUILDINGS,
   sf: SF_BUILDINGS,
-  stl: null,
+  stl: STL_BUILDINGS,
 };
 
 if (import.meta.main) {

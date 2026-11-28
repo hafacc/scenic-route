@@ -7,9 +7,14 @@ import { join } from "node:path";
 import { cached, cachedFile } from "./cache";
 import { forwardTmerc, type Tmerc, UTM_10N, UTM_15N } from "./canopy-raster";
 import { fetchBytes, fetchJson } from "./http";
+import { buildLandTest } from "./land-filter";
+import type { Coord } from "./socrata";
+import { fetchStlOutlines } from "./stl";
 
 const MAX_ATTEMPTS = 4;
 const NODE_WORKERS = 16;
+// Hierarchy pages read at once while the walk fans out.
+const PAGE_WORKERS = 8;
 // Each staged DEM tile is ~160 MB, so a few at a time.
 const DEM_WORKERS = 4;
 // `x56y419` is the 10 km square east of 560 km and south of 4 190 km.
@@ -59,6 +64,8 @@ export interface LidarSource {
   eptRoots: string[];
   demProject: string; // the staged 1 m bare-earth DEM
   crs: keyof typeof PROJECTIONS;
+  // The classes a roof return is filed under.
+  surfaceClasses: number[];
   attribution: string;
   sourceUrl: string;
 }
@@ -74,6 +81,8 @@ export const ALAMEDA_LIDAR: LidarSource = {
   ),
   demProject: "CA_AlamedaCounty_2021_B21",
   crs: "utm10n",
+  // The flight has no building or vegetation class: everything above ground is unclassified.
+  surfaceClasses: [1],
   attribution: "Elevation © USGS 3DEP",
   sourceUrl:
     "https://www.usgs.gov/3d-elevation-program/3dep-lidar-point-cloud-ca-alamedacounty-2021-b21",
@@ -95,6 +104,72 @@ export const EAST_BAY_WINDOW: LidarWindow = {
   north: 37.909,
 };
 
+// Public domain. A leaf-off flight, which reads roofs as well as any.
+export const ST_LOUIS_LIDAR: LidarSource = {
+  eptRoots: [
+    "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_MO_StLouis_2017_LAS_2018",
+  ],
+  demProject: "MO_SaintLouis_2017",
+  crs: "utm15n",
+  surfaceClasses: [1],
+  attribution: "Elevation © USGS 3DEP",
+  sourceUrl:
+    "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_MO_StLouis_2017_LAS_2018/ept.json",
+};
+
+// Public domain; its DEM is staged on zone 15 along this west edge. EPT's z is meters despite the
+// delivery's feet: its ground returns sit on the DEM within 0.2 m.
+export const EAST_ST_LOUIS_LIDAR: LidarSource = {
+  eptRoots: [
+    "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/IL_HicksDome_FluorsparDist_3_2019",
+  ],
+  demProject: "IL_HicksDome_FluorsparDistrict_2019_D19",
+  crs: "utm15n",
+  // No building class: roofs land in vegetation classes 3-5 too, and read 3 m low on class 1 alone.
+  surfaceClasses: [1, 3, 4, 5],
+  attribution: "Elevation © USGS 3DEP",
+  sourceUrl:
+    "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/IL_HicksDome_FluorsparDist_3_2019/ept.json",
+};
+
+// The independent city, with a margin.
+export const ST_LOUIS_CITY_WINDOW: LidarWindow = {
+  west: -90.322,
+  south: 38.531,
+  east: -90.165,
+  north: 38.776,
+};
+
+// The county corridor's municipalities, west of the city.
+export const ST_LOUIS_COUNTY_WINDOW: LidarWindow = {
+  west: -90.456,
+  south: 38.546,
+  east: -90.277,
+  north: 38.704,
+};
+
+// East St. Louis, with a margin.
+export const EAST_ST_LOUIS_WINDOW: LidarWindow = {
+  west: -90.185,
+  south: 38.577,
+  east: -90.04,
+  north: 38.644,
+};
+
+// Small windows to check a flight's classes and vertical unit before a whole walk.
+const DOWNTOWN_CLAYTON_WINDOW: LidarWindow = {
+  west: -90.34,
+  south: 38.645,
+  east: -90.33,
+  north: 38.652,
+};
+const DOWNTOWN_EAST_ST_LOUIS_WINDOW: LidarWindow = {
+  west: -90.165,
+  south: 38.622,
+  east: -90.155,
+  north: 38.63,
+};
+
 interface EptIndex {
   bounds: [number, number, number, number, number, number];
   span: number;
@@ -113,12 +188,45 @@ export interface EptNode {
   bounds: LidarWindow;
 }
 
+// Runs `task`s at most `limit` at a time, in the order they ask.
+function limiter(
+  limit: number,
+): <Value>(task: () => Promise<Value>) => Promise<Value> {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async (task) => {
+    if (running < limit) {
+      running += 1;
+    } else {
+      // A finishing task hands its slot straight over, so the count never overshoots.
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    }
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next === undefined) {
+        running -= 1;
+      } else {
+        next();
+      }
+    }
+  };
+}
+
+// The walk's nodes, and the bounds of those it stopped at, which between them cover what it kept.
+export interface EptWalk {
+  nodes: EptNode[];
+  leaves: LidarWindow[];
+}
+
 // Each level subsamples the whole cube, so the nodes on the way down are kept too.
 async function walkNodes(
   root: string,
   window: LidarWindow,
   spacingMeters: number,
-): Promise<EptNode[]> {
+  keep: ((bounds: LidarWindow) => boolean) | undefined,
+): Promise<EptWalk> {
   const index = await cached(
     `ept-index-${root.slice(root.lastIndexOf("/") + 1)}`,
     root,
@@ -134,22 +242,26 @@ async function walkNodes(
   const spacing =
     spacingMeters * mercatorScale((window.south + window.north) / 2);
 
-  const pages = new Map<string, Hierarchy>();
-  const page = async (key: string): Promise<Hierarchy> => {
+  const limited = limiter(PAGE_WORKERS);
+  const pages = new Map<string, Promise<Hierarchy>>();
+  const page = (key: string): Promise<Hierarchy> => {
     const held = pages.get(key);
     if (held) {
       return held;
     }
     const url = `${root}/ept-hierarchy/${key}.json`;
-    const fetched = await cached(`ept-hierarchy-${key}`, url, () =>
-      fetchJson<Hierarchy>(url, { attempts: MAX_ATTEMPTS }),
+    const fetched = limited(() =>
+      cached(`ept-hierarchy-${key}`, url, () =>
+        fetchJson<Hierarchy>(url, { attempts: MAX_ATTEMPTS }),
+      ),
     );
     pages.set(key, fetched);
     return fetched;
   };
 
-  const nodes: EptNode[] = [];
-  const visit = async (key: string, hierarchy: Hierarchy): Promise<void> => {
+  // In the order a depth-first walk lists them, children concatenated by key.
+  const visit = async (key: string, hierarchy: Hierarchy): Promise<EptWalk> => {
+    const none: EptWalk = { nodes: [], leaves: [] };
     const [depth, x, y, z] = key.split("-").map(Number);
     const edge = cubeEdge / 2 ** depth;
     const nodeX = cubeX + x * edge;
@@ -160,40 +272,43 @@ async function walkNodes(
       nodeY >= maxY ||
       nodeY + edge <= minY
     ) {
-      return;
+      return none;
     }
     const listed = hierarchy[key];
     if (listed === undefined) {
-      return;
+      return none;
+    }
+    const [west, south] = degrees(nodeX, nodeY);
+    const [east, north] = degrees(nodeX + edge, nodeY + edge);
+    const bounds = { west, south, east, north };
+    if (keep && !keep(bounds)) {
+      return none;
     }
     // The subtree's own page's first entry is this node's count.
     const table = listed === -1 ? await page(key) : hierarchy;
     const points = listed === -1 ? table[key] : listed;
-    const [west, south] = degrees(nodeX, nodeY);
-    const [east, north] = degrees(nodeX + edge, nodeY + edge);
-    nodes.push({
-      root,
-      key,
-      depth,
-      points,
-      bounds: { west, south, east, north },
-    });
+    const node: EptNode = { root, key, depth, points, bounds };
     if (edge / index.span <= spacing) {
-      return;
+      return { nodes: [node], leaves: [bounds] };
     }
+    const children: string[] = [];
     for (const stepZ of [0, 1]) {
       for (const stepY of [0, 1]) {
         for (const stepX of [0, 1]) {
-          await visit(
+          children.push(
             `${depth + 1}-${2 * x + stepX}-${2 * y + stepY}-${2 * z + stepZ}`,
-            table,
           );
         }
       }
     }
+    const below = await Promise.all(
+      children.map((child) => visit(child, table)),
+    );
+    const nodes = [node, ...below.flatMap((walk) => walk.nodes)];
+    const leaves = below.flatMap((walk) => walk.leaves);
+    return { nodes, leaves: leaves.length > 0 ? leaves : [bounds] };
   };
-  await visit("0-0-0-0", await page("0-0-0-0"));
-  return nodes;
+  return await visit("0-0-0-0", await page("0-0-0-0"));
 }
 
 // Never deduped: the per-cell maximum downstream is idempotent under a duplicate return.
@@ -201,11 +316,38 @@ export async function eptNodes(
   source: LidarSource,
   window: LidarWindow,
   spacingMeters: number,
-): Promise<EptNode[]> {
+  keep?: (bounds: LidarWindow) => boolean,
+): Promise<EptWalk> {
   const walked = await Promise.all(
-    source.eptRoots.map((root) => walkNodes(root, window, spacingMeters)),
+    source.eptRoots.map((root) => walkNodes(root, window, spacingMeters, keep)),
   );
-  return walked.flat();
+  return {
+    nodes: walked.flatMap((walk) => walk.nodes),
+    leaves: walked.flatMap((walk) => walk.leaves),
+  };
+}
+
+// The staged squares under the walk's leaves, clipped to the window: no other square holds a point.
+export function leafSquares(
+  leaves: readonly LidarWindow[],
+  window: LidarWindow,
+  crs: keyof typeof PROJECTIONS,
+): Set<string> {
+  const squares = new Set<string>();
+  for (const leaf of leaves) {
+    const clipped = {
+      west: Math.max(leaf.west, window.west),
+      south: Math.max(leaf.south, window.south),
+      east: Math.min(leaf.east, window.east),
+      north: Math.min(leaf.north, window.north),
+    };
+    if (clipped.west < clipped.east && clipped.south < clipped.north) {
+      for (const { name } of demSquaresOf(clipped, crs)) {
+        squares.add(name);
+      }
+    }
+  }
+  return squares;
 }
 
 async function fetchNodes(nodes: EptNode[]): Promise<string[]> {
@@ -351,6 +493,7 @@ export interface NdsmParams {
   nodes: NdsmNode[];
   dem: string[];
   crs: string;
+  surfaceClasses: number[];
   window: LidarWindow;
   out: string; // mosaics, one 500 m tile at a time
   footprints?: string;
@@ -361,11 +504,21 @@ export async function fetchLidar(
   source: LidarSource,
   window: LidarWindow,
   spacingMeters: number,
+  keep?: (bounds: LidarWindow) => boolean,
 ): Promise<{ nodes: NdsmNode[]; dem: string[] }> {
-  const walked = await eptNodes(source, window, spacingMeters);
+  const { nodes: walked, leaves } = await eptNodes(
+    source,
+    window,
+    spacingMeters,
+    keep,
+  );
   describe(walked);
   const paths = await fetchNodes(walked);
-  const { paths: dem } = await fetchDemTiles(source, window);
+  const { paths: dem } = await fetchDemTiles(
+    source,
+    window,
+    leafSquares(leaves, window, source.crs),
+  );
   return {
     nodes: walked.map((node, index) => ({
       path: paths[index],
@@ -396,9 +549,124 @@ function describe(nodes: EptNode[]): void {
   );
 }
 
-const AREAS: Record<string, { source: LidarSource; window: LidarWindow }> = {
+// About 100 m: a node is kept if it touches a cell the area holds any of.
+const AREA_CELL_DEGREES = 0.001;
+
+// Corners and center per cell, then grown a cell, so a sliver narrower than a cell is still held.
+export function areaKeep(
+  window: LidarWindow,
+  inside: (coord: Coord) => boolean,
+): (bounds: LidarWindow) => boolean {
+  const columns = Math.ceil((window.east - window.west) / AREA_CELL_DEGREES);
+  const rows = Math.ceil((window.north - window.south) / AREA_CELL_DEGREES);
+  const held = new Uint8Array(columns * rows);
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const lng = window.west + column * AREA_CELL_DEGREES;
+      const lat = window.south + row * AREA_CELL_DEGREES;
+      const samples = [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [0.5, 0.5],
+      ];
+      if (
+        samples.some(([across, up]) =>
+          inside({
+            lng: lng + across * AREA_CELL_DEGREES,
+            lat: lat + up * AREA_CELL_DEGREES,
+          }),
+        )
+      ) {
+        for (let near = Math.max(0, row - 1); near <= row + 1; near++) {
+          for (
+            let beside = Math.max(0, column - 1);
+            beside <= column + 1;
+            beside++
+          ) {
+            if (near < rows && beside < columns) {
+              held[near * columns + beside] = 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  return (bounds) => {
+    const fromColumn = Math.max(
+      0,
+      Math.floor((bounds.west - window.west) / AREA_CELL_DEGREES),
+    );
+    const toColumn = Math.min(
+      columns - 1,
+      Math.floor((bounds.east - window.west) / AREA_CELL_DEGREES),
+    );
+    const fromRow = Math.max(
+      0,
+      Math.floor((bounds.south - window.south) / AREA_CELL_DEGREES),
+    );
+    const toRow = Math.min(
+      rows - 1,
+      Math.floor((bounds.north - window.south) / AREA_CELL_DEGREES),
+    );
+    for (let row = fromRow; row <= toRow; row++) {
+      for (let column = fromColumn; column <= toColumn; column++) {
+        if (held[row * columns + column] === 1) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+}
+
+interface Area {
+  source: LidarSource;
+  window: LidarWindow;
+  // Narrows the walk to the part of the window the footprints are measured in.
+  inside?: () => Promise<(coord: Coord) => boolean>;
+}
+
+async function stlInside(
+  part: "city" | "county" | "eastStLouis",
+): Promise<(coord: Coord) => boolean> {
+  const { land, city, eastStLouis } = await fetchStlOutlines();
+  const onLand = buildLandTest(land);
+  const inCity = buildLandTest(city);
+  const inEastStLouis = buildLandTest(eastStLouis);
+  if (part === "city") {
+    return (coord) => onLand(coord) && inCity(coord);
+  } else if (part === "county") {
+    return (coord) => onLand(coord) && !inCity(coord) && !inEastStLouis(coord);
+  } else {
+    return (coord) => onLand(coord) && inEastStLouis(coord);
+  }
+}
+
+export const AREAS: Record<string, Area> = {
   downtown: { source: ALAMEDA_LIDAR, window: OAKLAND_TEST_WINDOW },
   "east-bay": { source: ALAMEDA_LIDAR, window: EAST_BAY_WINDOW },
+  clayton: { source: ST_LOUIS_LIDAR, window: DOWNTOWN_CLAYTON_WINDOW },
+  "stl-city": {
+    source: ST_LOUIS_LIDAR,
+    window: ST_LOUIS_CITY_WINDOW,
+    inside: () => stlInside("city"),
+  },
+  "stl-county": {
+    source: ST_LOUIS_LIDAR,
+    window: ST_LOUIS_COUNTY_WINDOW,
+    inside: () => stlInside("county"),
+  },
+  "east-st-louis-downtown": {
+    source: EAST_ST_LOUIS_LIDAR,
+    window: DOWNTOWN_EAST_ST_LOUIS_WINDOW,
+  },
+  "east-st-louis": {
+    source: EAST_ST_LOUIS_LIDAR,
+    window: EAST_ST_LOUIS_WINDOW,
+    inside: () => stlInside("eastStLouis"),
+  },
 };
 
 function argument(name: string): string | undefined {
@@ -416,13 +684,15 @@ if (import.meta.main) {
   }
   const { source, window } = area;
   const started = performance.now();
-  const { nodes, dem } = await fetchLidar(source, window, spacing);
+  const keep = area.inside ? areaKeep(window, await area.inside()) : undefined;
+  const { nodes, dem } = await fetchLidar(source, window, spacing, keep);
   const build = join(import.meta.dirname, "..", ".build");
   await mkdir(build, { recursive: true });
   const params: NdsmParams = {
     nodes,
     dem,
     crs: source.crs,
+    surfaceClasses: source.surfaceClasses,
     window,
     out: join(build, `ndsm-${name}`),
     footprints: argument("footprints"),
