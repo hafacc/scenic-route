@@ -1006,7 +1006,7 @@ run.
 
 #### San Francisco: Muni and BART (`SBWY` again, not a new format)
 
-`scripts/subway-sf.ts` (`bun run build-subway:sf`) writes `data/subway/sf.bin` in the **same SBWY v3
+`scripts/subway-gtfs.ts sf` (`bun run build-subway:sf`) writes `data/subway/sf.bin` in the **same SBWY v3
 layout** — same magic, same tables, no field added — from two feeds rather than one, because Muni and
 BART are two agencies. The encoder, the variant selection and the transfer reading all live in
 `scripts/subway-format.ts`, which both ingests write through.
@@ -1112,6 +1112,34 @@ stations sitting more than 100 m from a line of a route they are on from 12 of 4
 pairs to 5, and the five left are terminal loops and a mezzanine entrance. Both figures are measured
 over the region; BART's East Bay half adds 37 pairs and none of them are far, so the tuning this
 paragraph argues is San Francisco's and is unmoved by it. The file is **48.9 KiB**.
+
+#### St. Louis: MetroLink (`SBWY` again)
+
+`scripts/subway-gtfs.ts stl` (`bun run build-subway:stl`) writes `data/subway/stl.bin` through the
+same code as San Francisco: the script holds a per-city table of which routing feeds to draw and how
+each folds its routes, so a new GTFS city is a table row, not a copy. The feed is Metro Transit's
+`https://www.metrostlouis.org/Transit/google_transit.zip`, keyless but refused without a browser
+`User-Agent` (which `scripts/gtfs.ts` already sends). It carries every bus too — 122 route rows — and
+the rail is `route_type` **2**, not 0 or 1.
+
+**The route ids are service periods.** Each line has a row per period, its id prefixed by it
+(`19875B`, `20008B`, `20010B` are all the Blue Line, short name `MLB`; the `R` rows are the Red, `MLR`),
+and each period's trips, shapes and services carry their own ids. So lines are matched on
+`route_short_name`, never on `route_id`: the source keeps only `MLB` and `MLR` and folds every period
+into one route, `metrolink:MLB` and `metrolink:MLR`, the ids `TRNS` uses. Colors are the feed's
+(`333399`, `CC0033`). A period's short turns run both ways over one track, so only the busiest
+direction-0 shape is primary and the rest are drawn only where they reach track it does not cover:
+the Blue's run to Fairview Heights and the Red's to Mid America Airport. That is **2 routes, 4 lines,
+5,685 vertices, 39 stations, 20.5 KiB** at the feed of 2026-11-25.
+
+**The stations.** One stop per station, no `parent_station`, no entrances, no pathways and no
+`transfers.txt`; all 39 are kept, the 12 in Illinois with them, since rail is drawn whole. The feed
+names them in caps with a suffix ("8TH & PINE METROLINK STATION"); the shown name drops the suffix and
+title-cases the rest ("8th & Pine", "UMSL North", "Forest Park DeBaliviere"). Four are underground —
+**8th & Pine, Convention Center, Skinker and University City-Big Bend** — the stations OpenStreetMap
+tags every platform of as `tunnel=yes`, `location=underground`. Laclede's Landing is not: its platform
+is on the Eads Bridge approach. Stadium, Union Station, Central West End, Forsyth and Forest
+Park-DeBaliviere sit below the street in open cuts and are left at street level.
 
 
 ## The color scale
@@ -2357,7 +2385,7 @@ by distance and name alone; nothing that reads it is deployed, so v2 is not acce
 
 `SBWY` above is what the map draws; this is what the router rides, and the two are built from the
 same feeds and the same route types (`scripts/transit.ts`, beside `scripts/subway.ts` and
-`scripts/subway-sf.ts`, sharing their cache entries). It carries no geometry at all — a ride is a
+`scripts/subway-gtfs.ts`, sharing their cache entries). It carries no geometry at all — a ride is a
 time, not a shape — and instead carries the thing a graph needs and a map does not: every **stop
 pattern** a route runs, in order, with the seconds from each stop to the next. The tiler turns a
 pattern into a chain of platform nodes and a station into one station node, and the timetable those
@@ -2580,7 +2608,9 @@ elsewhere only a joined one does, so a Muni curb stays 0.
 
 At the 2026 feeds: New York **29 routes, 496 stations in 444 complexes, 138 patterns over 4,084
 pattern stops** (the longest, the 2 from Flatbush Av to Wakefield, 61 stops and 106 minutes); the Bay
-Area **16 routes, 310 stations (239 at street level), 81 patterns over 1,496 stops**.
+Area **16 routes, 310 stations (239 at street level), 81 patterns over 1,496 stops**; St. Louis
+**2 routes, 39 stations (35 at street level), 17 patterns**, with no entrance rows, so every MetroLink
+station is entered at its own point.
 
 ### `public/ferry-schedule/` — the ferry timetable, magic `FSCH` (v1, derived, **committed**)
 
@@ -2744,6 +2774,16 @@ because a walk beginning near midnight catches a train on the next service day, 
 writes an after-midnight departure as the previous day's 25:10. `board(laneId, stopIndex, elapsed)`
 then answers with the first departure at that stop at or after `elapsed`, or null once the last train
 is gone.
+
+**A service a successor takes over is closed here, not left to the client.** Past a service's own end
+the client keeps it running if it ran on most of its last six same weekdays, which is right for a
+feed that has simply run out and wrong for MetroLink, whose services are dated periods (`326-T1` to
+Friday, `330-T1` from Monday): the expired period would run beside its successor on 89 of the next
+95 days. So the build writes a "removed" row for a service on each of its weekdays from its end to
+its feed's last calendar day, wherever another service of the same feed runs the same weekdays and
+starts by the first of them after that end. A service nothing follows gets no rows and keeps the
+vote. New York's and the Bay Area's records come out byte-identical; St. Louis gains 175 rows and
+runs exactly one period every day.
 
 At the 2026 feeds: New York **138 patterns, 308 lanes, 3,036 bands over 7 services, 29,260 bytes**;
 the Bay Area **81 patterns, 403 lanes, 1,605 bands over 17 services and 51 calendar exceptions,

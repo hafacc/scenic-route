@@ -72,6 +72,12 @@ const CANOPY_ICON: Record<ThemeName, string> = {
   dark: CANOPY_HEX.dark[5],
 };
 
+// The rail layer's name where "Subway" is not what riders call it.
+const SUBWAY_LABELS: Readonly<Record<string, string>> = {
+  sf: "Muni & BART",
+  stl: "MetroLink",
+};
+
 // Walks are this device's, not the city's, so they are offered where the shell has found some.
 export function offeredOverlays(city: City, walksHere: boolean): OverlayId[] {
   return walksHere ? [...city.overlays, "walks"] : [...city.overlays];
@@ -186,7 +192,7 @@ export const OVERLAYS: readonly OverlayDef[] = [
   },
   {
     id: "subway",
-    label: (city) => (city.id === "sf" ? "Muni & BART" : "Subway"),
+    label: (city) => SUBWAY_LABELS[city.id] ?? "Subway",
     icon: layerIcon(PiTrainSimpleFill, SUBWAY_COLOR),
     swatch: (theme) => SUBWAY_COLOR[theme],
   },

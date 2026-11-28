@@ -87,6 +87,8 @@ export interface TransitFeedSource {
   url: string;
   cacheKey: string;
   routeTypes: ReadonlySet<string>;
+  // Kept route_short_names, where the route type alone also admits other routes.
+  routeNames?: ReadonlySet<string>;
   // Matches the display ingest's prefix, so TRNS and SBWY ids agree.
   routePrefix: string;
   // BART splits each line into "-N"/"-S" route_ids; a non-route_id key becomes the short name.
@@ -565,7 +567,47 @@ async function muniEntrances(feed: GtfsFeed): Promise<FeedEntrances> {
   return { entrances, split: new Set<string>() };
 }
 
-// route_type 0 light rail, 1 subway, 2 rail (Staten Island Railway), 5 cable car.
+// Exactly as the feed names them; OpenStreetMap tags every platform of these in a tunnel.
+const METROLINK_UNDERGROUND: ReadonlySet<string> = new Set([
+  "8TH & PINE METROLINK STATION",
+  "CONVENTION CENTER METROLINK STATION",
+  "SKINKER METROLINK STATION",
+  "UNIVERSITY CITY-BIG BEND METROLINK STATION",
+]);
+
+const METROLINK_SUFFIXES = [" METROLINK STATION", " STATION"];
+const METROLINK_WORDS: Readonly<Record<string, string>> = {
+  debaliviere: "DeBaliviere",
+  jjk: "JJK",
+  umsl: "UMSL",
+};
+
+// "8TH & PINE METROLINK STATION" -> "8th & Pine". Display only; matching keys on the feed's name.
+export function metroLinkStationName(feedName: string): string {
+  let display = feedName.trim();
+  const suffix = METROLINK_SUFFIXES.find((ending) => display.endsWith(ending));
+  if (suffix !== undefined) {
+    display = display.slice(0, -suffix.length);
+  }
+  return display
+    .toLowerCase()
+    .replace(
+      /[^\s-]+/g,
+      (word) =>
+        METROLINK_WORDS[word] ?? word.charAt(0).toUpperCase() + word.slice(1),
+    );
+}
+
+// Whether a route row is one the source rides, by its type and, where given, its short name.
+export function keepsRoute(source: TransitFeedSource, row: GtfsRow): boolean {
+  return (
+    source.routeTypes.has(row.route_type) &&
+    (source.routeNames === undefined ||
+      source.routeNames.has(row.route_short_name?.trim() ?? ""))
+  );
+}
+
+// route_type 0 light rail, 1 subway, 2 rail (Staten Island Railway, MetroLink), 5 cable car.
 const CITY_FEEDS: Readonly<Record<string, readonly TransitFeedSource[]>> = {
   nyc: [
     {
@@ -604,6 +646,21 @@ const CITY_FEEDS: Readonly<Record<string, readonly TransitFeedSource[]>> = {
       groupKey: (row) => (row.route_short_name ?? "").split("-")[0].trim(),
       underground: NO_UNDERGROUND,
       entrances: bartEntrances,
+    },
+  ],
+  // Route ids carry the service period ("19875B", "20008B"), so lines are matched by short name.
+  stl: [
+    {
+      id: "metrolink",
+      name: "MetroLink",
+      url: "https://www.metrostlouis.org/Transit/google_transit.zip",
+      cacheKey: "gtfs-metrolink",
+      routeTypes: new Set(["2"]),
+      routeNames: new Set(["MLB", "MLR"]),
+      routePrefix: "metrolink:",
+      groupKey: (row) => row.route_short_name?.trim() ?? "",
+      underground: METROLINK_UNDERGROUND,
+      displayName: metroLinkStationName,
     },
   ],
 };
@@ -742,7 +799,7 @@ function feedRoutes(
 ): { route: TransitRoute; feedRouteIds: string[] }[] {
   const groups = new Map<string, GtfsRow[]>();
   for (const row of feed.routes) {
-    if (!source.routeTypes.has(row.route_type)) {
+    if (!keepsRoute(source, row)) {
       continue;
     }
     const key = source.groupKey(row);

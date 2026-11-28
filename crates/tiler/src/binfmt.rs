@@ -1349,15 +1349,18 @@ mod tests {
     #[test]
     fn the_committed_topologies_decode() {
         let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/transit");
-        for city in ["nyc", "sf"] {
+        // Fewer than each city carries: MetroLink is two lines over 39 stations.
+        for (city, stations, routes, patterns) in
+            [("nyc", 100, 5, 20), ("sf", 100, 5, 20), ("stl", 30, 1, 4)]
+        {
             let path = data.join(format!("{city}.bin"));
             if !path.exists() {
                 continue; // a sparse checkout without the committed data
             }
             let transit = read_transit(&path).expect("a topology");
-            assert!(transit.stations.len() > 100, "{city} has stations");
-            assert!(transit.routes.len() > 5, "{city} has routes");
-            assert!(transit.patterns.len() > 20, "{city} has patterns");
+            assert!(transit.stations.len() > stations, "{city} has stations");
+            assert!(transit.routes.len() > routes, "{city} has routes");
+            assert!(transit.patterns.len() > patterns, "{city} has patterns");
             assert!(
                 transit
                     .stations

@@ -9,6 +9,7 @@ import { writeVarint } from "./geometry";
 import type { GtfsFeed } from "./gtfs";
 import {
   CURRENT_LAST_DAY,
+  closeSupersededServices,
   collectServices,
   dayNumber,
   dayString,
@@ -217,7 +218,9 @@ export function buildTimetable(
     }
   });
 
-  const { services, exceptions } = collectServices(feeds, usedServices);
+  const collected = collectServices(feeds, usedServices);
+  const { services } = collected;
+  const exceptions = closeSupersededServices(services, collected.exceptions);
   const indexOfService = new Map(
     services.map((service, index) => [service.key, index]),
   );

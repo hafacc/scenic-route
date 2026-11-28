@@ -6,9 +6,11 @@ import {
   decodeExceptions,
   decodeServices,
   SERVICE_BYTES,
+  servicesOn,
 } from "../src/routing/schedule-days";
 import type { GtfsFeed } from "./gtfs";
 import {
+  closeSupersededServices,
   collectServices,
   dayNumber,
   dayString,
@@ -19,6 +21,7 @@ import {
   localDay,
   previousDay,
   publishRecord,
+  type Service,
 } from "./schedule-record";
 
 const HEADER_BYTES = 16;
@@ -207,4 +210,58 @@ test("only the services a timetable uses are published", () => {
     { serviceKey: "f:holiday", day: 20260904, type: 1 },
     { serviceKey: "f:weekday", day: 20260904, type: 2 },
   ]);
+});
+
+// MetroLink-shaped: a weekday period ending Friday, the next starting Monday, both of one feed.
+function tableView(bytes: Uint8Array): DataView {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+const PERIODS: Service[] = [
+  { key: "m:326-T1", mask: 0b0011111, startDay: 20261125, endDay: 20261127 },
+  { key: "m:330-T1", mask: 0b0011111, startDay: 20261130, endDay: 20261204 },
+];
+
+test("a period a successor takes over is removed through its feed's last day", () => {
+  const holiday = {
+    serviceKey: "m:326-T1",
+    day: 20261126,
+    type: EXCEPTION_REMOVED,
+  };
+  const closed = closeSupersededServices(PERIODS, [holiday]);
+  expect(
+    closed
+      .filter(({ serviceKey }) => serviceKey === "m:326-T1")
+      .map(({ day }) => day),
+  ).toEqual([20261126, 20261130, 20261201, 20261202, 20261203, 20261204]);
+  expect(closed.every(({ type }) => type === EXCEPTION_REMOVED)).toBe(true);
+  // The last period has nothing after it, so the client's vote still carries it past the feed.
+  expect(closed.some(({ serviceKey }) => serviceKey === "m:330-T1")).toBe(
+    false,
+  );
+
+  const services = decodeServices(
+    tableView(encodeServices(PERIODS)),
+    0,
+    PERIODS.length,
+  );
+  const index = new Map(PERIODS.map(({ key }, at) => [key, at]));
+  const exceptions = decodeExceptions(
+    tableView(encodeExceptions(closed, index)),
+    0,
+    closed.length,
+  );
+  for (const day of [20261202, 20261204, 20261211, 20270115]) {
+    expect(servicesOn(services, exceptions, day)).toEqual(new Set([1]));
+  }
+});
+
+test("a service nothing follows is left to the client's fallback", () => {
+  const lone: Service[] = [
+    { key: "m:330-T1", mask: 0b0011111, startDay: 20261130, endDay: 20261204 },
+    // Another feed's, and this feed's weekend: neither takes over a weekday period.
+    { key: "x:weekday", mask: 0b0011111, startDay: 20261207, endDay: 20270226 },
+    { key: "m:330-T2", mask: 0b0100000, startDay: 20261205, endDay: 20270227 },
+  ];
+  expect(closeSupersededServices(lone, [])).toEqual([]);
 });

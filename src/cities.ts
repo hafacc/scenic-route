@@ -63,7 +63,15 @@ const OVERLAYS_BY_CITY: Record<string, readonly OverlayId[]> = {
     "shade",
     "treecover",
   ],
-  stl: ["canopy", "genus", "elevation", "shade", "treecover", "highways"],
+  stl: [
+    "canopy",
+    "genus",
+    "elevation",
+    "subway",
+    "shade",
+    "treecover",
+    "highways",
+  ],
 };
 
 // Ids whose name takes "the" mid-sentence: "outside the Bay Area"; the name itself can't say.
