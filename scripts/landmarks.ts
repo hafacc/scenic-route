@@ -9,6 +9,7 @@ import type { SourceFile } from "./manifest";
 import { fetchSfLandmarks } from "./sf";
 import type { Coord } from "./socrata";
 import { NYC_OPEN_DATA } from "./socrata";
+import { fetchStlLandmarks } from "./stl-heritage";
 
 const DATA_DIR = join(import.meta.dirname, "..", "data");
 const LANDMARK_DIR = join(DATA_DIR, "landmarks");
@@ -64,6 +65,8 @@ export const SF_LANDMARKS: LandmarkSource = async (land) => {
   ]);
   return [...city, ...eastBay];
 };
+// The city's and county's registers, and the National Register for East St. Louis.
+export const STL_LANDMARKS: LandmarkSource = fetchStlLandmarks;
 
 export async function ingestLandmarks(
   cityId: string,
@@ -94,7 +97,7 @@ export async function ingestLandmarks(
 const LANDMARKS_BY_CITY: Record<string, LandmarkSource | null> = {
   nyc: NYC_LANDMARKS,
   sf: SF_LANDMARKS,
-  stl: null,
+  stl: STL_LANDMARKS,
 };
 
 if (import.meta.main) {

@@ -30,13 +30,7 @@ const SOURCE_DIR: Record<OverlayId, string | null> = {
 };
 
 // Layers deliberately withheld from a city that has the data, each with its reason.
-const WITHHELD: Record<string, Partial<Record<OverlayId, string>>> = {
-  stl: {
-    landmarks:
-      "the file is written empty: the city's landmark and district layers aren't ingested yet",
-    art: "only OpenStreetMap's artwork, with no city inventory behind it yet",
-  },
-};
+const WITHHELD: Record<string, Partial<Record<OverlayId, string>>> = {};
 
 const hasSource = (overlay: OverlayId, city: string): boolean => {
   const dir = SOURCE_DIR[overlay];

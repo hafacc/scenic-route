@@ -28,8 +28,11 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 | `streets/stl.bin` | 31,628 street segments — the city's, the county corridor's and East St. Louis's — with the canopy cover at every vertex and the per-side sidewalk bits; the survey bits come from MSD's public sidewalk lines | City of St. Louis `BASEMAP/MapServer/0`, St. Louis County `OpenData/FeatureServer/1`, IDOT functional class roads, MSD `Sidewalks/FeatureServer/0` + **OpenStreetMap** |
 | `land/stl.bin` | the city, the county's central corridor and East St. Louis, less the rivers | City of St. Louis city limits, St. Louis County municipalities, US Census TIGER |
 | `canopy/stl.bin` | 290,414 canopy polygons (106.8 km²) traced from a 1 m land-cover raster, with their heights | US EPA EnviroAtlas St. Louis land cover; heights from Meta and WRI's canopy height map (CC BY 4.0) |
-| `paths/stl.bin`, `sidewalks/stl.bin`, `highways/stl.bin`, `art/stl.bin` | as for New York; the art is OSM's alone | **OpenStreetMap** |
-| `landmarks/stl.bin`, `buildings/stl.bin` | empty: no source is ingested yet | — |
+| `paths/stl.bin`, `sidewalks/stl.bin`, `highways/stl.bin` | as for New York | **OpenStreetMap** |
+| `landmarks/stl.bin` | 551 designated sites — 454 from the city's register (city landmarks, National Historic Landmarks and National Register sites), 92 of the county's standing landmarks and 5 National Register sites in East St. Louis, one point per building where two registers list it | City of St. Louis `PDA/Historic_Landmarks/FeatureServer/3`, St. Louis County `County_Landmarks`, National Park Service National Register points |
+| `art/stl.bin` | 547 public-art points: the city's 28 murals and 519 OSM works | St. Louis Regional Arts Commission murals (`CDA/RAC_Murals/MapServer/14`) + **OpenStreetMap** |
+| `historic/stl.bin` | 125 historic districts (109 in the city, 16 in the county corridor) dissolved to 79 polygons; committed plainly, not in LFS | City of St. Louis `PDA/Historic_Districts/MapServer/0`, St. Louis County `County_Landmarks_-_Districts_and_Subdivisions` |
+| `buildings/stl.bin` | empty: no source is ingested yet | — |
 
 All of these are tracked in **Git LFS** (see `.gitattributes`).
 
@@ -114,8 +117,9 @@ Meta and the World Resources Institute's High Resolution Canopy Height Maps, **C
 credit in the About dialog is a license condition. The canopy footprint is US EPA EnviroAtlas's,
 federal and public domain. The City of St. Louis, St. Louis County, the Metropolitan St. Louis
 Sewer District, the City of Olivette, the Missouri Botanical Garden and Tower Grove Park publish their
-layers with **no stated license at all**, so the credit given to each is a courtesy, and the terms
-are unsettled rather than open. The OSM-derived files and bits follow
+layers with **no stated license at all**, so the credit given to each
+is a courtesy, and the terms are unsettled rather than open. East St. Louis's landmarks are the
+National Park Service's National Register points, federal and public domain. The OSM-derived files and bits follow
 the ODbL as above.
 
 Everything else here comes from **NYC Open Data**, which carries no usage restrictions (Local Law

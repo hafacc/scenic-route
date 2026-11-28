@@ -159,6 +159,25 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
       detail: "Public sidewalks · Metropolitan St. Louis Sewer District",
     },
     {
+      label: "Transit lines",
+      detail: "MetroLink GTFS · Metro Transit St. Louis",
+    },
+    {
+      label: "Landmarks",
+      detail:
+        "City landmarks and National Register sites · City of St. Louis Planning & Urban Design Agency, County Landmarks · St. Louis County, and the National Register of Historic Places · National Park Service",
+    },
+    {
+      label: "Public art",
+      detail:
+        "Murals · St. Louis Regional Arts Commission via the City of St. Louis, and OpenStreetMap",
+    },
+    {
+      label: "Historic districts",
+      detail:
+        "Historic Districts · City of St. Louis Planning & Urban Design Agency, and County Landmarks districts and subdivisions · St. Louis County",
+    },
+    {
       label: "Land",
       detail:
         "City limits · City of St. Louis, municipal boundaries · St. Louis County GIS, and East St. Louis and the rivers from US Census TIGER",

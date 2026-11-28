@@ -16,7 +16,7 @@ import {
   NOCALC_LONDON_PLANE,
   NOEAST_LONDON_PLANE,
 } from "./allometry";
-import { type ArtSource, ingestArt, NYC_ART, SF_ART } from "./art";
+import { type ArtSource, ingestArt, NYC_ART, SF_ART, STL_ART } from "./art";
 import { type BuildingSource, NYC_BUILDINGS, SF_BUILDINGS } from "./buildings";
 import { writeAtomic } from "./cache";
 import { canopyPages } from "./canopy";
@@ -47,6 +47,7 @@ import {
   type LandmarkSource,
   NYC_LANDMARKS,
   SF_LANDMARKS,
+  STL_LANDMARKS,
 } from "./landmarks";
 import type { Bounds, SourceFile } from "./manifest";
 import { concurrencyOf, memoryBudget, memoryLine, parseMemory } from "./memory";
@@ -882,8 +883,8 @@ const STL: CitySources = {
   ],
   ferries: null,
   alleys: true,
-  landmarks: null,
-  art: null,
+  landmarks: STL_LANDMARKS,
+  art: STL_ART,
   buildings: null,
   survey: () => STL_SURVEY(),
   crownAllometry: LOMIDW_RED_MAPLE,
