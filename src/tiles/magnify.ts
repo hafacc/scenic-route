@@ -1,4 +1,4 @@
-import { resolveUrl } from "./base-url";
+import { fetchData, siteUrl } from "../data/url";
 import type { TileCoords } from "./protocol";
 
 // Stretched <img>s seam at tile edges, so a source tile is resampled with its eight neighbors around it.
@@ -26,22 +26,24 @@ export interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
+// A tile's path, filled in before it is resolved, since the unit it belongs to depends on z, x and y.
 export function tileUrl(
   template: string,
   zoom: number,
   x: number,
   y: number,
 ): string {
-  return resolveUrl(
-    template
-      .replace("{z}", String(zoom))
-      .replace("{x}", String(x))
-      .replace("{y}", String(y)),
-  );
+  return template
+    .replace("{z}", String(zoom))
+    .replace("{x}", String(x))
+    .replace("{y}", String(y));
 }
 
-async function fetchBitmap(url: string): Promise<Source> {
-  const response = await fetch(url);
+// `__` paths are drawn by the service worker on the site's origin; everything else is data.
+async function fetchBitmap(path: string): Promise<Source> {
+  const response = path.startsWith("__")
+    ? await fetch(siteUrl(path))
+    : await fetchData(path);
   // The pyramids are sparse, so a 404 means "nothing here", not a failure.
   if (!response.ok) {
     return { bitmap: null, failed: false };

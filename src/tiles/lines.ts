@@ -1,4 +1,4 @@
-import { resolveUrl } from "./base-url";
+import { fetchData } from "../data/url";
 import { roundedPath } from "./ferry-curve";
 import { routeStyles } from "./ferry-routes";
 import { pixelsToDegrees, projectX, projectY, unproject } from "./mercator";
@@ -228,13 +228,10 @@ function loadLines({ url, format }: LinesParams): Promise<Lines> {
   if (pending) {
     return pending;
   } else {
-    const resolved = resolveUrl(url);
-    const request = fetch(resolved)
+    const request = fetchData(url)
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error(
-            `${resolved}: ${response.status} ${response.statusText}`,
-          );
+          throw new Error(`${url}: ${response.status} ${response.statusText}`);
         }
         return decodeLines(await response.arrayBuffer(), format);
       })

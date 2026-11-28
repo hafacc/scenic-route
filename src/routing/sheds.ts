@@ -1,8 +1,8 @@
 // Reads the shed file (src/routing/shed-file.ts); layout in scripts/README.md, rationale in DESIGN.md.
 
 import { activeCity, type City } from "../cities";
+import { fetchFeed } from "../data/feeds";
 import { rainTau } from "../shade/phenology";
-import { artifactUrl } from "./artifact-base";
 import {
   durableKey,
   edgeDurableKey,
@@ -50,16 +50,9 @@ const EPOCH_MS = Date.UTC(2026, 2, 2); // the first day the file has, day 0
 // The earliest day the map has scaffolding for, as the date picker's "YYYY-MM-DD".
 export const SHED_EPOCH_DAY = new Date(EPOCH_MS).toISOString().slice(0, 10);
 
-// Read from `main` over raw.githubusercontent.com (DESIGN.md says why); local in development.
-const SHED_MAIN_URL =
-  "https://raw.githubusercontent.com/hafacc/scenic-route/main/public/sheds";
-const SHED_BASE =
-  process.env.NEXT_PUBLIC_SHED_BASE ??
-  (process.env.NODE_ENV === "development" ? "sheds" : SHED_MAIN_URL);
-
-// Per city, placed against that city's graph alone.
+// Per city, placed against that city's graph alone; a feed, found through the pointer (src/data/feeds.ts).
 export function shedUrl(cityId: string): string {
-  return `${SHED_BASE}/${cityId}/sheds.tsv`;
+  return `sheds/${cityId}/sheds.tsv`;
 }
 
 // `edge` is -1 when this graph has no edge by the file's durable key.
@@ -377,10 +370,9 @@ export async function computeEdgeSheds(
 const historyPromises = new Map<string, Promise<ShedHistory>>();
 
 async function fetchText(path: string): Promise<string> {
-  const url = artifactUrl(path);
-  const response = await fetch(url);
+  const response = await fetchFeed(path);
   if (!response.ok) {
-    throw new Error(`${url}: ${response.status} ${response.statusText}`);
+    throw new Error(`${path}: ${response.status} ${response.statusText}`);
   }
   return response.text();
 }

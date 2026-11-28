@@ -1,4 +1,5 @@
 <script module lang="ts">
+import { fetchData } from "../src/data/url";
 import { PALETTES, type ThemeName } from "../src/theme/palette";
 import { useCity } from "./city-context";
 import { useMapTheme } from "./use-map-theme.svelte";
@@ -32,7 +33,7 @@ function loadRange(cityId: string): Promise<Range | null> {
   if (cached) {
     return cached;
   }
-  const promise: Promise<Range | null> = fetch(
+  const promise: Promise<Range | null> = fetchData(
     `tiles/elevation/${cityId}/range.json`,
   )
     .then((response) =>

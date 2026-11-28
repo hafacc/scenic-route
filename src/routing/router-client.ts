@@ -1,5 +1,7 @@
 // An overtaken request is answered `stale`, which resolves to null.
 
+import { feedMap } from "../data/feeds";
+import { hasUnitMap } from "../data/url";
 import type { Plan } from "./alternatives";
 import type { FamiliarField } from "./familiar";
 import { graphBuffer, type RoutingGraph } from "./graph";
@@ -71,6 +73,12 @@ export class RouterClient {
       (new Worker(new URL("./worker.ts", import.meta.url), {
         type: "module",
       }) as RouterPort);
+    // The worker waits for this before its first feed read, so it never reads the pointer twice.
+    if (hasUnitMap()) {
+      void feedMap()
+        .catch(() => null)
+        .then((feeds) => this.post({ type: "feeds", feeds }));
+    }
     this.port.onerror = (): void => {
       this.die(new Error("the routing worker failed"));
     };
@@ -144,7 +152,6 @@ export class RouterClient {
         cityId,
         buffer,
         identity: { hash: graph.hash, keyHash: graph.keyHash },
-        base: document.baseURI,
       });
     }).catch((error: unknown) => {
       this.loads.delete(cityId);

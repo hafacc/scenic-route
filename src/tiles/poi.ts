@@ -1,4 +1,4 @@
-import { resolveUrl } from "./base-url";
+import { fetchData } from "../data/url";
 import { drawLabels, type PlacedLabels, placeLabels } from "./labels";
 import { pixelsToDegrees, projectX, projectY, unproject } from "./mercator";
 import type { PoiParams, TileCoords } from "./protocol";
@@ -78,13 +78,10 @@ function loadPoints({ url, magic }: PoiParams): Promise<Points> {
   if (pending) {
     return pending;
   } else {
-    const resolved = resolveUrl(url);
-    const request = fetch(resolved)
+    const request = fetchData(url)
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error(
-            `${resolved}: ${response.status} ${response.statusText}`,
-          );
+          throw new Error(`${url}: ${response.status} ${response.statusText}`);
         }
         return decodePoints(await response.arrayBuffer(), magic);
       })

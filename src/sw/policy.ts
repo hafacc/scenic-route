@@ -1,14 +1,10 @@
 // Pure URL rules for the service worker; it caches what the page asks for and never fetches itself.
 
+import { hashOf, isFeedPath, type UnitHashes, unitOf } from "../data/units";
 import { APP_PAGES, LENSES_PAGE, SHELL_EXTRAS } from "../pages";
 
 // Routing is its own store so a long clock scrub filling the overlay store can't evict the graph.
 export type Store = "shell" | "routing" | "overlay";
-
-// Rewritten daily on the default branch, so read from raw rather than the deploy.
-const FEED_HOST = "raw.githubusercontent.com";
-const FEED_PREFIX = "/hafacc/scenic-route/main/public/";
-const FEED_DIRS = ["sheds/", "ferry-schedule/", "transit-schedule/"];
 
 // Protomaps' terms allow keeping tiles; only those over a city are kept, not ocean pans.
 const BASEMAP_HOST = "api.protomaps.com";
@@ -52,14 +48,21 @@ export function coversACity(
 }
 
 // Read once into memory, so their read times never move and LRU would evict them first.
-const KEPT_DIRS = ["routing/", "addresses/", "search/"];
+const KEPT_DIRS = [
+  "routing/",
+  "addresses/",
+  "search/",
+  "sheds/",
+  "ferry-schedule/",
+  "transit-schedule/",
+];
 
 // Every page's path and file, plus src/pages.ts extras, which the precache is built from too.
 const SHELL_FILES = [
   ...APP_PAGES.flatMap((page) => [page.path, page.file]),
   ...SHELL_EXTRAS,
 ];
-const SHELL_DIRS = ["_app/", "icons/"];
+const SHELL_DIRS = ["_app/", "icons/", "licenses/"];
 
 // Everything unknown, 404 included, gets the root document, which is the app's not-found page.
 export function pageFor(path: string): string {
@@ -73,16 +76,45 @@ export function pageFor(path: string): string {
 export interface Filed {
   path: string;
   store: Store;
-  // Network first; only the daily feeds change without a deploy.
+  // Network first; only the feed pointer changes under one URL.
   fresh: boolean;
   // The basemap key rides in the query string, so keying by full URL would orphan tiles on rotation.
   cacheKey?: string;
+  // The unit hash a data URL names.
+  hash?: string;
 }
 
+// The pointer the feeds are found through, under the data root.
+export const POINTER_PATH = "live/feeds.json";
+
+/** A data URL's hash and path, or null for anything else. */
+export function dataKey(
+  url: string,
+  dataRoot: string,
+): { hash: string; path: string } | null {
+  const target = new URL(url);
+  const prefix = `${dataRoot}d/`;
+  const bare = `${target.origin}${target.pathname}`;
+  if (!bare.startsWith(prefix)) {
+    return null;
+  }
+  const rest = bare.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  return slash <= 0 || slash === rest.length - 1
+    ? null
+    : { hash: rest.slice(0, slash), path: rest.slice(slash + 1) };
+}
+
+function isPointer(target: URL, dataRoot: string): boolean {
+  return `${target.origin}${target.pathname}` === `${dataRoot}${POINTER_PATH}`;
+}
+
+// `dataRoot` is where the shell reads data, absolute and ending in a slash; the site's own root by default.
 export function fileRequest(
   url: string,
   scope: string,
   cities: readonly CityBounds[] = [],
+  dataRoot: string = scope,
 ): Filed | null {
   const target = new URL(url);
   if (target.host === BASEMAP_HOST) {
@@ -96,14 +128,18 @@ export function fileRequest(
         }
       : null;
   }
-  if (target.host === FEED_HOST) {
-    const dir = target.pathname.startsWith(FEED_PREFIX)
-      ? target.pathname.slice(FEED_PREFIX.length)
-      : null;
-    if (dir !== null && FEED_DIRS.some((feed) => dir.startsWith(feed))) {
-      return { path: dir, store: "routing", fresh: true };
-    }
-    return null;
+  const data = dataKey(url, dataRoot);
+  if (data) {
+    return {
+      ...data,
+      store: KEPT_DIRS.some((dir) => data.path.startsWith(dir))
+        ? "routing"
+        : "overlay",
+      fresh: false,
+    };
+  }
+  if (isPointer(target, dataRoot)) {
+    return { path: POINTER_PATH, store: "routing", fresh: true };
   }
   const root = new URL(scope);
   if (
@@ -123,36 +159,7 @@ export function fileRequest(
   ) {
     return { path, store: "shell", fresh: false };
   }
-  // The default rather than a list, so a new layer can't be silently left out of offline.
-  return {
-    path,
-    store: KEPT_DIRS.some((dir) => path.startsWith(dir))
-      ? "routing"
-      : "overlay",
-    fresh: false,
-  };
-}
-
-// The (city, bin) of a display pyramid tile or routing shade fraction, else null.
-export interface ShadeKey {
-  city: string;
-  bin: number;
-}
-
-export function shadeKey(path: string): ShadeKey | null {
-  const parts = path.split("/");
-  const [head, kind, city, fourth] = parts;
-  if (head === "tiles" && (kind === "shade" || kind === "tree-shade")) {
-    // Excludes `buckets.json`, which sits where a bin directory would.
-    const bin = binNumber(fourth);
-    return bin === null || parts.length < 5 ? null : { city, bin };
-  }
-  if (head === "routing" && kind === "shade" && parts.length === 4) {
-    const bin = fourth?.endsWith(".bin")
-      ? binNumber(fourth.slice(0, -".bin".length))
-      : null;
-    return bin === null ? null : { city, bin };
-  }
+  // No data lives on the site's origin.
   return null;
 }
 
@@ -161,60 +168,60 @@ export function isGraph(path: string): boolean {
   return /^routing\/[^/]+\.bin$/.test(path);
 }
 
-function binNumber(text: string | undefined): number | null {
-  return text !== undefined && /^\d+$/.test(text) ? Number(text) : null;
-}
+// The record of what the caches held from before unit hashes were in the URL; it vouches for nothing now.
+const OLD_STAMPS = "__sw/stamps";
 
-// A deploy's content hash per unit of what it serves, baked into the worker by scripts/build-sw.ts.
-export type Stamps = Readonly<Record<string, string>>;
-
-// Fine enough that one city's rebuild keeps the other's, coarse enough to bake into the worker.
-export function contentUnit(path: string): string {
-  const parts = path.split("/");
-  const depth = shadeKey(path) ? 4 : parts[0] === "tiles" ? 3 : 2;
-  return parts.slice(0, depth).join("/");
-}
-
-// A unit that changed, appeared or went away; another host's (unstamped, mutable) files always are.
+/**
+ * A unit this shell no longer names; feeds, the pointer, the basemap and the worker's own markers
+ * outlive a deploy.
+ */
 export function outdated(
   url: string,
   scope: string,
-  before: Stamps,
-  after: Stamps,
+  dataRoot: string,
+  units: UnitHashes,
 ): boolean {
-  const target = new URL(url);
-  const root = new URL(scope);
-  if (
-    target.origin !== root.origin ||
-    !target.pathname.startsWith(root.pathname)
-  ) {
-    return true;
+  const data = dataKey(url, dataRoot);
+  if (data) {
+    return (
+      !isFeedPath(data.path) && hashOf(units, unitOf(data.path)) !== data.hash
+    );
   }
-  const unit = contentUnit(target.pathname.slice(root.pathname.length));
-  return stampOf(before, unit) !== stampOf(after, unit);
-}
-
-function stampOf(stamps: Stamps, unit: string): string | undefined {
-  return Object.hasOwn(stamps, unit) ? stamps[unit] : undefined;
-}
-
-// Whether a stored marker vouches for exactly these stamps, whatever order its keys came back in.
-export function sameStamps(stored: Stamps | null, current: Stamps): boolean {
-  if (stored === null) {
+  const target = new URL(url);
+  // The size cap ages basemap tiles out; no deploy changes them.
+  if (isPointer(target, dataRoot) || target.host === BASEMAP_HOST) {
     return false;
   }
-  const units = Object.keys(current);
-  return (
-    Object.keys(stored).length === units.length &&
-    units.every((unit) => stampOf(stored, unit) === current[unit])
-  );
+  const root = new URL(scope);
+  if (
+    target.origin === root.origin &&
+    target.pathname.startsWith(root.pathname)
+  ) {
+    const path = target.pathname.slice(root.pathname.length);
+    // Every other same-origin entry is a copy from before the data moved off the site.
+    return !path.startsWith("__sw/") || path === OLD_STAMPS;
+  }
+  return true;
 }
 
-// Revalidated on a miss, so a stale HTTP or CDN copy isn't pinned under a stamp that now matches.
-export function missRequest(request: Request, scope: string): Request {
-  return new URL(request.url).origin === new URL(scope).origin
-    ? new Request(request, { cache: "no-cache" })
-    : request;
+/** Whether a URL is a basemap tile. */
+export function isBasemap(url: string): boolean {
+  return new URL(url).host === BASEMAP_HOST;
+}
+
+/**
+ * Feed copies the new pointer no longer names, which would otherwise pile up a day's file at a
+ * time.
+ */
+export function staleFeeds(
+  urls: readonly string[],
+  dataRoot: string,
+  pointed: ReadonlySet<string>,
+): string[] {
+  return urls.filter((url) => {
+    const data = dataKey(url, dataRoot);
+    return data !== null && isFeedPath(data.path) && !pointed.has(data.hash);
+  });
 }
 
 // Past half the cache, deleting it whole beats a delete per entry.
@@ -235,12 +242,10 @@ interface ScriptCache {
   put(request: Request, response: Response): Promise<void>;
 }
 
-// Feeds and worker scripts are under 400 KB, so a working connection sends headers well inside this, and a false alarm costs one stale read.
+// The pointer and worker scripts are under 400 KB, so a working connection sends headers well inside this, and a false alarm costs one stale read.
 export const NETWORK_WAIT_MS = 3000;
 
 interface FreshOptions {
-  // A feed's 404 means "no such feed", so it is not papered over with the copy.
-  notOkStands?: boolean;
   limitMs?: number;
 }
 
@@ -250,7 +255,7 @@ export async function freshThenStored(
   load: (request: Request) => Promise<Response>,
   cache: ScriptCache,
   keep: (stored: Promise<void>) => void,
-  { notOkStands = false, limitMs = NETWORK_WAIT_MS }: FreshOptions = {},
+  { limitMs = NETWORK_WAIT_MS }: FreshOptions = {},
 ): Promise<Response> {
   // Settled either way, so a rejection during the cache lookup is not unhandled.
   const network = load(request).then(
@@ -271,9 +276,6 @@ export async function freshThenStored(
   const { response, failure } = await network;
   if (response?.ok) {
     keep(cache.put(request, response.clone()));
-    return response;
-  }
-  if (response && notOkStands) {
     return response;
   }
   if (stored) {

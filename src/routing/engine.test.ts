@@ -356,7 +356,6 @@ test("a graph the worker cannot decode is reported, and so is what queued behind
       cityId: CITY,
       buffer: new ArrayBuffer(16),
       identity: { hash: "", keyHash: "" },
-      base: "https://example.invalid/",
     }),
     dispatch.receive(routeMessage(2)),
   ]);

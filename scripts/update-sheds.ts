@@ -10,6 +10,7 @@ import {
   shedFilePath,
   writeShedFile,
 } from "./build-sheds";
+import { deployedUrl } from "./deployed";
 import {
   finishWalk,
   listedCount,
@@ -19,8 +20,7 @@ import {
 } from "./shed-permits";
 
 // New sheds must be placed on the deployed graph the client runs, not what a checkout would build.
-const SITE = process.env.SHED_SITE ?? "https://scenic.hafa.cc";
-const GRAPH_URL = `${SITE}/routing/${DOB_CITY}.bin`;
+const GRAPH_PATH = `routing/${DOB_CITY}.bin`;
 // A path, or a URL to read the file over HTTP.
 const SHED_FILE = process.env.SHED_FILE ?? shedFilePath(DOB_CITY);
 const SHALLOW_DAYS = 30;
@@ -61,11 +61,14 @@ export async function loadDeployedGraph(): Promise<RoutingGraph | null> {
     // An operator-named file that won't read is the wrong file, so throw rather than wait.
     return loadGraphBytes(await readFile(local));
   }
-  console.error(`  graph: ${GRAPH_URL}`);
-  const response = await fetch(GRAPH_URL);
+  const graphUrl = (await deployedUrl(GRAPH_PATH)) ?? GRAPH_PATH;
+  console.error(`  graph: ${graphUrl}`);
+  const response = graphUrl.startsWith("https:")
+    ? await fetch(graphUrl)
+    : new Response(null, { status: 404, statusText: "not deployed" });
   if (!response.ok) {
     console.error(
-      `  ${GRAPH_URL}: ${response.status} ${response.statusText}, so the site is serving no graph` +
+      `  ${graphUrl}: ${response.status} ${response.statusText}, so the site is serving no graph` +
         " at all; leaving the file alone. This run will pick the day up once a deploy has put" +
         " one there.",
     );
@@ -76,7 +79,7 @@ export async function loadDeployedGraph(): Promise<RoutingGraph | null> {
   } catch (error) {
     // An unreadable deployed graph is a deploy behind a format change.
     console.error(
-      `  ${GRAPH_URL} is not a graph this checkout can read (${String(error)});` +
+      `  ${graphUrl} is not a graph this checkout can read (${String(error)});` +
         " leaving the file alone. Deploy the site, and this run will pick the day up once it" +
         " serves a graph this checkout can read.",
     );

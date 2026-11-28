@@ -27,47 +27,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
 
-      # Indexes the deployed graph, so every name is one the app can route to; a 404 means absent.
-      # A city whose graph 404s isn't deployed yet, so its committed index is left as it is.
-      - name: what the deployed site is serving
-        env:
-          SITE: https://scenic.hafa.cc
-        run: |
-          mkdir -p public/routing
-          deployed=""
-          for city in nyc sf stl; do
-            found=yes
-            for name in "$city.bin" "$city.version.json"; do
-              code="$(curl --silent --show-error --location \
-                --write-out '%{http_code}' \
-                --output "public/routing/$name" "$SITE/routing/$name")"
-              case "$code" in
-                200) ;;
-                404) found="" ;;
-                *) echo "$SITE/routing/$name: HTTP $code" >&2; exit 1 ;;
-              esac
-            done
-            if [ -n "$found" ]; then
-              deployed="$deployed $city"
-            else
-              rm -f "public/routing/$city.bin" "public/routing/$city.version.json"
-              echo "::warning::$SITE serves no routing graph for $city; its search index is not rebuilt"
-            fi
-          done
-          echo "SEARCH_CITIES=${deployed# }" >> "$GITHUB_ENV"
-          for set in art dining landmarks legacy subway; do
-            mkdir -p "public/$set"
-            for city in nyc sf stl; do
-              code="$(curl --silent --show-error --location \
-                --write-out '%{http_code}' \
-                --output "public/$set/$city.bin" "$SITE/$set/$city.bin")"
-              case "$code" in
-                200) ;;
-                404) rm -f "public/$set/$city.bin" ;;
-                *) echo "$SITE/$set/$city.bin: HTTP $code" >&2; exit 1 ;;
-              esac
-            done
-          done
+      # Indexes the deployed graph, so every name is one the app can route to; a city whose graph
+      # is not deployed yet keeps its index as it is.
+      - run: bun run pull-deployed
 
       # Not the pin in scripts/places.ts: Overture's bucket keeps only its last two releases.
       - name: the newest Overture release
@@ -124,3 +86,10 @@ jobs:
             echo "main moved under the push; rebuilding the commit on the new tip"
           done
           exit 1
+
+      # Into the bucket too, for shells that read the feed pointer; an unchanged city uploads nothing.
+      - run: bun run publish-feeds addresses search
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

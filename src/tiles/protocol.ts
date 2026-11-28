@@ -124,12 +124,6 @@ export type TileParams =
   | StrokesParams
   | TreeCoverParams;
 
-// Sent once per worker, before any draw.
-export interface InitMessage {
-  type: "init";
-  base: string;
-}
-
 export interface DrawMessage {
   type: "draw";
   tileKey: number;
@@ -175,7 +169,6 @@ export interface RepaintMessage {
 }
 
 export type ToWorker =
-  | InitMessage
   | DrawMessage
   | CancelMessage
   | ShadePrefetchMessage

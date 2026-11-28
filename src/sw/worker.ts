@@ -1,4 +1,11 @@
 import {
+  hashOf,
+  isFeedPath,
+  shadeKey,
+  type UnitHashes,
+  unitOf,
+} from "../data/units";
+import {
   drop,
   forget,
   overflowing,
@@ -13,14 +20,13 @@ import {
   type Filed,
   fileRequest,
   freshThenStored,
+  isBasemap,
   isGraph,
-  missRequest,
   outdated,
+  POINTER_PATH,
   pageFor,
-  type Stamps,
   type Store,
-  sameStamps,
-  shadeKey,
+  staleFeeds,
 } from "./policy";
 import {
   forgetHeat,
@@ -30,12 +36,14 @@ import {
   WALKS_CACHE,
 } from "./walks";
 
-// Storage policy only: an offline miss rejects rather than answering 404; public/sw.js is the no-cache dev stub.
+// Storage policy only: an offline miss rejects rather than answering 404; static/sw.js is the no-cache dev stub.
 
 // Replaced by scripts/build-sw.ts as it builds out/sw.js; the version is the deploy's git sha, so every deploy gets a new shell.
 declare const SW_VERSION: string;
 declare const SW_PRECACHE: readonly string[];
-declare const SW_STAMPS: Stamps;
+declare const SW_UNITS: UnitHashes;
+// Where this shell reads data, relative to the scope; "/" is the site's own origin.
+declare const SW_DATA_BASE: string;
 declare const SW_CITIES: readonly {
   west: number;
   south: number;
@@ -44,7 +52,7 @@ declare const SW_CITIES: readonly {
 }[];
 
 // Named once, since a define is pasted in at every use.
-const STAMPS = SW_STAMPS;
+const UNITS = SW_UNITS;
 
 interface ExtendableEventLike {
   waitUntil(promise: Promise<unknown>): void;
@@ -74,8 +82,13 @@ const scope = globalThis as unknown as {
     type: "message",
     handler: (event: MessageEventLike) => void,
   ): void;
-  registration: { scope: string; installing: unknown; waiting: unknown };
-  clients: { claim(): Promise<void> };
+  registration: { scope: string };
+  clients: {
+    claim(): Promise<void>;
+    matchAll(options: {
+      type: "window";
+    }): Promise<readonly { postMessage(message: unknown): void }[]>;
+  };
   skipWaiting(): Promise<void>;
 };
 
@@ -109,7 +122,7 @@ function capFor(which: Store): number {
 // A pan hits dozens of tiles at once, so a hit's read time is recorded only when this stale.
 const TOUCH_AFTER_MS = 10 * 60 * 1000;
 
-// Data outlives a deploy, which evicts only the units whose stamp it changed; the shell never does.
+// Data outlives a deploy, which evicts only the units whose hash it changed; the shell never does.
 const STORES: Record<Store, string> = {
   shell: `shell-${SW_VERSION}`,
   routing: "routing",
@@ -117,12 +130,11 @@ const STORES: Record<Store, string> = {
 };
 const CURRENT = new Set(Object.values(STORES));
 
+const DATA_ROOT = new URL(SW_DATA_BASE, scope.registration.scope).href;
+
 // Kept in a real cache so it survives worker restarts.
 const seasonMarker = (city: string): string =>
   `${scope.registration.scope}__sw/shade-season/${city}`;
-
-// The stamps the data caches hold content of, kept beside it in the routing cache.
-const stampsMarker = (): string => `${scope.registration.scope}__sw/stamps`;
 
 scope.addEventListener("install", (event) => {
   event.waitUntil(
@@ -146,14 +158,10 @@ scope.addEventListener("activate", (event) => {
       }
       // The last shell's rows went with its cache; the precache was never counted.
       await drop("shell").catch(() => {});
-      // A sweep that fails may leave data it can't vouch for, so it costs everything instead.
-      stampsSettled = keepUnchanged()
-        .catch(async () => {
-          await clearData();
-          await writeStamps();
-        })
+      // A sweep that fails may leave data this shell does not name, so it costs everything instead.
+      await keepUnchanged()
+        .catch(clearData)
         .catch(() => {});
-      await stampsSettled;
       // Only takes clients an older worker let go of; on a first visit it avoids needing a reload.
       await scope.clients.claim();
     })(),
@@ -195,56 +203,21 @@ scope.addEventListener("message", (event) => {
   }
 });
 
-// Set on activate; otherwise checked once per worker start, since a sweep cut short leaves no marker.
-let stampsSettled: Promise<void> | null = null;
-
-function stampsVouched(): Promise<void> {
-  stampsSettled ??= (async () => {
-    if (!sameStamps(await storedStamps(), STAMPS)) {
-      await clearData();
-      await writeStamps();
-    }
-  })().catch(() => {});
-  return stampsSettled;
-}
-
 // Keeps what this deploy didn't change, so a deploy doesn't cost both graphs and every tile.
 async function keepUnchanged(): Promise<void> {
-  const before = await storedStamps();
-  if (before === null) {
-    // A first install, the sha-named era, or a sweep cut short: nothing says what is held.
-    await clearData();
-  } else {
-    // Dropped first, so a sweep cut short leaves no claim and the next activate clears everything.
-    const routing = await caches.open(STORES.routing);
-    await routing.delete(stampsMarker());
-    for (const which of ["routing", "overlay"] as const) {
-      await sweep(which, before);
-    }
+  for (const which of ["routing", "overlay"] as const) {
+    await sweep(which);
   }
-  await writeStamps();
 }
 
-async function writeStamps(): Promise<void> {
-  const routing = await caches.open(STORES.routing);
-  await routing.put(stampsMarker(), new Response(JSON.stringify(STAMPS)));
-}
-
-async function storedStamps(): Promise<Stamps | null> {
-  const routing = await caches.open(STORES.routing);
-  const marker = await routing.match(stampsMarker());
-  return marker
-    ? ((await marker.json().catch(() => null)) as Stamps | null)
-    : null;
-}
-
-async function sweep(which: Store, before: Stamps): Promise<void> {
+// Basemap tiles are left to the size cap, so a store holding any is never dropped whole.
+async function sweep(which: Store): Promise<void> {
   const cache = await caches.open(STORES[which]);
-  const keys = await cache.keys();
-  const doomed = keys
-    .map(({ url }) => url)
-    .filter((url) => outdated(url, scope.registration.scope, before, STAMPS));
-  if (dropsMost(doomed.length, keys.length)) {
+  const urls = (await cache.keys()).map(({ url }) => url);
+  const doomed = urls.filter((url) =>
+    outdated(url, scope.registration.scope, DATA_ROOT, UNITS),
+  );
+  if (!urls.some(isBasemap) && dropsMost(doomed.length, urls.length)) {
     await caches.delete(STORES[which]);
     await drop(which).catch(() => {});
   } else {
@@ -305,7 +278,12 @@ scope.addEventListener("fetch", (event) => {
     event.respondWith(serveHeat(request, heat, scope.registration.scope));
     return;
   }
-  const filed = fileRequest(request.url, scope.registration.scope, SW_CITIES);
+  const filed = fileRequest(
+    request.url,
+    scope.registration.scope,
+    SW_CITIES,
+    DATA_ROOT,
+  );
   if (filed) {
     event.respondWith(serve(event, filed));
   }
@@ -323,21 +301,17 @@ async function serve(event: FetchEventLike, filed: Filed): Promise<Response> {
   if (filed.store === "shell" && request.mode === "navigate") {
     return await servePage(request, filed.path);
   }
-  if (filed.store !== "shell") {
-    await stampsVouched();
-  }
   const cache = await caches.open(STORES[filed.store]);
   if (filed.fresh) {
-    // Daily feeds: network first, since a stale permit or timetable is worse than a slow one.
+    // The feed pointer: network first, since a stale permit or timetable is worse than a slow one; an error falls back to the copy.
     return await freshThenStored(
       request,
       fetch,
       {
         match: (asked) => cache.match(asked),
-        put: (asked, response) => store(filed.store, asked.url, response),
+        put: (asked, response) => storePointer(asked.url, response),
       },
       (stored) => event.waitUntil(stored),
-      { notOkStands: true },
     );
   }
   const key = filed.cacheKey ?? request.url;
@@ -346,17 +320,105 @@ async function serve(event: FetchEventLike, filed: Filed): Promise<Response> {
     event.waitUntil(read(filed.store, key));
     return hit;
   }
-  const response = await fetch(
-    filed.store === "shell"
-      ? request
-      : missRequest(request, scope.registration.scope),
-  );
+  if (isFeedPath(filed.path) && filed.hash !== undefined) {
+    return await serveFeed(event, filed.path, filed.hash, cache);
+  }
+  const response = await fetch(request);
   // Not 404s: the pyramids are sparse on purpose, and a cached one would outlive the next deploy.
   if (response.ok) {
     event.waitUntil(store(filed.store, key, response.clone()));
     event.waitUntil(keepOneSeason(filed.path));
+  } else if (response.status === 404 && filed.hash !== undefined) {
+    event.waitUntil(checkGone(filed.path, filed.hash));
   }
   return response;
+}
+
+// A page holding an older pointer than the stored one asks for a version the bucket may have deleted.
+async function serveFeed(
+  event: FetchEventLike,
+  path: string,
+  hash: string,
+  cache: Cache,
+): Promise<Response> {
+  const asked = await fetch(event.request).catch(() => null);
+  if (asked?.ok) {
+    event.waitUntil(store("routing", event.request.url, asked.clone()));
+    return asked;
+  }
+  const pointer = await cache.match(`${DATA_ROOT}${POINTER_PATH}`);
+  const current = pointer
+    ? hashOf(
+        ((await pointer.json()) as { feeds?: UnitHashes }).feeds ?? {},
+        unitOf(path),
+      )
+    : undefined;
+  if (current !== undefined && current !== hash) {
+    const url = `${DATA_ROOT}d/${current}/${path}`;
+    const stored = await cache.match(url);
+    if (stored) {
+      event.waitUntil(read("routing", url));
+      return stored;
+    }
+    const fetched = await fetch(url).catch(() => null);
+    if (fetched?.ok) {
+      event.waitUntil(store("routing", url, fetched.clone()));
+      return fetched;
+    }
+  }
+  if (asked === null) {
+    throw new Error(`${path}: no network and no stored version`);
+  } else {
+    return asked;
+  }
+}
+
+// Per hash and per worker start; only a present marker is remembered, since a gone one ends this shell.
+const present = new Set<string>();
+const checking = new Map<string, Promise<void>>();
+
+// A 404 is usually a sparse pyramid; a missing marker means the bucket dropped this shell's data, so pages move to the new one.
+function checkGone(path: string, hash: string): Promise<void> {
+  if (hashOf(UNITS, unitOf(path)) !== hash || present.has(hash)) {
+    return Promise.resolve();
+  }
+  let pending = checking.get(hash);
+  if (!pending) {
+    pending = (async () => {
+      const marker = await fetch(`${DATA_ROOT}done/${hash}`, {
+        cache: "no-cache",
+      });
+      if (marker.ok) {
+        present.add(hash);
+      } else if (marker.status === 404) {
+        for (const client of await scope.clients.matchAll({ type: "window" })) {
+          client.postMessage({ type: "data-gone" });
+        }
+      }
+    })()
+      .catch(() => {})
+      .finally(() => checking.delete(hash));
+    checking.set(hash, pending);
+  }
+  return pending;
+}
+
+// A changed pointer orphans the feed copies it stopped naming, so they go as it is stored.
+async function storePointer(url: string, response: Response): Promise<void> {
+  const cache = await caches.open(STORES.routing);
+  const before = await (await cache.match(url))?.text().catch(() => null);
+  const body = await response.clone().text();
+  await store("routing", url, response);
+  if (before === body) {
+    return;
+  }
+  const pointed = new Set(
+    Object.values(
+      (JSON.parse(body) as { feeds?: Record<string, string> }).feeds ?? {},
+    ),
+  );
+  const urls = (await cache.keys()).map(({ url: key }) => key);
+  await discard("routing", staleFeeds(urls, DATA_ROOT, pointed));
 }
 
 // Every cache write goes through here so the ledger that bounds it stays in step.
@@ -365,13 +427,6 @@ async function store(
   key: string,
   response: Response,
 ): Promise<void> {
-  // A successor installing or waiting may already be live upstream, and these stamps can't vouch for it.
-  if (
-    which !== "shell" &&
-    (scope.registration.installing || scope.registration.waiting)
-  ) {
-    return;
-  }
   const cache = await caches.open(STORES[which]);
   // A Response whose body a failed `put` touched can't be cloned, so buffer it for the retry.
   const body = await response.blob();
@@ -425,7 +480,12 @@ async function evict(which: Store, cap: number): Promise<void> {
   }
   const over = await overflowing(which, cap).catch(() => [] as string[]);
   const doomed = over.filter((url) => {
-    const filed = fileRequest(url, scope.registration.scope, SW_CITIES);
+    const filed = fileRequest(
+      url,
+      scope.registration.scope,
+      SW_CITIES,
+      DATA_ROOT,
+    );
     return !filed || !isGraph(filed.path);
   });
   await discard(which, doomed);
@@ -494,6 +554,7 @@ async function purgeOtherSeasons(
         request.url,
         scope.registration.scope,
         SW_CITIES,
+        DATA_ROOT,
       );
       const key = filed && shadeKey(filed.path);
       if (key && key.city === city && table.get(key.bin) !== season) {
@@ -512,10 +573,12 @@ function seasonsFor(city: string): Promise<ReadonlyMap<number, number> | null> {
   if (pending) {
     return pending;
   }
-  const url = new URL(
-    `tiles/shade/${city}/buckets.json`,
-    scope.registration.scope,
-  ).href;
+  const path = `tiles/shade/${city}/buckets.json`;
+  const hash = hashOf(UNITS, unitOf(path));
+  if (hash === undefined) {
+    return Promise.resolve(null);
+  }
+  const url = `${DATA_ROOT}d/${hash}/${path}`;
   const request = (async () => {
     const cache = await caches.open(STORES.overlay);
     const response = (await cache.match(url)) ?? (await fetch(url));

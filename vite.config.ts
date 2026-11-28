@@ -1,17 +1,30 @@
 import { execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { Features } from "lightningcss";
-import { createLogger, defineConfig, loadEnv, type Plugin } from "vite";
+import {
+  createLogger,
+  defineConfig,
+  loadEnv,
+  type Plugin,
+  type UserConfig,
+} from "vite";
+import { cacheControl, contentType } from "./scripts/content-type.ts";
+import { dataConfig } from "./scripts/data-config.ts";
+import {
+  DATA_UNITS_PATH,
+  hashesOf,
+  PUBLIC_DIR,
+  readDataUnits,
+} from "./scripts/data-units.ts";
 
 // Every `process.env.NEXT_PUBLIC_*` that src/ reads (the names predate Vite); an unset one must still compile to `undefined`.
-const PUBLIC_ENV = [
-  "NEXT_PUBLIC_FERRY_SCHEDULE_BASE",
-  "NEXT_PUBLIC_PROTOMAPS_KEY",
-  "NEXT_PUBLIC_SHED_BASE",
-  "NEXT_PUBLIC_TRANSIT_SCHEDULE_BASE",
-];
+const PUBLIC_ENV = ["NEXT_PUBLIC_PROTOMAPS_KEY"];
 
 // The same stamp scripts/build-sw.ts gives the worker, so one deploy has one version.
 function version(): string {
@@ -49,14 +62,158 @@ const failOnWarning: Plugin = {
   },
 };
 
-export default defineConfig(({ command, mode }) => {
+// The path under public/ a request names, hashed (`d/<hash>/<path>`, the hash ignored) or plain.
+function dataPath(pathname: string): string | null {
+  const hashed = /^d\/[^/]+\/(.+)$/.exec(pathname);
+  if (hashed) {
+    return hashed[1];
+  }
+  const head = pathname.split("/", 1)[0];
+  const isDir = (): boolean => {
+    try {
+      return statSync(join(PUBLIC_DIR, head)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  return head !== "" && pathname.includes("/") && isDir() ? pathname : null;
+}
+
+function send(
+  response: ServerResponse,
+  status: number,
+  key: string,
+  body: Uint8Array | string,
+): void {
+  response.statusCode = status;
+  response.setHeader("Content-Type", contentType(key));
+  response.setHeader("Cache-Control", cacheControl(key));
+  response.end(body);
+}
+
+// public/ as the bucket would serve it, with the bucket's headers: sirv would label every `*.gz` with a
+// Content-Encoding, so the browser would inflate the search files the app inflates itself.
+// A missing file is a real 404, never the app's page, since the sparse pyramids depend on it.
+async function serveData(
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: () => void,
+): Promise<void> {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    next();
+    return;
+  }
+  const pathname = decodeURIComponent(
+    new URL(request.url ?? "/", "http://local").pathname,
+  ).slice(1);
+  if (pathname === "live/feeds.json") {
+    const units = await readDataUnits().catch(() => null);
+    if (units === null) {
+      send(response, 404, pathname, `no ${DATA_UNITS_PATH}`);
+    } else {
+      send(
+        response,
+        200,
+        pathname,
+        JSON.stringify({ feeds: hashesOf(units.feeds) }),
+      );
+    }
+    return;
+  }
+  // A unit's marker exists while the last data-units run names it, as the bucket keeps it while a manifest does.
+  const marker = /^done\/([0-9a-f]+)$/.exec(pathname);
+  if (marker) {
+    const units = await readDataUnits().catch(() => null);
+    const named =
+      units !== null &&
+      Object.values(units.deploy).some(({ hash }) => hash === marker[1]);
+    send(response, named ? 200 : 404, pathname, named ? "{}" : "");
+    return;
+  }
+  const path = dataPath(pathname);
+  if (path === null) {
+    next();
+    return;
+  }
+  const body = path.split("/").some((segment) => segment.startsWith("."))
+    ? null
+    : await readFile(join(PUBLIC_DIR, path)).catch(() => null);
+  if (body === null) {
+    send(response, 404, pathname, "");
+  } else {
+    send(response, 200, pathname, body);
+  }
+}
+
+// The export's own files first, as Pages serves them: SvelteKit's preview would answer sw.js with
+// static/'s no-op stub, and the worker's precache names pages it does not serve by file name.
+async function serveExport(
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: () => void,
+): Promise<void> {
+  const pathname = decodeURIComponent(
+    new URL(request.url ?? "/", "http://local").pathname,
+  ).slice(1);
+  const body =
+    pathname === "" || pathname.split("/").includes("..")
+      ? null
+      : await readFile(join(import.meta.dirname, "out", pathname)).catch(
+          () => null,
+        );
+  if (body === null) {
+    next();
+  } else {
+    response.setHeader("Content-Type", exportType(pathname));
+    response.setHeader("Cache-Control", "no-cache");
+    response.end(body);
+  }
+}
+
+function exportType(path: string): string {
+  const types: Record<string, string> = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".json": "application/json",
+    ".webmanifest": "application/manifest+json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml",
+  };
+  return types[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream";
+}
+
+const localData: Plugin = {
+  name: "local-data",
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      void serveData(request, response, next);
+    });
+  },
+  configurePreviewServer(server) {
+    server.middlewares.use((request, response, next) => {
+      void serveExport(request, response, () => {
+        void serveData(request, response, next);
+      });
+    });
+  },
+};
+
+export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, import.meta.dirname, "NEXT_PUBLIC_");
+  // `svelte-kit sync` loads this config as a build but bundles nothing, so it needs no unit map.
+  const syncing = process.argv.includes("sync");
+  const data = syncing ? null : await dataConfig(command);
   return {
     plugins: [
+      localData,
       tailwindcss(),
       sveltekit({
         adapter: adapter({ pages: "out", assets: "out", strict: true }),
-        files: { assets: "public" },
+        // public/ is the data build folder alone, served by `localData` and never copied into out/.
+        files: { assets: "static" },
         paths: {
           relative: false,
         },
@@ -69,7 +226,8 @@ export default defineConfig(({ command, mode }) => {
       failOnWarning,
     ],
     customLogger: logger,
-    server: { port: 3000 },
+    // An origin the bucket's CORS list allows, as is preview's 4173.
+    server: { port: 5173 },
     worker: { format: "es" },
     // Or the minifier turns the `min-width` queries Tailwind lowered back into range syntax.
     css: { lightningcss: { include: Features.MediaRangeSyntax } },
@@ -106,6 +264,9 @@ export default defineConfig(({ command, mode }) => {
           JSON.stringify(env[name]) ?? "undefined",
         ]),
       ),
+      // Where a built shell reads its data, and the unit hashes it names; both undefined under `vite dev`.
+      "process.env.DATA_BASE": data ? JSON.stringify(data.base) : "undefined",
+      "process.env.DATA_UNITS": data ? JSON.stringify(data.units) : "undefined",
     },
   };
 });

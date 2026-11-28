@@ -1,5 +1,6 @@
 // Reads the CRUN artifact from crates/tiler/src/canopy_runs.rs; layout in scripts/README.md.
 
+import { fetchData } from "../data/url";
 import { afterControl } from "../sw/control";
 import { type Cursor, readUnsignedVarint } from "../tiles/varint";
 import type { RoutingGraph } from "./graph";
@@ -262,7 +263,7 @@ export function loadCanopyRuns(cityId: string): Promise<CanopyRuns> {
   if (!runs) {
     const url = canopyRunsUrl(cityId);
     runs = new Promise<void>(afterControl)
-      .then(() => fetch(url))
+      .then(() => fetchData(url))
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`${url}: ${response.status} ${response.statusText}`);

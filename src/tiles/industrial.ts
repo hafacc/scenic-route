@@ -1,5 +1,5 @@
+import { fetchData } from "../data/url";
 import { INDUSTRIAL_COLOR } from "../overlays/colors";
-import { resolveUrl } from "./base-url";
 import { projectX, projectY, unproject } from "./mercator";
 import { bucketize, type Polyline, readPolyline } from "./polylines";
 import type { IndustrialParams, TileCoords } from "./protocol";
@@ -74,13 +74,10 @@ function loadLots({ url }: IndustrialParams): Promise<Lots> {
   if (pending) {
     return pending;
   } else {
-    const resolved = resolveUrl(url);
-    const request = fetch(resolved)
+    const request = fetchData(url)
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error(
-            `${resolved}: ${response.status} ${response.statusText}`,
-          );
+          throw new Error(`${url}: ${response.status} ${response.statusText}`);
         }
         return decodeIndustrial(await response.arrayBuffer());
       })

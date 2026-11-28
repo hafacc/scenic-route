@@ -1,3 +1,4 @@
+import { fetchData } from "../data/url";
 import {
   decodeStreetChunk,
   type StreetSegment as Segment,
@@ -8,7 +9,6 @@ import {
   rampCss,
   type ThemeName,
 } from "../theme/palette";
-import { resolveUrl } from "./base-url";
 import { cachedLru } from "./lru";
 import { projectX, projectY } from "./mercator";
 import type { StreetScoreParams, TileCoords } from "./protocol";
@@ -94,10 +94,11 @@ export function loadStreetChunk(
     return Promise.resolve([]);
   }
   return cachedLru(chunks, key, CHUNK_CACHE_LIMIT, async () => {
-    const url = resolveUrl(
-      CHUNK_URL.replace("{x}", String(tileX)).replace("{y}", String(tileY)),
+    const url = CHUNK_URL.replace("{x}", String(tileX)).replace(
+      "{y}",
+      String(tileY),
     );
-    const response = await fetch(url);
+    const response = await fetchData(url);
     if (response.ok) {
       return decodeStreetChunk(await response.arrayBuffer());
     } else if (response.status === 404) {

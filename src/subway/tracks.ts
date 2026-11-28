@@ -1,4 +1,5 @@
 // Transit edges are straight chords, so rides borrow the agency shapes from the subway artifact.
+import { fetchData } from "../data/url";
 import type { Polyline } from "../tiles/polylines";
 import { decodeSubway, type Subway, type SubwayRoute } from "./format";
 
@@ -190,7 +191,7 @@ export function loadSubwayTracks(cityId: string): Promise<Subway> {
     return cached;
   }
   const url = `subway/${cityId}.bin`;
-  const promise = fetch(url)
+  const promise = fetchData(url)
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(`${url}: ${response.status} ${response.statusText}`);

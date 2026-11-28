@@ -2,6 +2,7 @@
 import * as SunCalc from "suncalc";
 import { untrack } from "svelte";
 import { activeCity } from "../src/cities";
+import { fetchData } from "../src/data/url";
 import { reportLayerData, watchLayerStatus } from "../src/overlays/status";
 import {
   getResolvedDate,
@@ -72,7 +73,7 @@ function loadSchedule(cityId: string): Promise<Bin[]> {
   if (cached) {
     return cached;
   }
-  const promise: Promise<Bin[]> = fetch(scheduleUrl(cityId))
+  const promise: Promise<Bin[]> = fetchData(scheduleUrl(cityId))
     .then((response) => {
       reportLayerData("shade", SCHEDULE_TOKEN, true);
       return response.ok ? response.json() : [];

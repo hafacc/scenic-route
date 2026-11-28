@@ -1,3 +1,4 @@
+import { awaitFeedMap } from "../data/feeds";
 import { createDispatch } from "./dispatch";
 import { RoutingEngine } from "./engine";
 import type { RouterRequest, RouterResponse } from "./protocol";
@@ -9,6 +10,7 @@ interface RouterScope {
 }
 
 const scope = self as unknown as RouterScope;
+awaitFeedMap();
 const dispatch = createDispatch(new RoutingEngine(), (response) =>
   scope.postMessage(response),
 );
