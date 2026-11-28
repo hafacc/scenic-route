@@ -78,15 +78,19 @@ export async function reverseGeocode(
 
 const MAX_LOCAL_RESULTS = 8;
 
-// A station lists its routes, since "Bedford Av" is both a street and a station.
-function localDisplayName(hit: IndexHit): string {
+// What a rail station is called where "subway station" is not what riders say.
+const STATION_KINDS: Readonly<Record<string, string>> = {
+  stl: "MetroLink station",
+};
+
+// A result's label; a station lists its routes, since "Bedford Av" is both a street and a station.
+export function localDisplayName(hit: IndexHit, cityId: string): string {
   if (hit.kind === "station") {
     const routes = hit.category === null ? [] : hit.category.split("/");
     const bullets = routes.slice(0, MAX_ROUTE_BULLETS).join("/");
     const shown = routes.length > MAX_ROUTE_BULLETS ? `${bullets}…` : bullets;
-    return shown
-      ? `${hit.name} (${shown}) — subway station`
-      : `${hit.name} — subway station`;
+    const kind = STATION_KINDS[cityId] ?? "subway station";
+    return shown ? `${hit.name} (${shown}) — ${kind}` : `${hit.name} — ${kind}`;
   } else if (hit.label.startsWith(hit.name)) {
     return hit.label;
   } else {
@@ -147,7 +151,7 @@ export async function searchPlaces(
   const listed = new Set<string>();
   const streets = new Set<string>();
   for (const hit of indexHits ?? []) {
-    const displayName = localDisplayName(hit);
+    const displayName = localDisplayName(hit, cityId);
     const bare = hit.exact === null && hit.kind === "street";
     if (listed.has(displayName) || (bare && streets.has(hit.name))) {
       continue;

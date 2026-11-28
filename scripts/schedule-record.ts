@@ -99,6 +99,89 @@ export function previousDay(day: number): number {
   return dayNumber(date.toISOString().slice(0, 10));
 }
 
+function daysAfter(day: number, until: number): { day: number; bit: number }[] {
+  const date = new Date(
+    Date.UTC(
+      Math.floor(day / 10000),
+      (Math.floor(day / 100) % 100) - 1,
+      day % 100,
+    ),
+  );
+  const days: { day: number; bit: number }[] = [];
+  for (;;) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    const next = dayNumber(date.toISOString().slice(0, 10));
+    if (next > until) {
+      return days;
+    } else {
+      days.push({ day: next, bit: (date.getUTCDay() + 6) % 7 });
+    }
+  }
+}
+
+// Removed rows past a service's end, through its feed's last day, where a successor takes over, so
+// the client's past-the-end vote can't revive it. A successor runs the same weekdays and starts by
+// the first of them after the end (MetroLink's periods); a service nothing follows keeps the vote.
+export function closeSupersededServices(
+  services: readonly Service[],
+  exceptions: readonly Exception[],
+): Exception[] {
+  const feedOf = (key: string): string => key.slice(0, key.indexOf(":"));
+  const feedEnd = new Map<string, number>();
+  for (const service of services) {
+    const feed = feedOf(service.key);
+    feedEnd.set(feed, Math.max(feedEnd.get(feed) ?? 0, service.endDay));
+  }
+  const written = new Set(
+    exceptions.map(({ serviceKey, day }) => `${serviceKey} ${day}`),
+  );
+
+  const added: Exception[] = [];
+  for (const service of services) {
+    if (service.mask === 0 || service.endDay === 0) {
+      continue;
+    }
+    const until = feedEnd.get(feedOf(service.key)) ?? 0;
+    const after = daysAfter(service.endDay, until);
+    const nextRun = after.find(({ bit }) => (service.mask & (1 << bit)) !== 0);
+    const succeeded =
+      nextRun !== undefined &&
+      services.some(
+        (other) =>
+          other !== service &&
+          feedOf(other.key) === feedOf(service.key) &&
+          other.mask === service.mask &&
+          other.startDay > service.endDay &&
+          other.startDay <= nextRun.day,
+      );
+    if (!succeeded) {
+      continue;
+    }
+    for (const { day, bit } of after) {
+      if (
+        (service.mask & (1 << bit)) !== 0 &&
+        !written.has(`${service.key} ${day}`)
+      ) {
+        added.push({ serviceKey: service.key, day, type: EXCEPTION_REMOVED });
+      }
+    }
+  }
+  if (added.length === 0) {
+    return [...exceptions];
+  } else {
+    return [...exceptions, ...added].sort(
+      (left, right) =>
+        left.day - right.day ||
+        (left.serviceKey < right.serviceKey
+          ? -1
+          : left.serviceKey > right.serviceKey
+            ? 1
+            : 0) ||
+        left.type - right.type,
+    );
+  }
+}
+
 // A service only in calendar_dates gets a zero mask, so only its exception days turn it on.
 export function collectServices(
   feeds: readonly { feedId: string; feed: GtfsFeed }[],

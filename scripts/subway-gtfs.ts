@@ -18,18 +18,14 @@ import {
 } from "./subway-format";
 import {
   cityComplexes,
+  keepsRoute,
   loadComplexGroups,
   loadFeeds,
-  muniStationName,
+  type TransitFeedSource,
 } from "./transit";
 
 const DATA_DIR = join(import.meta.dirname, "..", "data");
 const SUBWAY_DIR = join(DATA_DIR, "subway");
-
-// Metro lines and the F (0) and cable cars (5); buses alone wouldn't fit the station mask's 32 routes.
-const MUNI_ROUTE_TYPES = new Set(["0", "5"]);
-// BART's `BB-*` bus bridges are route_type 3 and carry no shapes.
-const BART_ROUTE_TYPE = "1";
 
 // The GTFS spec's defaults for a route publishing no color.
 const DEFAULT_ROUTE_COLOR = "FFFFFF";
@@ -110,17 +106,17 @@ function shapeVariants(
 }
 
 // Legend order: the feed publishes no route_sort_order.
-function muniRoutes(feed: GtfsFeed): FeedRoute[] {
+function muniRoutes(feed: GtfsFeed, source: TransitFeedSource): FeedRoute[] {
   const shapes = readShapes(feed);
   const rows = feed.routes
-    .filter((row) => MUNI_ROUTE_TYPES.has(row.route_type))
+    .filter((row) => keepsRoute(source, row))
     .sort(
       (left, right) =>
         Number(left.route_type) - Number(right.route_type) ||
         (left.route_short_name < right.route_short_name ? -1 : 1),
     );
   return rows.map((row) => ({
-    id: `muni:${row.route_id}`,
+    id: `${source.routePrefix}${row.route_id}`,
     shortName: row.route_short_name?.trim() ?? "",
     longName: row.route_long_name?.trim() ?? "",
     color: parseColor(row.route_color ?? "", DEFAULT_ROUTE_COLOR),
@@ -135,48 +131,120 @@ function muniRoutes(feed: GtfsFeed): FeedRoute[] {
   }));
 }
 
-// The feed's "Yellow-S"/"Yellow-N" route_ids are one line's two directions, folded into one route.
-function bartRoutes(feed: GtfsFeed): FeedRoute[] {
+// Numeric where both are (BART's "2" before "10"), else as text (MetroLink's "19875B").
+export function compareRouteIds(left: string, right: string): number {
+  const leftNumber = Number(left);
+  const rightNumber = Number(right);
+  if (
+    left !== "" &&
+    right !== "" &&
+    Number.isFinite(leftNumber) &&
+    Number.isFinite(rightNumber)
+  ) {
+    return leftNumber - rightNumber;
+  } else {
+    return left < right ? -1 : left > right ? 1 : 0;
+  }
+}
+
+// Which of a route's trips are primary, given its trips and its lowest route_id.
+type PrimaryRule = (
+  trips: readonly GtfsRow[],
+  primaryRouteId: string,
+) => (trip: GtfsRow) => boolean;
+
+// BART's lowest route_id is one direction of the line.
+const primaryRouteTrips: PrimaryRule = (_trips, primaryRouteId) => (trip) =>
+  trip.route_id === primaryRouteId;
+
+// MetroLink's route_ids are service periods, each running short turns both ways over one track.
+export const busiestShapeTrips: PrimaryRule = (trips) => {
+  const counts = new Map<string, number>();
+  for (const trip of trips) {
+    if (trip.direction_id === "0" && trip.shape_id !== "") {
+      counts.set(trip.shape_id, (counts.get(trip.shape_id) ?? 0) + 1);
+    }
+  }
+  let busiest = "";
+  let most = 0;
+  for (const [shapeId, count] of counts) {
+    if (count > most || (count === most && shapeId < busiest)) {
+      busiest = shapeId;
+      most = count;
+    }
+  }
+  return (trip) => trip.shape_id === busiest;
+};
+
+// One route per `groupKey`, as the routing ingest folds them, so the two files' route ids agree.
+export function groupedRoutes(
+  feed: GtfsFeed,
+  source: TransitFeedSource,
+  primaryRule: PrimaryRule = primaryRouteTrips,
+): FeedRoute[] {
   const shapes = readShapes(feed);
-  const byColor = new Map<string, GtfsRow[]>();
+  const byKey = new Map<string, GtfsRow[]>();
   for (const row of feed.routes) {
-    if (row.route_type !== BART_ROUTE_TYPE) {
+    if (!keepsRoute(source, row)) {
       continue;
     }
-    const color = (row.route_short_name ?? "").split("-")[0].trim();
-    const group = byColor.get(color);
+    const key = source.groupKey(row);
+    const group = byKey.get(key);
     if (group) {
       group.push(row);
     } else {
-      byColor.set(color, [row]);
+      byKey.set(key, [row]);
     }
   }
 
   const routes: FeedRoute[] = [];
-  for (const [color, group] of byColor) {
-    const ordered = [...group].sort(
-      (left, right) => Number(left.route_id) - Number(right.route_id),
+  for (const [key, group] of byKey) {
+    const ordered = [...group].sort((left, right) =>
+      compareRouteIds(left.route_id, right.route_id),
     );
     const [primary] = ordered;
+    const routeIds = ordered.map((row) => row.route_id);
+    const wanted = new Set(routeIds);
+    const isPrimary = primaryRule(
+      feed.trips.filter((trip) => wanted.has(trip.route_id)),
+      primary.route_id,
+    );
     routes.push({
-      id: `bart:${color}`,
-      shortName: color,
+      id: `${source.routePrefix}${key}`,
+      shortName:
+        key === primary.route_id
+          ? (primary.route_short_name?.trim() ?? "")
+          : key,
       longName: primary.route_long_name?.trim() ?? "",
       color: parseColor(primary.route_color ?? "", DEFAULT_ROUTE_COLOR),
       textColor: parseColor(primary.route_text_color ?? "", DEFAULT_TEXT_COLOR),
-      routeIds: ordered.map((row) => row.route_id),
-      variants: shapeVariants(
-        feed,
-        shapes,
-        ordered.map((row) => row.route_id),
-        (trip) => trip.route_id === primary.route_id,
-      ),
+      routeIds,
+      variants: shapeVariants(feed, shapes, routeIds, isPrimary),
     });
   }
-  return routes.sort(
-    (left, right) => Number(left.routeIds[0]) - Number(right.routeIds[0]),
+  return routes.sort((left, right) =>
+    compareRouteIds(left.routeIds[0], right.routeIds[0]),
   );
 }
+
+interface DisplayFeed {
+  feedId: string; // a routing feed of the same city
+  routes: (feed: GtfsFeed, source: TransitFeedSource) => FeedRoute[];
+}
+
+// Each city's drawn feeds, in legend order.
+const DISPLAY_FEEDS: Readonly<Record<string, readonly DisplayFeed[]>> = {
+  sf: [
+    { feedId: "muni", routes: muniRoutes },
+    { feedId: "bart", routes: groupedRoutes },
+  ],
+  stl: [
+    {
+      feedId: "metrolink",
+      routes: (feed, source) => groupedRoutes(feed, source, busiestShapeTrips),
+    },
+  ],
+};
 
 // Routes come from the schedule, not drawn shapes; Muni has no parent_station, so stops stand in.
 function feedStations(
@@ -217,7 +285,7 @@ function feedStations(
   return stations;
 }
 
-// Across both agencies, so a same-named Muni stop and BART station on one corner are one marker.
+// Across agencies, so a same-named Muni stop and BART station on one corner are one marker.
 function mergeStations(stations: readonly TransitStation[]): TransitStation[] {
   const merged = clusterByName(stations).map((cluster) => {
     const ids = cluster
@@ -265,27 +333,29 @@ function tripRouteIndex(
   return trips;
 }
 
-async function ingestSubwaySf(cityId: string): Promise<void> {
+async function ingestSubway(cityId: string): Promise<void> {
+  const displayFeeds = DISPLAY_FEEDS[cityId];
+  if (displayFeeds === undefined) {
+    throw new Error(
+      `no display feeds for ${cityId}; known: ${Object.keys(DISPLAY_FEEDS).join(", ")}`,
+    );
+  }
   const started = performance.now();
   await mkdir(SUBWAY_DIR, { recursive: true });
 
   // The routing ingest's feeds and complex model, so both files carry the same complex ids.
   const loaded = await loadFeeds(cityId);
-  const feedOf = (id: string): GtfsFeed => {
-    const found = loaded.find(({ source }) => source.id === id);
-    if (found === undefined) {
-      throw new Error(`no ${id} feed for ${cityId}`);
-    }
-    return found.feed;
-  };
-  const muni = feedOf("muni");
-  const bart = feedOf("bart");
   const { complexOf } = cityComplexes(loaded, await loadComplexGroups(loaded));
+  const drawn = displayFeeds.map(({ feedId, routes: routesOf }) => {
+    const found = loaded.find(({ source }) => source.id === feedId);
+    if (found === undefined) {
+      throw new Error(`no ${feedId} feed for ${cityId}`);
+    }
+    return { ...found, feedRoutes: routesOf(found.feed, found.source) };
+  });
 
-  const muniFeedRoutes = muniRoutes(muni);
-  const bartFeedRoutes = bartRoutes(bart);
   const routes: TransitRoute[] = [];
-  for (const route of [...muniFeedRoutes, ...bartFeedRoutes]) {
+  for (const route of drawn.flatMap(({ feedRoutes }) => feedRoutes)) {
     const lines = chooseLines(route.variants);
     if (lines.length === 0) {
       console.error(`  ${route.shortName}: no shape to draw, dropped`);
@@ -303,19 +373,16 @@ async function ingestSubwaySf(cityId: string): Promise<void> {
   }
 
   const indexOf = new Map(routes.map((route, index) => [route.id, index]));
-  const stations = mergeStations([
-    ...feedStations(
-      muni,
-      tripRouteIndex(muni, muniFeedRoutes, indexOf),
-      (stationId) => complexOf("muni", stationId),
-      muniStationName,
+  const stations = mergeStations(
+    drawn.flatMap(({ source, feed, feedRoutes }) =>
+      feedStations(
+        feed,
+        tripRouteIndex(feed, feedRoutes, indexOf),
+        (stationId) => complexOf(source.id, stationId),
+        source.displayName,
+      ),
     ),
-    ...feedStations(
-      bart,
-      tripRouteIndex(bart, bartFeedRoutes, indexOf),
-      (stationId) => complexOf("bart", stationId),
-    ),
-  ]);
+  );
 
   const bytes = encodeSubway(routes, stations);
   const file = `${cityId}.bin`;
@@ -354,5 +421,5 @@ if (import.meta.main) {
   const city = process.argv
     .slice(2)
     .find((argument) => !argument.startsWith("--"));
-  await ingestSubwaySf(city ?? "sf");
+  await ingestSubway(city ?? "sf");
 }

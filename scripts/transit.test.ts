@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fixtureFeeds } from "../src/routing/transit.fixture";
 import type { GtfsFeed } from "./gtfs";
 import type { OsmStationEntrance } from "./overpass";
+import { busiestShapeTrips, groupedRoutes } from "./subway-gtfs";
 import {
   BOTH_SIDES,
   buildTopology,
@@ -13,8 +14,10 @@ import {
   encodeTopology,
   type FeedEntrance,
   type FeedEntrances,
+  feedsOf,
   type LoadedFeed,
   matchStationEntrances,
+  metroLinkStationName,
   muniStationName,
   NORTHBOUND_SIDE,
   parseSideOverrides,
@@ -400,4 +403,156 @@ test("the display ingest's complex ids are the routing ingest's", () => {
     expect(complexOf("muni", stopId)).toBe(station?.complex ?? -1);
   }
   expect(complexOf("muni", "1")).toBeGreaterThan(0);
+});
+
+// MetroLink-like: route_ids prefixed by service period, a bus and a stray rail row beside the lines.
+const METROLINK_STOPS: readonly [string, string, number, number][] = [
+  ["10625", "CENTRAL WEST END METROLINK STATION", 38.635829, -90.26194],
+  ["10620", "8TH & PINE METROLINK STATION", 38.627908, -90.192705],
+  ["10617", "EAST RIVERFRONT METROLINK STATION", 38.628508, -90.174753],
+  ["11103", "COLLEGE METROLINK STATION", 38.51618, -89.919668],
+  ["900", "GRAND & ARSENAL", 38.6, -90.24],
+];
+
+function metroLinkFeeds(): LoadedFeed[] {
+  const routes = [
+    ["19748", "3", "1", "Gold"],
+    ["19875B", "2", "MLB", "MetroLink Blue Line"],
+    ["20008B", "2", "MLB", "MetroLink Blue Line"],
+    ["19875R", "2", "MLR", "MetroLink Red Line"],
+    ["20008R", "2", "MLR", "MetroLink Red Line"],
+    ["99999", "2", "XPR", "Excursion"],
+  ].map(([routeId, type, shortName, longName]) => ({
+    route_id: routeId,
+    route_type: type,
+    route_short_name: shortName,
+    route_long_name: longName,
+    route_color: shortName === "MLB" ? "333399" : "CC0033",
+  }));
+  const calls: Record<string, string[]> = {
+    "19748": ["900", "10625"],
+    "19875B": ["10625", "10620", "10617"],
+    "20008B": ["10625", "10620", "10617"],
+    "19875R": ["10620", "10617", "11103"],
+    "20008R": ["10620", "10617", "11103"],
+    "99999": ["10620", "10617"],
+  };
+  const trips = Object.keys(calls).map((routeId) => ({
+    trip_id: `trip-${routeId}`,
+    route_id: routeId,
+    service_id: `${routeId.slice(0, 3)}-T1`,
+    direction_id: "0",
+    shape_id: "",
+  }));
+  const stopTimes = Object.entries(calls).flatMap(([routeId, stops]) =>
+    stops.map((stopId, index) => ({
+      trip_id: `trip-${routeId}`,
+      stop_id: stopId,
+      stop_sequence: String(index + 1),
+      arrival_time: `06:0${index}:00`,
+      departure_time: `06:0${index}:00`,
+    })),
+  );
+  const feed: GtfsFeed = {
+    routes,
+    trips,
+    stops: METROLINK_STOPS.map(([id, name, lat, lng]) => ({
+      stop_id: id,
+      stop_name: name,
+      stop_lat: ` ${lat}`,
+      stop_lon: String(lng),
+    })),
+    stopTimes,
+    calendar: [],
+    calendarDates: [],
+    shapes: [],
+    frequencies: [],
+    transfers: [],
+  };
+  const [source] = feedsOf("stl");
+  return [{ source, feed }];
+}
+
+test("MetroLink's period-prefixed route_ids fold into two lines by short name", () => {
+  const { topology } = buildTopology(metroLinkFeeds(), 0);
+  expect(topology.routes.map(({ id, shortName }) => [id, shortName])).toEqual([
+    ["metrolink:MLB", "MLB"],
+    ["metrolink:MLR", "MLR"],
+  ]);
+  const blue = topology.patterns.filter(({ routeIndex }) => routeIndex === 0);
+  expect(blue).toHaveLength(1);
+  expect(blue[0].trips.map(({ serviceKey }) => serviceKey).sort()).toEqual([
+    "metrolink:198-T1",
+    "metrolink:200-T1",
+  ]);
+});
+
+test("MetroLink keeps its Illinois stations and no bus stop", () => {
+  const { topology } = buildTopology(metroLinkFeeds(), 0);
+  const names = topology.stations.map(({ name }) => name);
+  expect(names).toContain("College");
+  expect(names).not.toContain("Grand & Arsenal");
+  expect(topology.stations).toHaveLength(4);
+  const college = topology.stations.find(({ name }) => name === "College");
+  expect(college?.lng).toBeGreaterThan(-90.1);
+});
+
+test("only MetroLink's tunnel stations are entered from below", () => {
+  const { topology } = buildTopology(metroLinkFeeds(), 0);
+  const below = topology.stations
+    .filter(({ surface }) => !surface)
+    .map(({ name }) => name);
+  expect(below).toEqual(["8th & Pine"]);
+});
+
+test("the display ingest draws the routing ingest's MetroLink routes", () => {
+  const [{ source, feed }] = metroLinkFeeds();
+  const drawn = groupedRoutes(feed, source, busiestShapeTrips);
+  const { topology } = buildTopology(metroLinkFeeds(), 0);
+  expect(drawn.map(({ id }) => id)).toEqual(
+    topology.routes.map(({ id }) => id),
+  );
+  expect(drawn.map(({ routeIds }) => routeIds)).toEqual([
+    ["19875B", "20008B"],
+    ["19875R", "20008R"],
+  ]);
+  expect(drawn[0].color).toEqual({ red: 0x33, green: 0x33, blue: 0x99 });
+});
+
+test("a MetroLink station is named for the place", () => {
+  expect(metroLinkStationName("8TH & PINE METROLINK STATION")).toBe(
+    "8th & Pine",
+  );
+  expect(metroLinkStationName("MID AMERICA AIRPORT STATION")).toBe(
+    "Mid America Airport",
+  );
+  expect(
+    metroLinkStationName("FOREST PARK DEBALIVIERE METROLINK STATION"),
+  ).toBe("Forest Park DeBaliviere");
+  expect(metroLinkStationName("UMSL NORTH METROLINK STATION")).toBe(
+    "UMSL North",
+  );
+  expect(
+    metroLinkStationName("UNIVERSITY CITY-BIG BEND METROLINK STATION"),
+  ).toBe("University City-Big Bend");
+  expect(metroLinkStationName("LACLEDE'S LANDING METROLINK STATION")).toBe(
+    "Laclede's Landing",
+  );
+});
+
+test("the committed MetroLink topology enters only its four tunnel stations from below", () => {
+  const path = join(TRANSIT_DIR, "stl.bin");
+  const topology = decodeTopology(new Uint8Array(readFileSync(path)));
+  expect(topology.stations).toHaveLength(39);
+  expect(
+    topology.stations
+      .filter(({ surface }) => !surface)
+      .map(({ name }) => name)
+      .sort(),
+  ).toEqual([
+    "8th & Pine",
+    "Convention Center",
+    "Skinker",
+    "University City-Big Bend",
+  ]);
 });

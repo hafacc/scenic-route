@@ -3,6 +3,7 @@ import {
   ADDRESS_RESULT_TYPE,
   type GeocodeResult,
   INDEX_RESULT_TYPE,
+  localDisplayName,
   resolveSharedQuery,
 } from "./geocode";
 
@@ -124,4 +125,23 @@ test("a lookup the reader has moved past stops asking", async () => {
   );
   expect(found).toBeNull();
   expect(asked).toEqual(["Joe's Pizza, Brooklyn"]);
+});
+
+test("a station is named for what its city calls the line", () => {
+  const station = {
+    kind: "station" as const,
+    name: "Union Station",
+    label: "",
+    lat: 38.63,
+    lng: -90.21,
+    score: 1,
+    category: "MLB/MLR",
+    exact: null,
+  };
+  expect(localDisplayName(station, "stl")).toBe(
+    "Union Station (MLB/MLR) — MetroLink station",
+  );
+  expect(localDisplayName({ ...station, category: null }, "nyc")).toBe(
+    "Union Station — subway station",
+  );
 });
