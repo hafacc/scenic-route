@@ -1,4 +1,4 @@
-// `license` is a license text the app must ship, not just name; it lives under public/licenses.
+// `license` is a license text the app must ship, not just name; it lives under static/licenses.
 export interface DataSource {
   label: string;
   detail: string;

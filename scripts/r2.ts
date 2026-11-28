@@ -7,7 +7,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { cacheControl, contentType } from "./content-type";
+import { cacheControl, contentType } from "./content-type.ts";
 
 export const BUCKET = "scenic-route";
 // Public reads go through the CDN; writes and the pointer's conditional read never do.

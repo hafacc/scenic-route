@@ -1,7 +1,7 @@
 // Serial, since a search reads fields a rebuild replaces; superseded requests are answered `stale` unrun.
 
+import { setFeedMap } from "../data/feeds";
 import { planRoutes } from "./alternatives";
-import { setArtifactBase } from "./artifact-base";
 import { minMultiplier } from "./cost";
 import { graphFactorMax, type RoutingEngine } from "./engine";
 import { MAX_WAYPOINTS } from "./google-maps";
@@ -74,12 +74,14 @@ export function createDispatch(
             request.buffer,
             request.identity,
           );
-          setArtifactBase(request.base);
           engine.load(request.cityId, graph);
           post({ type: "loaded", id: request.id });
         } catch (error) {
           post({ type: "error", id: request.id, message: describe(error) });
         }
+        return;
+      case "feeds":
+        setFeedMap(request.feeds);
         return;
       case "reset":
         engine.resetCache();
@@ -233,8 +235,13 @@ export function createDispatch(
 
   return {
     receive(request: RouterRequest): Promise<void> {
-      queue.push(request);
-      return pump();
+      // Out of turn: a queued plan may be waiting on these very feeds.
+      if (request.type === "feeds") {
+        return handle(request);
+      } else {
+        queue.push(request);
+        return pump();
+      }
     },
   };
 }

@@ -1,22 +1,27 @@
 import { afterEach, expect, jest, test } from "bun:test";
+import { shadeKey, unitOf } from "../data/units";
 import {
   chunked,
-  contentUnit,
   coversACity,
+  dataKey,
   dropsMost,
   fileRequest,
   freshThenStored,
   isGraph,
-  missRequest,
   NETWORK_WAIT_MS,
   outdated,
   pageFor,
-  sameStamps,
-  shadeKey,
+  staleFeeds,
 } from "./policy";
 
 // Paths are filed relative to the worker's scope, which in production is the origin root.
 const SCOPE = "https://scenic.hafa.cc/";
+// Where a deployed shell reads its data.
+const DATA = "https://data.scenic.hafa.cc/";
+
+function filed(path: string, hash = "0123456789abcdef") {
+  return fileRequest(`${DATA}d/${hash}/${path}`, SCOPE, [], DATA);
+}
 
 test("the exported app goes in the shell store", () => {
   for (const path of [
@@ -29,6 +34,7 @@ test("the exported app goes in the shell store", () => {
     // The routing worker is a content-hashed chunk too.
     "_app/immutable/workers/worker-7kq3ldz9.js",
     "icons/icon-512.png",
+    "licenses/Apache-2.0.txt",
   ]) {
     expect(fileRequest(`${SCOPE}${path}`, SCOPE)).toEqual({
       path,
@@ -39,33 +45,59 @@ test("the exported app goes in the shell store", () => {
 });
 
 test("routing is its own store, so a shade binge cannot evict the graph", () => {
-  expect(fileRequest(`${SCOPE}routing/nyc.bin`, SCOPE)?.store).toBe("routing");
-  expect(fileRequest(`${SCOPE}routing/shade/nyc/12.bin`, SCOPE)?.store).toBe(
-    "routing",
-  );
+  expect(filed("routing/nyc.bin")?.store).toBe("routing");
+  expect(filed("routing/shade/nyc/12.bin")?.store).toBe("routing");
   // The tree cover is cut from the graph's own edges, so it is kept where the graph is.
-  expect(fileRequest(`${SCOPE}routing/nyc.canopy.bin`, SCOPE)).toEqual({
+  expect(filed("routing/nyc.canopy.bin")).toEqual({
     path: "routing/nyc.canopy.bin",
+    hash: "0123456789abcdef",
     store: "routing",
     fresh: false,
   });
 });
 
-test("the search files are kept with the graph, not with the evictable tiles", () => {
-  expect(fileRequest(`${SCOPE}addresses/nyc.bin.gz`, SCOPE)?.store).toBe(
-    "routing",
-  );
-  expect(fileRequest(`${SCOPE}search/nyc.bin.gz`, SCOPE)?.store).toBe(
-    "routing",
-  );
+test("the search files and the feeds are kept with the graph, not with the evictable tiles", () => {
+  for (const path of [
+    "addresses/nyc.bin.gz",
+    "search/nyc.bin.gz",
+    "sheds/nyc/sheds.tsv",
+    "ferry-schedule/nyc.bin",
+    "transit-schedule/stl.bin",
+  ]) {
+    expect(filed(path)?.store).toBe("routing");
+    expect(filed(path)?.fresh).toBe(false);
+  }
 });
 
 test("data the worker has never heard of still lands in the overlay store", () => {
-  expect(fileRequest(`${SCOPE}some-future-layer/nyc.bin`, SCOPE)).toEqual({
+  expect(filed("some-future-layer/nyc.bin")).toEqual({
     path: "some-future-layer/nyc.bin",
+    hash: "0123456789abcdef",
     store: "overlay",
     fresh: false,
   });
+});
+
+test("the feed pointer is the one network-first file", () => {
+  expect(fileRequest(`${DATA}live/feeds.json`, SCOPE, [], DATA)).toEqual({
+    path: "live/feeds.json",
+    store: "routing",
+    fresh: true,
+  });
+});
+
+test("nothing on the site's origin is data any more", () => {
+  for (const path of ["routing/nyc.bin", "tiles/shade/nyc/12/1/2/3.webp"]) {
+    expect(fileRequest(`${SCOPE}${path}`, SCOPE, [], DATA)).toBeNull();
+  }
+});
+
+test("a local export reads hashed data off its own origin", () => {
+  expect(fileRequest(`${SCOPE}d/abcd/routing/nyc.bin`, SCOPE)?.store).toBe(
+    "routing",
+  );
+  expect(fileRequest(`${SCOPE}live/feeds.json`, SCOPE)?.fresh).toBe(true);
+  expect(fileRequest(`${SCOPE}index.html`, SCOPE)?.store).toBe("shell");
 });
 
 test("the worker never serves itself", () => {
@@ -77,28 +109,27 @@ test("another origin is left alone entirely", () => {
     "https://basemaps.cartocdn.com/light_all/14/4825/6162.png",
     "https://firestore.googleapis.com/v1/projects/scenic/databases",
     "https://hafa.cc/scenic-route/index.html",
+    "https://raw.githubusercontent.com/hafacc/scenic-route/main/public/sheds/nyc/sheds.tsv",
+    `${DATA}done/0123456789abcdef`,
   ]) {
-    expect(fileRequest(url, SCOPE)).toBeNull();
+    expect(fileRequest(url, SCOPE, [], DATA)).toBeNull();
   }
 });
 
-test("the daily feeds are cached, but network first", () => {
-  const base = "https://raw.githubusercontent.com/hafacc/scenic-route/main";
-  expect(fileRequest(`${base}/public/sheds/nyc/sheds.tsv`, SCOPE)).toEqual({
-    path: "sheds/nyc/sheds.tsv",
-    store: "routing",
-    fresh: true,
+test("a data URL gives up its hash and path, and nothing else does", () => {
+  expect(dataKey(`${DATA}d/abcd/routing/nyc.bin?x=1`, DATA)).toEqual({
+    hash: "abcd",
+    path: "routing/nyc.bin",
   });
-  expect(
-    fileRequest(`${base}/public/ferry-schedule/nyc.bin`, SCOPE)?.fresh,
-  ).toBe(true);
-  expect(fileRequest(`${base}/README.md`, SCOPE)).toBeNull();
+  expect(dataKey(`${DATA}d/abcd/`, DATA)).toBeNull();
+  expect(dataKey(`${DATA}d//routing/nyc.bin`, DATA)).toBeNull();
+  expect(dataKey(`${DATA}live/feeds.json`, DATA)).toBeNull();
 });
 
 test("a query string does not become part of the path", () => {
-  expect(fileRequest(`${SCOPE}trees/nyc.bin?v=3`, SCOPE)?.path).toBe(
-    "trees/nyc.bin",
-  );
+  expect(
+    fileRequest(`${DATA}d/abcd/trees/nyc.bin?v=3`, SCOPE, [], DATA)?.path,
+  ).toBe("trees/nyc.bin");
 });
 
 test("the three shade shapes give up their city and bin", () => {
@@ -213,110 +244,94 @@ test("a navigation to explorer is answered by explorer's own page", () => {
   }
 });
 
-test("one city's graph and one shade bin are stamped apart from the rest", () => {
-  expect(contentUnit("routing/nyc.bin")).toBe("routing/nyc.bin");
-  expect(contentUnit("routing/nyc.canopy.bin")).toBe("routing/nyc.canopy.bin");
-  expect(contentUnit("routing/shade/nyc/12.bin")).toBe(
-    "routing/shade/nyc/12.bin",
-  );
-  expect(contentUnit("tiles/shade/nyc/12/16/19301/24650.webp")).toBe(
+test("one city's graph and one shade bin are units apart from the rest", () => {
+  expect(unitOf("routing/nyc.bin")).toBe("routing/nyc.bin");
+  expect(unitOf("routing/nyc.canopy.bin")).toBe("routing/nyc.canopy.bin");
+  expect(unitOf("routing/shade/nyc/12.bin")).toBe("routing/shade/nyc/12.bin");
+  expect(unitOf("tiles/shade/nyc/12/16/19301/24650.webp")).toBe(
     "tiles/shade/nyc/12",
   );
-  expect(contentUnit("tiles/tree-shade/sf/7/14/2620/6333.webp")).toBe(
+  expect(unitOf("tiles/tree-shade/sf/7/14/2620/6333.webp")).toBe(
     "tiles/tree-shade/sf/7",
   );
-  expect(contentUnit("tiles/shade/nyc/buckets.json")).toBe("tiles/shade/nyc");
+  expect(unitOf("tiles/shade/nyc/buckets.json")).toBe("tiles/shade/nyc");
   // The low-zoom tree cover is a per-city pyramid like the rest: one unit a city, kept with the overlays.
-  expect(contentUnit("tiles/tree-cover/sf/12/655/1583.webp")).toBe(
+  expect(unitOf("tiles/tree-cover/sf/12/655/1583.webp")).toBe(
     "tiles/tree-cover/sf",
   );
-  expect(
-    fileRequest(`${SCOPE}tiles/tree-cover/sf/12/655/1583.webp`, SCOPE)?.store,
-  ).toBe("overlay");
-  expect(contentUnit("tiles/elevation/sf/11/327/791.webp")).toBe(
+  expect(filed("tiles/tree-cover/sf/12/655/1583.webp")?.store).toBe("overlay");
+  expect(unitOf("tiles/elevation/sf/11/327/791.webp")).toBe(
     "tiles/elevation/sf",
   );
-  expect(contentUnit("casters/5232/6162.bin")).toBe("casters/5232");
-  expect(contentUnit("trees/nyc.bin")).toBe("trees/nyc.bin");
+  expect(unitOf("casters/5232/6162.bin")).toBe("casters/5232");
+  expect(unitOf("trees/nyc.bin")).toBe("trees/nyc.bin");
+  expect(unitOf("sheds/nyc/sheds.tsv")).toBe("sheds/nyc");
 });
 
-const BEFORE = {
+const UNITS = {
   "routing/nyc.bin": "aaaa",
   "routing/sf.bin": "bbbb",
   "tiles/shade/nyc/12": "cccc",
   "casters/5232": "dddd",
 };
 
+const at = (hash: string, path: string): string => `${DATA}d/${hash}/${path}`;
+
 test("a deploy keeps what it didn't change", () => {
-  const after = { ...BEFORE, "routing/sf.bin": "eeee" };
-  for (const path of [
-    "routing/nyc.bin",
-    "tiles/shade/nyc/12/16/19301/24650.webp",
-    "casters/5232/6162.bin",
+  for (const url of [
+    at("aaaa", "routing/nyc.bin"),
+    at("cccc", "tiles/shade/nyc/12/16/19301/24650.webp"),
+    at("dddd", "casters/5232/6162.bin"),
   ]) {
-    expect(outdated(`${SCOPE}${path}`, SCOPE, BEFORE, after)).toBe(false);
+    expect(outdated(url, SCOPE, DATA, UNITS)).toBe(false);
   }
-  expect(outdated(`${SCOPE}routing/sf.bin`, SCOPE, BEFORE, after)).toBe(true);
 });
 
-test("a deploy drops what it no longer serves or never vouched for", () => {
-  const { "casters/5232": _, ...after } = BEFORE;
-  expect(outdated(`${SCOPE}casters/5232/6162.bin`, SCOPE, BEFORE, after)).toBe(
-    true,
-  );
-  const added = { ...BEFORE, "routing/shade/nyc/3.bin": "ffff" };
+test("a deploy drops what it changed or no longer serves", () => {
+  expect(outdated(at("eeee", "routing/sf.bin"), SCOPE, DATA, UNITS)).toBe(true);
   expect(
-    outdated(`${SCOPE}routing/shade/nyc/3.bin`, SCOPE, BEFORE, added),
+    outdated(at("ffff", "routing/shade/nyc/3.bin"), SCOPE, DATA, UNITS),
   ).toBe(true);
 });
 
-test("another host's files go with every deploy, since they change under one URL", () => {
+test("feeds, the pointer, the basemap and the worker's markers outlive a deploy", () => {
   for (const url of [
+    at("1111", "sheds/nyc/sheds.tsv"),
+    at("2222", "search/nyc.bin.gz"),
+    `${DATA}live/feeds.json`,
     "https://api.protomaps.com/tiles/v4/15/9649/12315.mvt",
+    `${SCOPE}__sw/shade-season/nyc`,
+  ]) {
+    expect(outdated(url, SCOPE, DATA, {})).toBe(false);
+  }
+});
+
+test("copies from before the data moved off the site all go", () => {
+  for (const url of [
+    `${SCOPE}routing/nyc.bin`,
+    `${SCOPE}tiles/shade/nyc/12/16/19301/24650.webp`,
+    `${SCOPE}__sw/stamps`,
     "https://raw.githubusercontent.com/hafacc/scenic-route/main/public/sheds/nyc/sheds.tsv",
   ]) {
-    expect(outdated(url, SCOPE, BEFORE, BEFORE)).toBe(true);
+    expect(outdated(url, SCOPE, DATA, UNITS)).toBe(true);
   }
 });
 
-test("the worker's own markers outlive a deploy", () => {
-  for (const url of [`${SCOPE}__sw/shade-season/nyc`, `${SCOPE}__sw/stamps`]) {
-    expect(outdated(url, SCOPE, BEFORE, {})).toBe(false);
-  }
+test("a unit hash is the map's own key, never an inherited property", () => {
+  expect(outdated(at("x", "toString"), SCOPE, DATA, {})).toBe(true);
 });
 
-test("a stamp is the unit's own key, never an inherited property", () => {
-  expect(outdated(`${SCOPE}toString`, SCOPE, {}, { toString: "a" })).toBe(true);
-  expect(outdated(`${SCOPE}toString`, SCOPE, {}, {})).toBe(false);
-});
-
-test("under a sub-path scope, units are named from the scope", () => {
-  const scope = "https://hafa.cc/scenic-route/";
-  const after = { ...BEFORE, "routing/nyc.bin": "zzzz" };
-  expect(outdated(`${scope}routing/nyc.bin`, scope, BEFORE, after)).toBe(true);
-  expect(outdated(`${scope}routing/sf.bin`, scope, BEFORE, after)).toBe(false);
-});
-
-test("a marker vouches only for exactly the baked stamps", () => {
-  const reordered = Object.fromEntries(Object.entries(BEFORE).reverse());
-  expect(sameStamps(reordered, BEFORE)).toBe(true);
-  expect(sameStamps(null, BEFORE)).toBe(false);
-  expect(sameStamps({ ...BEFORE, "routing/sf.bin": "eeee" }, BEFORE)).toBe(
-    false,
-  );
-  const { "casters/5232": _, ...fewer } = BEFORE;
-  expect(sameStamps(fewer, BEFORE)).toBe(false);
-  expect(sameStamps(BEFORE, fewer)).toBe(false);
-});
-
-test("a miss on this origin revalidates past the HTTP cache", () => {
-  const own = missRequest(new Request(`${SCOPE}routing/nyc.bin`), SCOPE);
-  expect(own.cache).toBe("no-cache");
-  expect(own.url).toBe(`${SCOPE}routing/nyc.bin`);
-  const basemap = new Request(
-    "https://api.protomaps.com/tiles/v4/15/9649/12315.mvt",
-  );
-  expect(missRequest(basemap, SCOPE)).toBe(basemap);
+test("a changed pointer drops the feed copies it no longer names", () => {
+  const urls = [
+    at("old1", "sheds/nyc/sheds.tsv"),
+    at("new1", "sheds/nyc/sheds.tsv"),
+    at("keep", "search/nyc.bin.gz"),
+    at("aaaa", "routing/nyc.bin"),
+    `${DATA}live/feeds.json`,
+  ];
+  expect(staleFeeds(urls, DATA, new Set(["new1", "keep"]))).toEqual([
+    at("old1", "sheds/nyc/sheds.tsv"),
+  ]);
 });
 
 test("a sweep drops the whole cache only when it loses most of it", () => {
@@ -574,41 +589,16 @@ test("a rejection or a 404 inside the limit falls back at once, not at the limit
   }
 });
 
-test("a feed's 404 stands over the copy, but a failure or a stall still falls back", async () => {
-  jest.useFakeTimers();
-  const feed = { notOkStands: true };
+test("the pointer's error falls back to the copy, as does a failure", async () => {
   const gone = scriptCache(new Response("old"));
   const served = await freshThenStored(
     SCRIPT,
-    async () => new Response("gone", { status: 404 }),
+    async () => new Response("gone", { status: 500 }),
     gone.cache,
     gone.keep,
-    feed,
   );
-  expect(served.status).toBe(404);
+  expect(await served.text()).toBe("old");
   expect(gone.puts).toHaveLength(0);
-  const offline = scriptCache(new Response("old"));
-  const fallen = await freshThenStored(
-    SCRIPT,
-    async () => {
-      throw new TypeError("offline");
-    },
-    offline.cache,
-    offline.keep,
-    feed,
-  );
-  expect(await fallen.text()).toBe("old");
-  const stalled = scriptCache(new Response("old"));
-  const serving = freshThenStored(
-    SCRIPT,
-    () => new Promise<Response>(() => {}),
-    stalled.cache,
-    stalled.keep,
-    feed,
-  );
-  await settle();
-  jest.advanceTimersByTime(NETWORK_WAIT_MS);
-  expect(await (await serving).text()).toBe("old");
 });
 
 test("a store that cannot be read does not cost the network's answer", async () => {

@@ -1,5 +1,5 @@
+import { fetchData } from "../data/url";
 import { genusColor } from "../tree-cover/genus";
-import { resolveUrl } from "./base-url";
 import { projectX, projectY, unproject } from "./mercator";
 import type { TileCoords, TreeDotsParams } from "./protocol";
 import type { TileRenderer } from "./renderer";
@@ -88,8 +88,8 @@ function loadTrees({ file }: TreeDotsParams): Promise<Trees> {
   if (pending) {
     return pending;
   } else {
-    const url = resolveUrl(TREE_URL.replace("{file}", file));
-    const request = fetch(url)
+    const url = TREE_URL.replace("{file}", file);
+    const request = fetchData(url)
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`${url}: ${response.status} ${response.statusText}`);

@@ -1,6 +1,6 @@
+import { fetchData } from "../data/url";
 import { COMMERCIAL_COLOR } from "../overlays/colors";
 import { hexToRgb, type ThemeName } from "../theme/palette";
-import { resolveUrl } from "./base-url";
 import { cachedLru } from "./lru";
 import { projectX, projectY } from "./mercator";
 import type { CommercialParams, TileCoords } from "./protocol";
@@ -97,10 +97,11 @@ async function loadSignals(
   tileX: number,
   tileY: number,
 ): Promise<Signals | null> {
-  const url = resolveUrl(
-    COMMERCIAL_URL.replace("{x}", String(tileX)).replace("{y}", String(tileY)),
+  const url = COMMERCIAL_URL.replace("{x}", String(tileX)).replace(
+    "{y}",
+    String(tileY),
   );
-  const response = await fetch(url);
+  const response = await fetchData(url);
   if (response.ok) {
     return decodeCommercial(await response.arrayBuffer());
   } else if (response.status === 404) {

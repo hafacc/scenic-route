@@ -1,6 +1,7 @@
 // Layout in scripts/README.md (GRPH v13); columns are viewed in place, so decoding copies nothing.
 
 import { cityById } from "../cities";
+import { fetchData } from "../data/url";
 import { afterControl } from "../sw/control";
 import type { FamiliarField } from "./familiar";
 import type { FerryTimetable } from "./ferry-schedule";
@@ -853,7 +854,7 @@ export function graphBuffer(cityId: string): ArrayBuffer | undefined {
 async function fetchGraphIdentity(cityId: string): Promise<GraphIdentity> {
   const url = versionUrl(cityId);
   try {
-    const response = await fetch(url);
+    const response = await fetchData(url);
     if (!response.ok) {
       throw new Error(`${response.status} ${response.statusText}`);
     }
@@ -886,7 +887,7 @@ export function loadGraph(cityId: string): Promise<RoutingGraph> {
   const url = `routing/${cityId}.bin`;
   // Asked through the service worker even on a first visit, or the graph is not there offline.
   const request = new Promise<void>(afterControl)
-    .then(() => Promise.all([fetch(url), fetchGraphIdentity(cityId)]))
+    .then(() => Promise.all([fetchData(url), fetchGraphIdentity(cityId)]))
     .then(async ([response, identity]) => {
       if (!response.ok) {
         throw new Error(`${url}: ${response.status} ${response.statusText}`);

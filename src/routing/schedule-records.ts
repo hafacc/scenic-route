@@ -1,6 +1,6 @@
 // `<id>.bin` is the record in effect and `<id>-past.bin` every superseded one (scripts/schedule-record.ts).
 
-import { artifactUrl } from "./artifact-base";
+import { fetchFeed } from "../data/feeds";
 
 // `lastDay` is 0 while the record is still in effect.
 export interface DatedRecord {
@@ -40,7 +40,7 @@ export function scheduleReader<Record extends DatedRecord>(
   };
 
   const fetchRecord = async (path: string): Promise<Record | null> => {
-    const response = await fetch(artifactUrl(path));
+    const response = await fetchFeed(path);
     if (!response.ok) {
       return null;
     }
@@ -59,7 +59,7 @@ export function scheduleReader<Record extends DatedRecord>(
     }
     // Only a day before the standing timetable took effect pays for the history file.
     const bytes = await cached(pastFiles, cityId, async () => {
-      const response = await fetch(artifactUrl(`${base}/${cityId}-past.bin`));
+      const response = await fetchFeed(`${base}/${cityId}-past.bin`);
       return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
     });
     if (!bytes) {

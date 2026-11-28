@@ -22,9 +22,9 @@ and attach freeform notes.
 
 ```sh
 bun install
-bun run dev      # http://localhost:3000
+bun run dev      # http://localhost:5173
 bun run lint     # svelte-check + biome
-bun run export   # static export to ./out
+bun run export   # static export to ./out; `bun start` serves it with public/ on :4173
 ```
 
 ## Firebase

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { setBaseUrl } from "./base-url";
+import { setDataBase } from "../data/url";
 import { commercialRenderer } from "./commercial";
 import { chunksAround, loadAround, loadStreets } from "./street-score";
 
@@ -13,10 +13,10 @@ globalThis.fetch = (async (url: string | URL | Request) => {
   fetched.push(new URL(String(url)).pathname);
   return new Response(null, { status: 404 });
 }) as typeof fetch;
-setBaseUrl("http://tiles.test/");
+setDataBase("http://tiles.test/");
 afterAll(() => {
   globalThis.fetch = realFetch;
-  setBaseUrl("");
+  setDataBase("");
 });
 
 // Paths under `prefix` a load asks for; each test uses its own chunks, so the caches never answer.

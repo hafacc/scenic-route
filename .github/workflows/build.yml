@@ -16,6 +16,14 @@ on:
       upload-pages:
         type: boolean
         default: false
+    # The bucket's write key, passed by deploy.yml alone; pull requests never see it or need it.
+    secrets:
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
+      R2_ACCOUNT_ID:
+        required: false
 
 jobs:
   build:
@@ -92,19 +100,43 @@ jobs:
           restore-keys: |
             tiles-
       - if: inputs.upload-pages
-        run: bun export
+        run: bun run build-tiles
       # Saved right after the render, even on failure, so a later failure still banks finished passes.
       - if: inputs.upload-pages && always()
         uses: actions/cache/save@v6
         with:
           path: *tiles
           key: tiles-${{ github.run_id }}
+      - if: inputs.upload-pages
+        run: bun run data-units
+      # The shell names the hashes it reads, so it is built before anything is uploaded or deployed.
+      - if: inputs.upload-pages
+        run: bun run build-shell
+        env:
+          DATA_BASE: https://data.scenic.hafa.cc/
       # Sheds placed against another graph silently vanish from the map, so block the mismatch here.
       - if: inputs.upload-pages
         run: bun run check-sheds
       # Needs the freshly built graph and real LFS files, which only this path has.
       - if: inputs.upload-pages
         run: bun run test-routes
+      # Only units with no done/ marker; the shell that names a hash deploys only once every unit is marked.
+      - if: inputs.upload-pages
+        run: bun run r2-upload --verify
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      # The data at the old paths too, for shells from before the move until they take the update.
+      - if: inputs.upload-pages
+        run: rsync -a --exclude='.*' public/ out/
+      # The publish job writes the deploy's manifest from it once Pages has flipped.
+      - if: inputs.upload-pages
+        uses: actions/upload-artifact@v7
+        with:
+          name: data-units
+          path: .build/data-units.json
+          retention-days: 7
       - if: inputs.upload-pages
         uses: actions/upload-pages-artifact@v5
         with:

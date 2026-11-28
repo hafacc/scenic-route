@@ -43,8 +43,9 @@ export type RouterRequest =
       cityId: string;
       buffer: ArrayBuffer;
       identity: GraphIdentity;
-      base: string; // the page's base, which a worker cannot derive — see artifact-base.ts
     }
+  // The page's feed pointer, so the worker need not read it again; null when the page could not.
+  | { type: "feeds"; feeds: Readonly<Record<string, string>> | null }
   | ({ type: "route"; id: number } & RouteRequest)
   | { type: "drag:start"; which: "start" | "dest" }
   | ({ type: "drag:move"; id: number } & DragRequest)

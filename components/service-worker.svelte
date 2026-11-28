@@ -56,12 +56,17 @@ onMount(() => {
   let reloading = false;
   // Registration just fetched sw.js, so the first re-check waits a full interval.
   let lastCheck = Date.now();
+  // The bucket dropped this shell's data, so the next shell is taken as soon as it is there.
+  let gone = false;
 
   const offer = (waiting: ServiceWorker | null): void => {
     // Nothing to take over from is a first install, not an update, and needs no reload.
     if (live && waiting && navigator.serviceWorker.controller) {
       parked = waiting;
       taking = false; // a newer worker replaced the one asked
+      if (gone) {
+        takeUpdate();
+      }
       // A discarded worker can take nothing over; its successor makes its own offer.
       waiting.addEventListener("statechange", () => {
         if (waiting.state === "redundant" && parked === waiting) {
@@ -101,6 +106,20 @@ onMount(() => {
     onControllerChange,
   );
 
+  const onMessage = ({ data }: MessageEvent): void => {
+    if ((data as { type?: string } | null)?.type !== "data-gone" || gone) {
+      return;
+    }
+    gone = true;
+    if (parked) {
+      takeUpdate();
+    } else {
+      lastCheck = Date.now();
+      void registration?.update().catch(() => {});
+    }
+  };
+  navigator.serviceWorker.addEventListener("message", onMessage);
+
   const recheck = (): void => {
     if (document.visibilityState !== "visible" || !registration) {
       return;
@@ -135,6 +154,7 @@ onMount(() => {
       "controllerchange",
       onControllerChange,
     );
+    navigator.serviceWorker.removeEventListener("message", onMessage);
     document.removeEventListener("visibilitychange", recheck);
     registration?.removeEventListener("updatefound", onUpdateFound);
   };

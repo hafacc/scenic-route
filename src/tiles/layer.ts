@@ -50,9 +50,6 @@ function tileWorker(): Worker {
         entry?.done(data.error ? new Error(data.error) : undefined, entry.tile);
       },
     );
-    // A worker resolves relative URLs against its own chunk, not the document.
-    const init: ToWorker = { type: "init", base: document.baseURI };
-    started.postMessage(init);
     // Before any draw, so the first tile isn't painted in the light default.
     const theme: ToWorker = { type: "theme", theme: currentTheme() };
     started.postMessage(theme);

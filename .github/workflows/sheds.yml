@@ -105,3 +105,11 @@ jobs:
             echo "main moved under the push; rebuilding the commit on the new tip"
           done
           exit 1
+
+      # Into the bucket too, for shells that read the feed pointer; unchanged files upload nothing.
+      - run: bun run publish-feeds sheds ferry-schedule transit-schedule
+        if: ${{ !cancelled() }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

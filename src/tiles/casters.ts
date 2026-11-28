@@ -1,4 +1,4 @@
-import { resolveUrl } from "./base-url";
+import { fetchData } from "../data/url";
 import { projectX, projectY } from "./mercator";
 import { type Cursor, readUnsignedVarint, readVarint } from "./varint";
 
@@ -288,7 +288,7 @@ let manifest: Promise<CasterManifest | null> | null = null;
 // Null without casters; a 404 is remembered but a network failure is retried.
 export function casterManifest(): Promise<CasterManifest | null> {
   if (!manifest) {
-    manifest = fetch(resolveUrl(MANIFEST_URL))
+    manifest = fetchData(MANIFEST_URL)
       .then((response) => (response.ok ? response.json() : null))
       .catch(() => {
         manifest = null;
@@ -327,10 +327,10 @@ function fetchChunk(key: string): Promise<CasterChunk | null> {
     return hit.chunk;
   }
   const [x, y] = key.split("/");
-  const url = resolveUrl(CHUNK_URL.replace("{x}", x).replace("{y}", y));
+  const url = CHUNK_URL.replace("{x}", x).replace("{y}", y);
   const entry: CacheEntry = {
     bytes: 0,
-    chunk: fetch(url)
+    chunk: fetchData(url)
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(`${url}: ${response.status} ${response.statusText}`);

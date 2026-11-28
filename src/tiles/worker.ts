@@ -1,4 +1,3 @@
-import { setBaseUrl } from "./base-url";
 import { canopyRenderer } from "./canopy";
 import { commercialRenderer } from "./commercial";
 import { elevationRenderer } from "./elevation";
@@ -107,9 +106,7 @@ const queue = new TileQueue(rasterize, (done) => {
 });
 
 scope.onmessage = ({ data: message }) => {
-  if (message.type === "init") {
-    setBaseUrl(message.base);
-  } else if (message.type === "shade-prefetch") {
+  if (message.type === "shade-prefetch") {
     warmShade(message);
   } else if (message.type === "shed-decks") {
     setShedDecks(message.decks);

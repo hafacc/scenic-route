@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { setDataBase } from "../data/url";
 import {
   DEFAULT_TOGGLES,
   effectiveWeights,
@@ -14,7 +15,6 @@ import {
   routeDistanceMeters,
   selectionDiagnostics,
 } from "./alternatives";
-import { setArtifactBase } from "./artifact-base";
 import { MAX_TRANSIT_WEIGHT, minMultiplier, type RouteWeights } from "./cost";
 import { graphFactorMax, RoutingEngine } from "./engine";
 import { decodeGraph, routeOf } from "./graph";
@@ -68,7 +68,7 @@ const TRIPS: Trip[] = [
   },
 ];
 
-setArtifactBase(pathToFileURL(`${PUBLIC_DIR}/`).href);
+setDataBase(pathToFileURL(`${PUBLIC_DIR}/`).href);
 
 const bytes = await readFile(GRAPH_PATH);
 const identity = JSON.parse(await readFile(VERSION_PATH, "utf8")) as {

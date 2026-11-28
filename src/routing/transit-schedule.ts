@@ -21,14 +21,8 @@ const HEADER_BYTES = 44;
 const PATTERN_BYTES = 12;
 const LANE_BYTES = 12;
 
-// Read from `main` over raw.githubusercontent.com so schedule changes skip a deploy; local in development.
-const SCHEDULE_MAIN_URL =
-  "https://raw.githubusercontent.com/hafacc/scenic-route/main/public/transit-schedule";
-const SCHEDULE_BASE =
-  process.env.NEXT_PUBLIC_TRANSIT_SCHEDULE_BASE ??
-  (process.env.NODE_ENV === "development"
-    ? "transit-schedule"
-    : SCHEDULE_MAIN_URL);
+// A feed, found through the pointer so schedule changes skip a deploy (src/data/feeds.ts).
+const SCHEDULE_BASE = "transit-schedule";
 
 // `end` is the window's last train whether or not the grid lands on it; a `headway` of 0 is one train.
 export interface Band {

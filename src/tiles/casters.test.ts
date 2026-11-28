@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { setBaseUrl } from "./base-url";
+import { setDataBase } from "../data/url";
 import {
   type CasterManifest,
   casterManifest,
@@ -278,11 +278,12 @@ function serve(fail: (url: string) => boolean): void {
 }
 
 beforeAll(() => {
-  setBaseUrl("https://example.test/");
+  setDataBase("https://example.test/");
 });
 
 afterAll(() => {
   globalThis.fetch = originalFetch;
+  setDataBase("");
 });
 
 test("a gather missing one of its chunks says so", async () => {

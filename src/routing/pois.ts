@@ -1,5 +1,6 @@
 // Shares the LMRK/ARTW layout the map overlay reads, keeping only the flat arrays the directions need.
 
+import { fetchData } from "../data/url";
 import type { RoutingGraph } from "./graph";
 import { edgePath } from "./graph";
 import type { RouteResult } from "./search";
@@ -69,7 +70,7 @@ export function loadPois(url: string, magic: string): Promise<PoiSet> {
   if (pending) {
     return pending;
   }
-  const request = fetch(url)
+  const request = fetchData(url)
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(`${url}: ${response.status} ${response.statusText}`);

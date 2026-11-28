@@ -1,3 +1,4 @@
+import { feedUrl } from "../data/feeds";
 import { afterControl } from "../sw/control";
 import type {
   FromSearchWorker,
@@ -53,6 +54,14 @@ function stopWaiting(): void {
   }
 }
 
+function unreadable(cityId: string, message: string): void {
+  if (requested === cityId) {
+    requested = null; // a file this device could not fetch is retried, not remembered
+  }
+  console.error(`search index for ${cityId}:`, message);
+  stopWaiting();
+}
+
 function searchWorker(): Worker {
   if (!worker) {
     const created = new Worker(new URL("./worker.ts", import.meta.url), {
@@ -73,11 +82,7 @@ function searchWorker(): Worker {
           ready = data.city;
           stopWaiting();
         } else if (data.type === "error") {
-          if (requested === data.city) {
-            requested = null; // a file this device could not fetch is retried, not remembered
-          }
-          console.error(`search index for ${data.city}:`, data.message);
-          stopWaiting();
+          unreadable(data.city, data.message);
         } else if (data.type === "reverse") {
           const resolve = named.get(data.id);
           named.delete(data.id);
@@ -91,12 +96,20 @@ function searchWorker(): Worker {
   return worker;
 }
 
-function indexUrls(cityId: string): { searchUrl: string; addressUrl: string } {
-  // Against the document; inside the worker it would resolve to its chunk.
-  return {
-    searchUrl: new URL(`search/${cityId}.bin.gz`, document.baseURI).href,
-    addressUrl: new URL(`addresses/${cityId}.bin.gz`, document.baseURI).href,
-  };
+// Absolute, resolved here, so the worker needs no pointer of its own; null where the pointer has no such file.
+async function indexUrls(
+  cityId: string,
+): Promise<{ searchUrl: string; addressUrl: string } | null> {
+  const [searchUrl, addressUrl] = await Promise.all([
+    feedUrl(`search/${cityId}.bin.gz`),
+    feedUrl(`addresses/${cityId}.bin.gz`),
+  ]);
+  return searchUrl === null || addressUrl === null
+    ? null
+    : {
+        searchUrl: new URL(searchUrl, document.baseURI).href,
+        addressUrl: new URL(addressUrl, document.baseURI).href,
+      };
 }
 
 // Fills the service worker's cache for every visitor: both files read in chunks and dropped, never decoded or held.
@@ -105,9 +118,12 @@ export async function prefetchNameIndex(cityId: string): Promise<void> {
   if (requested === cityId) {
     return; // the worker is already reading them; a second fetch would only race its own cache
   }
-  const { searchUrl, addressUrl } = indexUrls(cityId);
+  const urls = await indexUrls(cityId).catch(() => null);
+  if (urls === null || requested === cityId) {
+    return;
+  }
   await Promise.all(
-    [searchUrl, addressUrl].map(async (url) => {
+    [urls.searchUrl, urls.addressUrl].map(async (url) => {
       try {
         const response = await fetch(url);
         const reader = response.body?.getReader();
@@ -136,16 +152,30 @@ function warm(cityId: string, forNaming: boolean): void {
   ready = null;
   settle(null); // whatever was outstanding belonged to the city being left
   dropNames();
-  const message: InitMessage = {
-    type: "init",
-    city: cityId,
-    ...indexUrls(cityId),
-  };
   // Started once the service worker can store what it fetches.
   afterControl(() => {
-    if (requested === cityId) {
-      searchWorker().postMessage(message);
+    if (requested !== cityId) {
+      return;
     }
+    // Started now, so a load failure reaches whoever waits even while the pointer is read.
+    const started = searchWorker();
+    indexUrls(cityId).then(
+      (urls) => {
+        if (requested !== cityId || worker !== started) {
+          return;
+        } else if (urls === null) {
+          unreadable(cityId, "no search index is published for this city");
+        } else {
+          const message: InitMessage = { type: "init", city: cityId, ...urls };
+          started.postMessage(message);
+        }
+      },
+      (error: unknown) => {
+        if (requested === cityId) {
+          unreadable(cityId, String(error));
+        }
+      },
+    );
   });
 }
 

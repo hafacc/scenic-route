@@ -24,14 +24,8 @@ const HEADER_BYTES = 40;
 const LANE_BYTES = 16;
 const NO_ROUTE_NAME = 0xffff;
 
-// Read from `main` over raw.githubusercontent.com so schedule changes skip a deploy; local in development.
-const SCHEDULE_MAIN_URL =
-  "https://raw.githubusercontent.com/hafacc/scenic-route/main/public/ferry-schedule";
-const SCHEDULE_BASE =
-  process.env.NEXT_PUBLIC_FERRY_SCHEDULE_BASE ??
-  (process.env.NODE_ENV === "development"
-    ? "ferry-schedule"
-    : SCHEDULE_MAIN_URL);
+// A feed, found through the pointer so schedule changes skip a deploy (src/data/feeds.ts).
+const SCHEDULE_BASE = "ferry-schedule";
 
 // Departure is seconds from midnight of the routed day, so a next-day boat reads past 86400.
 export interface Sailing {
