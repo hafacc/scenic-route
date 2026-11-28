@@ -1140,11 +1140,15 @@ impl<'a> Stamps<'a> {
         let graph::ExistenceCeilings {
             dropped_sidewalk_fraction,
             cell_demoted_share,
+            demoted_alley_fraction,
+            alley_mouth_p90_meters,
         } = planned
             .existence_ceilings
             .unwrap_or(graph::SURVEYED_CEILINGS);
         field(&mut digest, &dropped_sidewalk_fraction.to_le_bytes());
         field(&mut digest, &cell_demoted_share.to_le_bytes());
+        field(&mut digest, &demoted_alley_fraction.to_le_bytes());
+        field(&mut digest, &alley_mouth_p90_meters.to_le_bytes());
         // The value settings the call site passes, read through the same consts and fns.
         field(&mut digest, if GRAPH_PROBE { b"probe" } else { b"build" });
         field(&mut digest, GRAPH_REPORT.unwrap_or("").as_bytes());
