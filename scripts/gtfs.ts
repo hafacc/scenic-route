@@ -111,7 +111,11 @@ function findEndOfCentralDirectory(bytes: Uint8Array, view: DataView): number {
 }
 
 // Sizes come from the central directory: a local header may defer them to a data descriptor.
-function unzip(bytes: Uint8Array): Map<string, Uint8Array> {
+// `wanted` skips inflating the entries it rejects.
+export function unzip(
+  bytes: Uint8Array,
+  wanted: (name: string) => boolean = () => true,
+): Map<string, Uint8Array> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const eocd = findEndOfCentralDirectory(bytes, view);
   const entryCount = view.getUint16(eocd + 10, true);
@@ -133,6 +137,10 @@ function unzip(bytes: Uint8Array): Map<string, Uint8Array> {
       bytes.subarray(cursor + 46, cursor + 46 + nameLength),
     );
 
+    if (!wanted(name)) {
+      cursor += 46 + nameLength + extraLength + commentLength;
+      continue;
+    }
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
     const dataStart =

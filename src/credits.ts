@@ -132,6 +132,42 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
       detail: "USGS 3DEP / NASA WERK 1 m surface models (CC0)",
     },
   ],
+  // The city, the county, Olivette, the Garden and Tower Grove Park state no license, so naming them is a courtesy.
+  stl: [
+    {
+      label: "Tree canopy",
+      detail: "Meter-scale urban land cover for St. Louis · US EPA EnviroAtlas",
+    },
+    // CC BY 4.0 makes this credit a license condition.
+    {
+      label: "Tree heights",
+      detail:
+        "Meta and World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0)",
+    },
+    {
+      label: "Street trees",
+      detail:
+        "City trees and the Forest Park tree inventory · City of St. Louis Forestry Division, the street tree inventory · City of Olivette, the plant records of the Missouri Botanical Garden, and the Tower Grove Park tree inventory · Tower Grove Park",
+    },
+    {
+      label: "Streets",
+      detail:
+        "Streets · City of St. Louis, street centerlines · St. Louis County GIS, and functional class roads · Illinois Department of Transportation",
+    },
+    {
+      label: "Sidewalks",
+      detail: "Public sidewalks · Metropolitan St. Louis Sewer District",
+    },
+    {
+      label: "Land",
+      detail:
+        "City limits · City of St. Louis, municipal boundaries · St. Louis County GIS, and East St. Louis and the rivers from US Census TIGER",
+    },
+    {
+      label: "Elevation",
+      detail: "USGS 3DEP 1 m digital elevation models (public domain)",
+    },
+  ],
 };
 
 export const SHARED_SOURCES: readonly DataSource[] = [

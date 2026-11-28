@@ -24,6 +24,9 @@ pub struct Args {
     pub city: String,
     /// The city's land polygons: 3DEP returns a surface over water, which would read as ground.
     pub land: PathBuf,
+    /// How far past the land a pier deck is kept; 0 for a river city, whose water sits far above
+    /// the sea-level deck test.
+    pub shore_reach_meters: f64,
 }
 
 /// A relief shade lit from the north-west at 45 degrees; light from below reads inverted.
@@ -76,7 +79,7 @@ const METERS_PER_DEGREE_LAT: f64 = 111_320.0;
 const HILLSHADE_MAX: f32 = 1.15;
 
 // Ground past the land polygons (piers): within a pier's reach, above the ~1.8 m MHHW water.
-const SHORE_REACH_METERS: f64 = 300.0;
+pub const SHORE_REACH_METERS: f64 = 300.0;
 const DECK_METERS: f32 = 2.5;
 
 /// A city's box pushed out by a distance on every side.
@@ -150,7 +153,7 @@ pub fn run(args: &Args, dem: &mut Dem) -> Fallible<()> {
     }
     eprintln!("{}: {} DEM tiles", args.city, dem.tiles());
     // Widened by the mask's reach, since the city's bounds end where the shoreline polygons do.
-    manifest.cities[0].bounds = widen(&manifest.cities[0].bounds, SHORE_REACH_METERS);
+    manifest.cities[0].bounds = widen(&manifest.cities[0].bounds, args.shore_reach_meters);
     let mut field = resample(&manifest.cities[0].bounds, ELEVATION_MAX_ZOOM, dem)?;
     // The decoded tile is a city of float32 at one meter; nothing below reads the mosaic again.
     dem.release();
@@ -158,7 +161,7 @@ pub fn run(args: &Args, dem: &mut Dem) -> Fallible<()> {
     // Water dropped so the hillshade never differences shore against sea.
     let land = binfmt::read_polygons(&args.land, "LAND", LAND_FORMAT)?;
     let mut on_land = PolygonIndex::new(&land);
-    let wet = field.retain(SHORE_REACH_METERS, DECK_METERS, |lng, lat| {
+    let wet = field.retain(args.shore_reach_meters, DECK_METERS, |lng, lat| {
         on_land.contains(lng, lat)
     });
     eprintln!(

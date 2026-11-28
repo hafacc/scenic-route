@@ -140,6 +140,15 @@ pub const UTM_10N: Tmerc = Tmerc {
     false_northing: 0.0,
 };
 
+/// NAD83 / UTM zone 15N, EPSG:26915: St. Louis's staged 1 m DEMs and its resampled canopy heights.
+pub const UTM_15N: Tmerc = Tmerc {
+    central_meridian: -93.0,
+    lat_origin: 0.0,
+    scale_factor: 0.9996,
+    false_easting: 500_000.0,
+    false_northing: 0.0,
+};
+
 /// NAD83(2011) / San Francisco CS13 — EPSG:7131, the 3DEP topographic COGs.
 pub const SF_CS13: Tmerc = Tmerc {
     central_meridian: -122.45,
@@ -154,6 +163,7 @@ pub fn projection(name: &str) -> crate::Fallible<Tmerc> {
     match name {
         "sf-cs13" => Ok(SF_CS13),
         "utm10n" => Ok(UTM_10N),
+        "utm15n" => Ok(UTM_15N),
         "utm18n" => Ok(UTM_18N),
         other => Err(format!("unknown projection {other}").into()),
     }
@@ -194,6 +204,11 @@ fn meridian_arc(phi: f64, eccentricity2: f64) -> f64 {
 impl Tmerc {
     /// Snyder's series, forward: degrees to grid meters, good to millimeters near the central meridian.
     pub fn forward(&self, lng: f64, lat: f64) -> (f64, f64) {
+        self.row(lat).forward(lng)
+    }
+
+    /// The terms of `forward` that depend only on the latitude, for projecting a row of cells.
+    pub fn row(&self, lat: f64) -> TmercRow {
         let flattening = 1.0 / INVERSE_FLATTENING;
         let eccentricity2 = flattening * (2.0 - flattening);
         let second2 = eccentricity2 / (1.0 - eccentricity2);
@@ -203,31 +218,58 @@ impl Tmerc {
         let curvature = SEMI_MAJOR_METERS / (1.0 - eccentricity2 * sin_phi * sin_phi).sqrt();
         let tan2 = tan_phi * tan_phi;
         let eta2 = second2 * cos_phi * cos_phi;
-        let east = (lng - self.central_meridian).to_radians() * cos_phi;
+        TmercRow {
+            central_meridian: self.central_meridian,
+            cos_phi,
+            scaled_curvature: self.scale_factor * curvature,
+            curvature_tan: curvature * tan_phi,
+            meridian: meridian_arc(phi, eccentricity2)
+                - meridian_arc(self.lat_origin.to_radians(), eccentricity2),
+            easting_third: 1.0 - tan2 + eta2,
+            easting_fifth: 5.0 - 18.0 * tan2 + tan2 * tan2 + 72.0 * eta2 - 58.0 * second2,
+            northing_fourth: 5.0 - tan2 + 9.0 * eta2 + 4.0 * eta2 * eta2,
+            northing_sixth: 61.0 - 58.0 * tan2 + tan2 * tan2 + 600.0 * eta2 - 330.0 * second2,
+            scale_factor: self.scale_factor,
+            false_easting: self.false_easting,
+            false_northing: self.false_northing,
+        }
+    }
+}
+
+/// `Tmerc::forward` along one parallel; its arithmetic is `forward`'s, in the same order.
+#[derive(Clone, Copy)]
+pub struct TmercRow {
+    central_meridian: f64,
+    cos_phi: f64,
+    scaled_curvature: f64,
+    curvature_tan: f64,
+    meridian: f64,
+    // The series' coefficients, named for the power of the longitude term they scale.
+    easting_third: f64,
+    easting_fifth: f64,
+    northing_fourth: f64,
+    northing_sixth: f64,
+    scale_factor: f64,
+    false_easting: f64,
+    false_northing: f64,
+}
+
+impl TmercRow {
+    /// Degrees of longitude on this row to grid meters.
+    pub fn forward(&self, lng: f64) -> (f64, f64) {
+        let east = (lng - self.central_meridian).to_radians() * self.cos_phi;
         let east2 = east * east;
-        let meridian = meridian_arc(phi, eccentricity2)
-            - meridian_arc(self.lat_origin.to_radians(), eccentricity2);
-        let easting = self.scale_factor
-            * curvature
+        let easting = self.scaled_curvature
             * (east
-                + (1.0 - tan2 + eta2) * east * east2 / 6.0
-                + (5.0 - 18.0 * tan2 + tan2 * tan2 + 72.0 * eta2 - 58.0 * second2)
-                    * east
-                    * east2
-                    * east2
-                    / 120.0)
+                + self.easting_third * east * east2 / 6.0
+                + self.easting_fifth * east * east2 * east2 / 120.0)
             + self.false_easting;
         let northing = self.scale_factor
-            * (meridian
-                + curvature
-                    * tan_phi
+            * (self.meridian
+                + self.curvature_tan
                     * (east2 / 2.0
-                        + (5.0 - tan2 + 9.0 * eta2 + 4.0 * eta2 * eta2) * east2 * east2 / 24.0
-                        + (61.0 - 58.0 * tan2 + tan2 * tan2 + 600.0 * eta2 - 330.0 * second2)
-                            * east2
-                            * east2
-                            * east2
-                            / 720.0))
+                        + self.northing_fourth * east2 * east2 / 24.0
+                        + self.northing_sixth * east2 * east2 * east2 / 720.0))
             + self.false_northing;
         (easting, northing)
     }

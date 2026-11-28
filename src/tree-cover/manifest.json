@@ -442,6 +442,227 @@
         "attribution": "OpenStreetMap contributors",
         "sourceUrl": "https://www.openstreetmap.org/copyright"
       }
+    },
+    {
+      "id": "stl",
+      "name": "St. Louis",
+      "bounds": {
+        "south": 38.53100510524067,
+        "west": -90.45466887388689,
+        "north": 38.77700916950935,
+        "east": -90.03909678229087
+      },
+      "trees": 123932,
+      "updated": "2026-11-27",
+      "attribution": "City of St. Louis Forestry Division street and park trees",
+      "sourceUrl": "https://www.stlouis-mo.gov/data/datasets/dataset.cfm?id=127",
+      "field": {
+        "trees": {
+          "file": "stl.bin",
+          "format": 3,
+          "count": 161676,
+          "bytes": 929593,
+          "sha256": "40e66a0add02692facfb0600cde828d972c4be3b50df4e84f6162c1e55351b9e"
+        },
+        "land": {
+          "file": "stl.bin",
+          "format": 1,
+          "count": 2,
+          "bytes": 15371,
+          "sha256": "a4d372a6a4340b5843c7d605148f11fd8f3345869670b6dbd805f97eed2abad4"
+        },
+        "canopy": {
+          "file": "stl.bin",
+          "format": 2,
+          "polygons": 290414,
+          "vertices": 8184226,
+          "bytes": 21217946,
+          "sha256": "e5e45cce5767afc97f664cdd864d07e6ec6f8eb3b3496d2377d9c1d34cfbeef1",
+          "squareKm": 106.8,
+          "measuredHeights": 120211,
+          "updated": "2026-11-27",
+          "attribution": "Tree cover © US EPA EnviroAtlas (St. Louis 1 m land cover)",
+          "sourceUrl": "https://enviroatlas.epa.gov/enviroatlas/datafactsheets/fct_meter_scale_urban_land_cover.pdf",
+          "heightAttribution": "Canopy heights © Meta and World Resources Institute (CC BY 4.0)",
+          "heightSourceUrl": "https://registry.opendata.aws/dataforgood-fb-forests/"
+        },
+        "fillSigmaMeters": 15,
+        "tightSigmaAlongMeters": 15,
+        "tightSigmaAcrossMeters": 4,
+        "crownAllometry": {
+          "form": "loglog",
+          "a": -0.58934,
+          "b": 2.25241,
+          "logBiasCorrection": 0.0086,
+          "source": "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), LoMidW red maple"
+        },
+        "maxDbhInches": 60,
+        "imputedDbhInches": 7,
+        "clampedTrees": 21,
+        "imputedTrees": 12425,
+        "osmTrees": 37744,
+        "osmTreeDedup": 25807,
+        "osmImputedCrowns": 37744,
+        "meanCoverOverLand": 0.317,
+        "coverSamples": 1000000,
+        "coverSeed": 42,
+        "genus": {
+          "table": [
+            {
+              "genus": "Acer",
+              "common": "Maple",
+              "count": 22473
+            },
+            {
+              "genus": "Quercus",
+              "common": "Oak",
+              "count": 17668
+            },
+            {
+              "genus": "Pyrus",
+              "common": "Pear",
+              "count": 5930
+            },
+            {
+              "genus": "Ulmus",
+              "common": "Elm",
+              "count": 5677
+            },
+            {
+              "genus": "Fraxinus",
+              "common": "Ash",
+              "count": 5272
+            },
+            {
+              "genus": "Cercis",
+              "common": "Redbud",
+              "count": 5108
+            },
+            {
+              "genus": "Platanus",
+              "common": "London planetree",
+              "count": 4948
+            },
+            {
+              "genus": "Tilia",
+              "common": "Linden",
+              "count": 4328
+            },
+            {
+              "genus": "Pinus",
+              "common": "Pine",
+              "count": 3424
+            },
+            {
+              "genus": "Prunus",
+              "common": "Cherry",
+              "count": 3255
+            },
+            {
+              "genus": "Liquidambar",
+              "common": "Sweetgum",
+              "count": 3008
+            }
+          ],
+          "otherCount": 80585
+        },
+        "density": {
+          "min": 0,
+          "max": 1,
+          "mean": 0.317,
+          "median": 0.261,
+          "percentiles": {
+            "p1": 0,
+            "p5": 0,
+            "p10": 0.002,
+            "p20": 0.028,
+            "p30": 0.089,
+            "p40": 0.17,
+            "p50": 0.261,
+            "p60": 0.359,
+            "p70": 0.465,
+            "p80": 0.585,
+            "p90": 0.737,
+            "p95": 0.851,
+            "p97": 0.915,
+            "p99": 0.989
+          }
+        },
+        "updated": "2026-11-27",
+        "attribution": "path & tree data © OpenStreetMap contributors",
+        "sourceUrl": "https://www.openstreetmap.org/copyright"
+      },
+      "streets": {
+        "file": "stl.bin",
+        "format": 6,
+        "segments": 31628,
+        "vertices": 266626,
+        "bytes": 2291168,
+        "sha256": "7ef32c32c15ca41a0850e05f9953457b0018ec84e902562fd2aa7c5d56a21e96",
+        "densifyMeters": 25,
+        "sidewalkInsetMeters": 2,
+        "alleys": true,
+        "density": {
+          "min": 0,
+          "max": 1,
+          "mean": 0.268,
+          "median": 0.173,
+          "percentiles": {
+            "p1": 0,
+            "p5": 0,
+            "p10": 0,
+            "p20": 0.008,
+            "p30": 0.039,
+            "p40": 0.094,
+            "p50": 0.173,
+            "p60": 0.271,
+            "p70": 0.39,
+            "p80": 0.53,
+            "p90": 0.709,
+            "p95": 0.828,
+            "p97": 0.888,
+            "p99": 0.962
+          }
+        },
+        "updated": "2026-11-27",
+        "attribution": "City of St. Louis streets, St. Louis County street centerlines, and IDOT functional class roads",
+        "sourceUrl": "https://maps9.stlouis-mo.gov/arcgis/rest/services/BASEMAP/MapServer/0"
+      },
+      "paths": {
+        "file": "stl.bin",
+        "format": 1,
+        "ways": 13151,
+        "segments": 13151,
+        "vertices": 91439,
+        "bytes": 779587,
+        "sha256": "30f4469b5334d8e54b328a427f64bd25a54a318519f5a48ab75f469e53337df0",
+        "km": 630.9,
+        "density": {
+          "min": 0,
+          "max": 1,
+          "mean": 0.264,
+          "median": 0.145,
+          "percentiles": {
+            "p1": 0,
+            "p5": 0,
+            "p10": 0,
+            "p20": 0.003,
+            "p30": 0.027,
+            "p40": 0.074,
+            "p50": 0.145,
+            "p60": 0.244,
+            "p70": 0.366,
+            "p80": 0.527,
+            "p90": 0.753,
+            "p95": 0.906,
+            "p97": 0.967,
+            "p99": 1
+          }
+        },
+        "updated": "2026-11-27",
+        "attribution": "OpenStreetMap contributors",
+        "sourceUrl": "https://www.openstreetmap.org/copyright"
+      }
     }
   ]
 }

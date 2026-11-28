@@ -120,11 +120,21 @@ export async function ingestBuildings(
   };
 }
 
+// St. Louis casts tree shade only until its footprints are wired.
+const BUILDINGS_BY_CITY: Record<string, BuildingSource | null> = {
+  nyc: NYC_BUILDINGS,
+  sf: SF_BUILDINGS,
+  stl: null,
+};
+
 if (import.meta.main) {
   const cityId = process.argv[2] ?? "nyc";
+  if (!(cityId in BUILDINGS_BY_CITY)) {
+    throw new Error(`no building source for ${cityId}`);
+  }
   await ingestBuildings(
     cityId,
-    cityId === "sf" ? SF_BUILDINGS : NYC_BUILDINGS,
+    BUILDINGS_BY_CITY[cityId],
     await loadLandContext(cityId),
   );
 }

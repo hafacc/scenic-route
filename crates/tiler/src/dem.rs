@@ -5,11 +5,12 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
 use tiff::decoder::{ChunkType, Decoder, DecodingResult, Limits};
 use tiff::tags::Tag;
 
 use crate::Fallible;
-use crate::heights::Tmerc;
+use crate::heights::{Tmerc, TmercRow};
 use crate::manifest::Bounds;
 use crate::raster::{lat_to_pixel_y, lng_to_pixel_x};
 
@@ -97,6 +98,22 @@ struct Mosaic {
     index_cell: f64,
 }
 
+impl Mosaic {
+    /// The first of this mosaic's tiles holding a projected point.
+    fn find(&self, tiles: &[TileGrid], x: f64, y: f64) -> Option<usize> {
+        let key = (
+            (x / self.index_cell).floor() as i64,
+            (y / self.index_cell).floor() as i64,
+        );
+        self.index.get(&key).and_then(|nearby| {
+            nearby
+                .iter()
+                .copied()
+                .find(|&position| tiles[position].contains(x, y))
+        })
+    }
+}
+
 /// A ground surface of one or more mosaics, sampled by longitude and latitude.
 pub struct Dem {
     mosaics: Vec<Mosaic>,
@@ -180,27 +197,16 @@ impl Dem {
     }
 
     /// The tile covering a point, without decoding; where surveys overlap, the first mosaic wins.
+    #[cfg(test)]
     pub fn tile_of(&mut self, lng: f64, lat: f64) -> Option<usize> {
-        for mosaic in &self.mosaics {
+        self.mosaics.iter().find_map(|mosaic| {
             let (x, y) = mosaic.projection.forward(lng, lat);
-            let key = (
-                (x / mosaic.index_cell).floor() as i64,
-                (y / mosaic.index_cell).floor() as i64,
-            );
-            let found = mosaic.index.get(&key).and_then(|nearby| {
-                nearby
-                    .iter()
-                    .copied()
-                    .find(|&position| self.tiles[position].contains(x, y))
-            });
-            if found.is_some() {
-                return found;
-            }
-        }
-        None
+            mosaic.find(&self.tiles, x, y)
+        })
     }
 
     /// The reading at a point known to fall in `position`, decoding that tile if it isn't held.
+    #[cfg(test)]
     pub fn sample_in(&mut self, position: usize, lng: f64, lat: f64) -> Fallible<Option<f32>> {
         self.load(position)?;
         let (x, y) = self.mosaics[self.tiles[position].mosaic]
@@ -678,52 +684,147 @@ struct Sampled {
 /// Every cell read from the tile that covers it, each tile decoded once.
 /// A row's cells are cut into runs of one tile, and the runs visited grouped by tile, so a tile's
 /// cells come in row-major order as a whole-field bucket would list them, but in a few bytes a run.
+/// A cell the first survey's tile leaves blank is read again from the next survey's, since a
+/// staged square runs past its project's edge as nodata: Missouri's squares cross the river.
 fn sample_cells(grid: &CellGrid, dem: &mut Dem) -> Fallible<Sampled> {
-    let mut runs: Vec<(u32, u32, u32, u32)> = Vec::new(); // (tile, row, from column, to column)
-    for row in 0..grid.height {
-        let lat = grid.lat(row);
-        let mut open: Option<(usize, usize)> = None; // (tile, first column)
-        for column in 0..=grid.width {
-            let tile = if column < grid.width {
-                dem.tile_of(grid.lng(column), lat)
-            } else {
-                None
-            };
-            if let Some((held, from)) = open
-                && tile != Some(held)
-            {
-                runs.push((held as u32, row as u32, from as u32, column as u32));
-                open = None;
-            }
-            if open.is_none()
-                && let Some(tile) = tile
-            {
-                open = Some((tile, column));
-            }
-        }
-    }
-    // Stable, so each tile's runs stay in row order.
-    runs.sort_by_key(|run| run.0);
-
     let mut sampled = Sampled {
         meters: vec![f32::NAN; grid.width * grid.height],
         low: f32::INFINITY,
         high: f32::NEG_INFINITY,
         filled: 0,
     };
-    for (tile, row, from, to) in runs {
-        let (tile, row) = (tile as usize, row as usize);
-        let lat = grid.lat(row);
-        for column in from as usize..to as usize {
-            if let Some(value) = dem.sample_in(tile, grid.lng(column), lat)? {
-                sampled.meters[row * grid.width + column] = value;
-                sampled.low = sampled.low.min(value);
-                sampled.high = sampled.high.max(value);
-                sampled.filled += 1;
-            }
-        }
+    // Per row, the column spans no survey covers, found in the first pass so later ones skip them.
+    let mut uncovered: Vec<Vec<(u32, u32)>> = vec![Vec::new(); grid.height];
+    for survey in 0..dem.mosaics.len() {
+        sample_survey(grid, dem, survey, &mut sampled, &mut uncovered)?;
     }
     Ok(sampled)
+}
+
+/// One row's runs of `(tile, row, from column, to column)`, and its spans no survey covers.
+type RowRuns = (Vec<(u32, u32, u32, u32)>, Vec<(u32, u32)>);
+
+/// Fills the cells still blank from survey `survey`'s tiles alone.
+fn sample_survey(
+    grid: &CellGrid,
+    dem: &mut Dem,
+    survey: usize,
+    sampled: &mut Sampled,
+    uncovered: &mut [Vec<(u32, u32)>],
+) -> Fallible<()> {
+    let mark_uncovered = survey == 0 && dem.mosaics.len() > 1;
+    let shared: &Dem = dem;
+    let mosaic = &shared.mosaics[survey];
+    let meters = &sampled.meters;
+    let skipped: &[Vec<(u32, u32)>] = uncovered;
+    let rows: Vec<RowRuns> = (0..grid.height)
+        .into_par_iter()
+        .map(|row| {
+            let lat = grid.lat(row);
+            let terms = mosaic.projection.row(lat);
+            let later: Vec<TmercRow> = if mark_uncovered {
+                shared.mosaics[1..]
+                    .iter()
+                    .map(|other| other.projection.row(lat))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let mut skips = skipped[row].iter().peekable();
+            let mut runs = Vec::new();
+            let mut gaps = Vec::new();
+            let mut open: Option<(usize, usize)> = None; // (tile, first column)
+            let mut gap: Option<usize> = None; // first column
+            for column in 0..=grid.width {
+                while skips.peek().is_some_and(|&&(_, to)| to as usize <= column) {
+                    skips.next();
+                }
+                let skip = skips
+                    .peek()
+                    .is_some_and(|&&(from, _)| from as usize <= column);
+                let blank =
+                    column < grid.width && !skip && meters[row * grid.width + column].is_nan();
+                let mut tile = None;
+                let mut bare = false;
+                if blank {
+                    let lng = grid.lng(column);
+                    let (x, y) = terms.forward(lng);
+                    tile = mosaic.find(&shared.tiles, x, y);
+                    bare = mark_uncovered
+                        && tile.is_none()
+                        && !later.iter().zip(&shared.mosaics[1..]).any(|(other, next)| {
+                            let (x, y) = other.forward(lng);
+                            next.find(&shared.tiles, x, y).is_some()
+                        });
+                }
+                if let Some(from) = gap
+                    && !bare
+                {
+                    gaps.push((from as u32, column as u32));
+                    gap = None;
+                }
+                if gap.is_none() && bare {
+                    gap = Some(column);
+                }
+                if let Some((held, from)) = open
+                    && tile != Some(held)
+                {
+                    runs.push((held as u32, row as u32, from as u32, column as u32));
+                    open = None;
+                }
+                if open.is_none()
+                    && let Some(tile) = tile
+                {
+                    open = Some((tile, column));
+                }
+            }
+            (runs, gaps)
+        })
+        .collect();
+    let mut runs: Vec<(u32, u32, u32, u32)> = Vec::new();
+    for (row, (row_runs, gaps)) in rows.into_iter().enumerate() {
+        runs.extend(row_runs);
+        if mark_uncovered {
+            uncovered[row] = gaps;
+        }
+    }
+    // Stable, so each tile's runs stay in row order.
+    runs.sort_by_key(|run| run.0);
+
+    let projection = dem.mosaics[survey].projection;
+    let mut start = 0;
+    while start < runs.len() {
+        let tile = runs[start].0;
+        let end = start + runs[start..].iter().take_while(|run| run.0 == tile).count();
+        let tile = tile as usize;
+        dem.load(tile)?;
+        let held: &Dem = dem;
+        let readings: Vec<Vec<Option<f32>>> = runs[start..end]
+            .par_iter()
+            .map(|&(_, row, from, to)| {
+                let terms = projection.row(grid.lat(row as usize));
+                (from as usize..to as usize)
+                    .map(|column| {
+                        let (x, y) = terms.forward(grid.lng(column));
+                        held.read(tile, x, y)
+                    })
+                    .collect()
+            })
+            .collect();
+        for (&(_, row, from, _), values) in runs[start..end].iter().zip(readings) {
+            let offset = row as usize * grid.width + from as usize;
+            for (cell, value) in values.into_iter().enumerate() {
+                if let Some(value) = value {
+                    sampled.meters[offset + cell] = value;
+                    sampled.low = sampled.low.min(value);
+                    sampled.high = sampled.high.max(value);
+                    sampled.filled += 1;
+                }
+            }
+        }
+        start = end;
+    }
+    Ok(())
 }
 
 /// Resamples the mosaic onto a longitude/latitude grid at `zoom`'s pixel size.
@@ -1159,6 +1260,50 @@ mod mosaic_tests {
             got.high,
             finite.iter().copied().fold(f32::NEG_INFINITY, f32::max)
         );
+    }
+
+    // Missouri's staged squares cross the river as nodata, and Illinois's survey must show through.
+    #[test]
+    fn a_cell_the_first_survey_leaves_blank_is_read_from_the_next() {
+        let (easting, northing) = UTM_10N.forward(IN_THE_EAST_BAY.0, IN_THE_EAST_BAY.1);
+        // Cornered on the block's center, so the first's nodata corner falls inside the grid and
+        // on ground of the second, which sits 5 m up and left.
+        let first = scratch("fall-through", "first.tif");
+        let second = scratch("fall-through", "second.tif");
+        write_sloped(&first, easting, northing, 10.0);
+        write_sloped(&second, easting - 5.0, northing + 5.0, 500.0);
+        let (_, grid) = around_the_block();
+        let mut alone =
+            Dem::open(std::slice::from_ref(&first), UTM_10N, 0).expect("the first survey alone");
+        let before = sample_cells(&grid, &mut alone).expect("a sampled grid");
+        let mut both = Dem::open_mosaics(&[
+            MosaicTiles {
+                projection: UTM_10N,
+                band: 0,
+                paths: vec![first],
+            },
+            MosaicTiles {
+                projection: UTM_10N,
+                band: 0,
+                paths: vec![second],
+            },
+        ])
+        .expect("two surveys of one square");
+        let after = sample_cells(&grid, &mut both).expect("a sampled grid");
+        assert_eq!(
+            both.decoded, 2,
+            "each survey's tile decoded in its own pass only"
+        );
+        let mut through = 0;
+        for (old, new) in before.meters.iter().zip(&after.meters) {
+            if old.is_finite() {
+                assert_eq!(old.to_bits(), new.to_bits(), "the first survey still wins");
+            } else if new.is_finite() {
+                assert!(*new >= 500.0, "a blank cell read from the second survey");
+                through += 1;
+            }
+        }
+        assert!(through > 0, "the nodata corner shows the second survey");
     }
 
     #[test]
