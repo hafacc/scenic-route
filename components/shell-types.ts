@@ -47,10 +47,6 @@ export interface ShellDeck {
   city: City;
   auth: AuthState;
   pinCount: number;
-  refreshingClaims: boolean;
-  onSignIn: () => void;
-  onSignOut: () => void | Promise<void>;
-  onRefreshClaims: () => void | Promise<void>;
   onAbout: () => void;
   onSelectCity: (city: City) => void;
   onLogHere: () => void;
@@ -60,7 +56,6 @@ export interface ShellDeck {
   // Deep-linked from the hash, so the shell owns it though a deck renders the dialog.
   settingsSection: string | null;
   onSettings: (section: string | null) => void;
-  syncingAs: string | null;
   // Read at share time, not passed as a value, since the camera is no signal.
   camera: () => Camera | null;
   hashApplied: boolean;

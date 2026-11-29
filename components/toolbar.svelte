@@ -8,13 +8,10 @@ import {
   FiInbox,
   FiInfo,
   FiLoader,
-  FiLogIn,
-  FiLogOut,
   FiMap,
+  FiMenu,
   FiMessageSquare,
-  FiRefreshCw,
   FiSliders,
-  FiUser,
 } from "../src/icons/glyphs";
 import type { AppPage } from "../src/pages";
 import CityDialog from "./city-dialog.svelte";
@@ -33,15 +30,11 @@ interface ToolbarProps {
   auth: AuthState;
   pinCount: number;
   city: City;
-  refreshingClaims: boolean;
   controls: Snippet | null;
   // Lenses routes at now, so it has no clock.
   clock: boolean;
   // The other deck, as a menu row; neither page knows the other's URL.
   otherPage: AppPage;
-  onSignIn: () => void;
-  onSignOut: () => void | Promise<void>;
-  onRefreshClaims: () => void | Promise<void>;
   onAbout: () => void;
   onSettings: (section?: string) => void;
   onLogHere: () => void;
@@ -56,30 +49,13 @@ const MENU_ITEM =
   "flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60";
 const MENU_DIVIDER = "border-b border-slate-200/60 dark:border-slate-700/60";
 
-// Whole strings, since a line break inside markup text would reach the DOM.
-const NOT_ADMIN =
-  "You're signed in, but your account doesn't have admin access yet. Ask an admin to grant you the ";
-const NOT_ADMIN_END = " claim.";
-
-function initialFor(email: string | null): string {
-  if (!email) {
-    return "?";
-  }
-  const first = email.trim().charAt(0).toUpperCase();
-  return first || "?";
-}
-
 const {
   auth,
   pinCount,
   city,
-  refreshingClaims,
   controls,
   clock,
   otherPage,
-  onSignIn,
-  onSignOut,
-  onRefreshClaims,
   onAbout,
   onSettings,
   onLogHere,
@@ -102,7 +78,6 @@ const installer = useInstall();
 const pinsLogged = $derived(
   pinCount === 1 ? "1 pin logged" : `${pinCount} pins logged`,
 );
-const signedIn = $derived(auth.kind === "signedIn");
 const email = $derived(auth.kind === "signedIn" ? auth.info.user.email : null);
 const isAdmin = $derived(auth.kind === "signedIn" && auth.info.admin);
 
@@ -153,16 +128,6 @@ function openAbout(): void {
   menuOpen = false;
   onAbout();
 }
-
-function signOut(): void {
-  menuOpen = false;
-  void onSignOut();
-}
-
-function signIn(): void {
-  menuOpen = false;
-  onSignIn();
-}
 </script>
 
 <!-- Gap 4px on a phone, where 8px can't fit eight circles; z-1200 clears every z-1000 layer. -->
@@ -195,25 +160,17 @@ function signIn(): void {
       onclick={toggleMenu}
       aria-haspopup="menu"
       aria-expanded={menuOpen}
-      aria-label={signedIn ? "Account menu" : "Menu"}
+      aria-label="Menu"
       class="grid h-10 w-10 place-items-center rounded-full bg-white/85 text-sm font-semibold text-slate-700 shadow-lg ring-1 ring-black/5 backdrop-blur-md transition hover:bg-white dark:bg-slate-800/80 dark:text-slate-100 dark:ring-white/10 dark:hover:bg-slate-800"
     >
-      {#if signedIn}
-        <span
-          class="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white"
-        >
-          {initialFor(email)}
-        </span>
-      {:else}
-        <Icon icon={FiUser} class="h-4 w-4" aria-hidden="true" />
-      {/if}
+      <Icon icon={FiMenu} class="h-4 w-4" aria-hidden="true" />
     </button>
     {#if menuOpen}
       <div
         role="menu"
         class="toolbar-menu absolute right-0 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl bg-white/95 shadow-2xl ring-1 ring-black/5 backdrop-blur-md dark:bg-slate-800/95 dark:ring-white/10"
       >
-        {#if signedIn}
+        {#if isAdmin}
           <div class={`px-4 py-3 ${MENU_DIVIDER}`}>
             <p
               class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500"
@@ -225,18 +182,10 @@ function signIn(): void {
             >
               {email ?? "Unknown"}
             </p>
-            {#if isAdmin}
-              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                {pinsLogged}
-              </p>
-            {:else}
-              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                {NOT_ADMIN}<code>admin</code>{NOT_ADMIN_END}
-              </p>
-            {/if}
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              {pinsLogged}
+            </p>
           </div>
-        {/if}
-        {#if isAdmin}
           <button
             type="button"
             role="menuitem"
@@ -260,8 +209,6 @@ function signIn(): void {
               {/if}
             </span>
           </button>
-        {/if}
-        {#if isAdmin}
           <button
             type="button"
             role="menuitem"
@@ -269,20 +216,6 @@ function signIn(): void {
             class={`${MENU_ITEM} ${MENU_DIVIDER}`}
           >
             <Icon icon={FiInbox} />Feedback inbox
-          </button>
-        {/if}
-        {#if signedIn && !isAdmin}
-          <button
-            type="button"
-            role="menuitem"
-            onclick={() => void onRefreshClaims()}
-            disabled={refreshingClaims}
-            class={`disabled:opacity-50 ${MENU_ITEM} ${MENU_DIVIDER}`}
-          >
-            <Icon
-              icon={FiRefreshCw}
-              class={refreshingClaims ? "animate-spin" : undefined}
-            />Check again
           </button>
         {/if}
         {#if CITIES.length > 1}
@@ -360,25 +293,6 @@ function signIn(): void {
         >
           <Icon icon={FiInfo} />About
         </button>
-        {#if signedIn}
-          <button
-            type="button"
-            role="menuitem"
-            onclick={signOut}
-            class={MENU_ITEM}
-          >
-            <Icon icon={FiLogOut} />Sign out
-          </button>
-        {:else}
-          <button
-            type="button"
-            role="menuitem"
-            onclick={signIn}
-            class={MENU_ITEM}
-          >
-            <Icon icon={FiLogIn} />Sign in
-          </button>
-        {/if}
       </div>
     {/if}
   </div>

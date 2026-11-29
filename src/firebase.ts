@@ -24,7 +24,6 @@ import {
   persistentMultipleTabManager,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   waitForPendingWrites,
 } from "firebase/firestore";
@@ -112,6 +111,20 @@ export async function signOutUser(): Promise<void> {
   await signOut(ensureAuth());
 }
 
+/** Sign out the current user unless a fresh token says they are an admin. */
+export async function signOutNonAdmin(): Promise<void> {
+  const user = ensureAuth().currentUser;
+  if (!user) {
+    return;
+  }
+  // Forced, so a newly granted admin counts; it throws offline, so an admin is never signed out
+  // for a failed fetch.
+  const result = await user.getIdTokenResult(true);
+  if (result.claims.admin !== true) {
+    await signOut(ensureAuth());
+  }
+}
+
 export async function sendPasswordReset(email: string): Promise<void> {
   await sendPasswordResetEmail(ensureAuth(), email);
 }
@@ -123,37 +136,6 @@ export async function refreshClaims(): Promise<void> {
     return;
   }
   await user.getIdToken(true);
-}
-
-// Per-uid and optional: the app works signed out and keeps working if this never loads.
-const SETTINGS = "settings";
-
-function settingsDoc(uid: string) {
-  return doc(ensureDb(), SETTINGS, uid);
-}
-
-// `undefined` until the first sync, which is not an error.
-export function watchSettings(
-  uid: string,
-  callback: (document: unknown | undefined) => void,
-  onError?: (error: FirestoreError) => void,
-): () => void {
-  return onSnapshot(
-    settingsDoc(uid),
-    (snapshot) => {
-      callback(snapshot.data());
-    },
-    (error) => {
-      onError?.(error);
-    },
-  );
-}
-
-export async function writeSettings(
-  uid: string,
-  document: object,
-): Promise<void> {
-  await setDoc(settingsDoc(uid), document);
 }
 
 function rawPinsCollection(): CollectionReference {

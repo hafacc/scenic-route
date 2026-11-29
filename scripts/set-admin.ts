@@ -1,4 +1,4 @@
-// Sets the `admin` claim gating /logger; needs ./service-account.json from the Firebase console.
+// Sets the `admin` claim gating pins and the feedback inbox; needs ./service-account.json from the Firebase console.
 
 import { readFileSync } from "node:fs";
 import { cert, initializeApp, type ServiceAccount } from "firebase-admin/app";
@@ -21,5 +21,5 @@ const user = await getAuth().getUserByEmail(email);
 await getAuth().setCustomUserClaims(user.uid, { admin });
 
 console.log(
-  `Set admin=${admin} on ${email} (uid: ${user.uid}). They need to sign out and back in, click "Check again" on the access-pending screen, or wait up to an hour for the token to refresh.`,
+  `Set admin=${admin} on ${email} (uid: ${user.uid}). They need to sign out and back in, click "Check again" on the /admin page, or wait up to an hour for the token to refresh.`,
 );

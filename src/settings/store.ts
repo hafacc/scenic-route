@@ -44,10 +44,8 @@ export interface Settings {
   hiddenGates: readonly GateKey[];
   // A ./offline.ts coverage id; the service worker holds and enforces its own copy.
   coverage: string;
-  // Opt-in to remembering walked streets; this device's alone, so ./sync.ts never uploads it.
+  // Opt-in to remembering walked streets.
   trackWalks: boolean;
-  // Keyed by field name or `weights.<factor>`; drives the per-field merge in ./sync.ts.
-  updatedAt: Readonly<Record<string, number>>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -66,7 +64,6 @@ export const DEFAULT_SETTINGS: Settings = {
   lensExtras: [],
   coverage: DEFAULT_COVERAGE,
   trackWalks: false,
-  updatedAt: {},
 };
 
 const REGISTRY_ORDER: readonly OverlayId[] = OVERLAYS.map(({ id }) => id);
@@ -150,24 +147,6 @@ interface LegacyLensFields {
   mode?: unknown;
   modeLayers?: unknown;
 }
-const LEGACY_LENS_STAMP = "mode";
-const LEGACY_LAYERS_STAMP = "modeLayers.";
-
-// The current name wins where a document carries both.
-function lensStamps(marks: Record<string, number>): Record<string, number> {
-  const renamed: Record<string, number> = {};
-  for (const [path, at] of Object.entries(marks)) {
-    if (path === LEGACY_LENS_STAMP) {
-      renamed.lens ??= at;
-    } else if (path.startsWith(LEGACY_LAYERS_STAMP)) {
-      renamed[`lensLayers.${path.slice(LEGACY_LAYERS_STAMP.length)}`] ??= at;
-    } else {
-      renamed[path] = at;
-    }
-  }
-  return renamed;
-}
-
 function storedLens(value: unknown): LensId {
   return typeof value === "string" && isLensId(value) ? value : DEFAULT_LENS.id;
 }
@@ -203,16 +182,6 @@ function storedLensLayers(
       }
     }
     return layers;
-  }
-}
-
-function stamps(value: unknown): Record<string, number> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return {};
-  } else {
-    return Object.fromEntries(
-      Object.entries(value).filter(([, at]) => Number.isFinite(at)),
-    );
   }
 }
 
@@ -288,7 +257,6 @@ export function settingsFrom(
         ? (stored.coverage as string)
         : DEFAULT_COVERAGE,
       trackWalks: stored.trackWalks === true,
-      updatedAt: lensStamps(stamps(stored.updatedAt)),
     },
     migrated: folded?.found ?? false,
   };
@@ -310,11 +278,6 @@ function document(raw: string | null): Partial<Settings> {
   } catch {
     return {};
   }
-}
-
-// Same validation for a remote document, but this device's legacy keys have no say in it.
-export function settingsFromDocument(stored: Partial<Settings>): Settings {
-  return settingsFrom(stored, () => null).settings;
 }
 
 // A newer build's document must degrade rather than break.
@@ -368,54 +331,9 @@ export function settings(): Settings {
   return current;
 }
 
-// Stamped per factor and per switch, read off the values since callers write the whole object back.
-function stamped(patch: Partial<Settings>, at: number): Record<string, number> {
-  const marks: Record<string, number> = {};
-  for (const [field, value] of Object.entries(patch)) {
-    if (field === "updatedAt") {
-    } else if (field === "weights") {
-      for (const [key, weight] of Object.entries(value as object)) {
-        if (weight !== current.weights[key as FactorKey]) {
-          marks[`weights.${key}`] = at;
-        }
-      }
-    } else if (field === "toggles") {
-      for (const [key, state] of Object.entries(value as object)) {
-        if (state !== current.toggles[key as keyof Toggles]) {
-          marks[`toggles.${key}`] = at;
-        }
-      }
-    } else if (field === "lensLayers") {
-      // Compared by contents, since every list in the rewritten map is a fresh array.
-      for (const [id, hidden] of Object.entries(value as object)) {
-        const before = current.lensLayers[id as LensId] ?? [];
-        if ((hidden as readonly OverlayId[]).join() !== before.join()) {
-          marks[`lensLayers.${id}`] = at;
-        }
-      }
-    } else {
-      marks[field] = at;
-    }
-  }
-  return marks;
-}
-
-export function updateSettings(
-  patch: Partial<Settings>,
-  at = Date.now(),
-): void {
-  current = {
-    ...current,
-    ...patch,
-    updatedAt: { ...current.updatedAt, ...stamped(patch, at) },
-  };
-  write(current);
-  announce();
-}
-
-// Already stamped; restamping would make every sign-in look like a fresh edit.
-export function adoptSettings(next: Settings): void {
-  current = next;
+/** Merge a change into the settings, save it on this device and notify listeners. */
+export function updateSettings(patch: Partial<Settings>): void {
+  current = { ...current, ...patch };
   write(current);
   announce();
 }

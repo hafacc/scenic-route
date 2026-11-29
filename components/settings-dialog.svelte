@@ -19,7 +19,6 @@ interface SettingsDialogProps {
   onWeight?: (key: FactorKey, weight: number) => void;
   onGate?: (key: GateKey, on: boolean) => void;
   sections?: readonly SettingsSection[];
-  syncingAs: string | null;
   // The empty string means the page with no group in mind.
   section: string | null;
   onClose: () => void;
@@ -27,8 +26,7 @@ interface SettingsDialogProps {
 
 const LAYERS_CAPTION =
   "The order of the layers menu, and which layers it offers. One order for every region — each shows the layers it has data for.";
-const LOCAL_NOTE =
-  "These settings are kept on this device. Sign in and they follow you to your others.";
+const LOCAL_NOTE = "These settings are kept on this device.";
 const ROUTING_CAPTION =
   "One value per preference — these are the route panel's own sliders. Hiding one takes it out of the panel; it still prices the route.";
 
@@ -37,16 +35,9 @@ const {
   onWeight,
   onGate,
   sections = SECTIONS,
-  syncingAs,
   section,
   onClose,
 }: SettingsDialogProps = $props();
-
-const syncNote = $derived(
-  syncingAs === null
-    ? LOCAL_NOTE
-    : `Synced with ${syncingAs}. Changes here reach your other devices, and theirs reach this one.`,
-);
 </script>
 
 <Sheet
@@ -105,7 +96,7 @@ const syncNote = $derived(
     <div
       class="mt-7 border-t border-slate-200/60 pt-4 text-xs text-slate-500 dark:border-slate-700/60 dark:text-slate-400"
     >
-      {syncNote}
+      {LOCAL_NOTE}
     </div>
   </div>
 </Sheet>
