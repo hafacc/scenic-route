@@ -25,8 +25,10 @@ import {
   outdated,
   POINTER_PATH,
   pageFor,
+  STORED_AT,
   type Store,
   staleFeeds,
+  storedIsFresh,
 } from "./policy";
 import {
   forgetHeat,
@@ -314,6 +316,9 @@ async function serve(event: FetchEventLike, filed: Filed): Promise<Response> {
       (stored) => event.waitUntil(stored),
     );
   }
+  if (filed.freshForMs !== undefined) {
+    return await serveRecent(event, filed, filed.freshForMs, cache);
+  }
   const key = filed.cacheKey ?? request.url;
   const hit = await cache.match(key);
   if (hit) {
@@ -332,6 +337,50 @@ async function serve(event: FetchEventLike, filed: Filed): Promise<Response> {
     event.waitUntil(checkGone(filed.path, filed.hash));
   }
   return response;
+}
+
+// A copy within its freshness answers alone; an older one only when the network fails or stalls.
+async function serveRecent(
+  event: FetchEventLike,
+  filed: Filed,
+  freshForMs: number,
+  cache: Cache,
+): Promise<Response> {
+  const key = filed.cacheKey ?? event.request.url;
+  const stored = await cache.match(key);
+  const storedAt = Number(stored?.headers.get(STORED_AT) ?? Number.NaN);
+  if (
+    stored &&
+    storedIsFresh(
+      Number.isFinite(storedAt) ? storedAt : null,
+      Date.now(),
+      freshForMs,
+    )
+  ) {
+    event.waitUntil(read(filed.store, key));
+    return stored;
+  }
+  return await freshThenStored(
+    event.request,
+    fetch,
+    {
+      match: () => cache.match(key),
+      put: (_asked, response) => store(filed.store, key, stamped(response)),
+    },
+    (kept) => event.waitUntil(kept),
+    { goneWins: true },
+  );
+}
+
+// The same response carrying the time it was stored, which the freshness rule reads back.
+function stamped(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set(STORED_AT, String(Date.now()));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 // A page holding an older pointer than the stored one asks for a version the bucket may have deleted.

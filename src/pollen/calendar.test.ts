@@ -121,6 +121,7 @@ test("out of season nothing is asked for and the renderer fetches nothing", asyn
       levels,
       colors: slotColors(TABLE),
       layers,
+      wind: null,
     },
     { x: 0, y: 0, z: 14 },
   );

@@ -14,6 +14,10 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
         "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
     },
     {
+      label: "Wind forecast",
+      detail: "Hourly wind forecast · National Weather Service",
+    },
+    {
       label: "Tree canopy",
       detail: "2017 LiDAR tree canopy · NYC OTI / NYC Parks",
     },
@@ -72,6 +76,10 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
       label: "Tree pollen",
       detail:
         "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+    },
+    {
+      label: "Wind forecast",
+      detail: "Hourly wind forecast · National Weather Service",
     },
     {
       label: "Tree canopy",
@@ -148,6 +156,10 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
       label: "Tree pollen",
       detail:
         "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+    },
+    {
+      label: "Wind forecast",
+      detail: "Hourly wind forecast · National Weather Service",
     },
     {
       label: "Tree canopy",

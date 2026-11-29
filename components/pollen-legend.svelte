@@ -18,7 +18,9 @@ import {
   togglePollen,
 } from "../src/pollen/filter";
 import { OTHER_SLOT, UNNAMED_COLOR, UNNAMED_KEY } from "../src/pollen/scale";
+import { mapWindAt, subscribeWind, windLine } from "../src/pollen/wind";
 import {
+  getResolvedDate,
   getResolvedDay,
   parseDay,
   subscribeRouteTime,
@@ -82,6 +84,18 @@ const rows = $derived.by((): Row[] => {
 const flowering = $derived(rows.some((row) => row.phase !== null));
 const keys = $derived(rows.map((row) => row.key));
 const anyOn = $derived(keys.some((key) => !off.current.has(key)));
+// The hour's wind at the map's forecast point, read again as the clock or a forecast moves.
+const wind = fromStore(
+  (notify) => {
+    const stopTime = subscribeRouteTime(notify);
+    const stopWind = subscribeWind(notify);
+    return () => {
+      stopTime();
+      stopWind();
+    };
+  },
+  () => windLine(mapWindAt(getResolvedDate().getTime())),
+);
 </script>
 
 {#if table}
@@ -141,6 +155,9 @@ const anyOn = $derived(keys.some((key) => !off.current.has(key)));
           </li>
         {/each}
       </ul>
+      <p class="mt-1.5 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+        {wind.current}
+      </p>
     {:else}
       <p class="text-xs text-slate-600 dark:text-slate-300">
         No tree pollen on this date.

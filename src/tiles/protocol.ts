@@ -72,6 +72,8 @@ export interface PollenParams {
   levels: number[]; // per slot 0..11: state × on; slot 11 the unnamed canopy's weighted mix
   colors: number[]; // per slot, a genus palette index
   layers: number[]; // the packed layers holding a nonzero level; none draws nothing
+  // The hour's wind, which leans the pollen downwind; null draws the round core alone.
+  wind: { fromDeg: number; speed: number } | null;
 }
 
 export interface CanopyParams {

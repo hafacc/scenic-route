@@ -15,6 +15,15 @@ import {
 } from "../src/pollen/feed";
 import { getPollenOff, subscribePollenFilter } from "../src/pollen/filter";
 import {
+  getMapWindPoint,
+  mapWindAt,
+  nearestPoint,
+  requestWind,
+  setMapWindPoint,
+  subscribeWind,
+} from "../src/pollen/wind";
+import {
+  getResolvedDate,
   getResolvedDay,
   parseDay,
   subscribeRouteTime,
@@ -64,6 +73,8 @@ $effect(() => {
       levels,
       colors,
       layers,
+      // Only while something draws, so a quiet day's tiles don't wait on the forecast.
+      wind: layers.length > 0 ? mapWindAt(getResolvedDate().getTime()) : null,
     };
   };
   const { south, west, north, east } = city.bounds;
@@ -88,12 +99,26 @@ $effect(() => {
       layer.repaint();
     }
   };
-  const unsubscribeTime = subscribeRouteTime(repaint);
+  // The forecast point nearest the map's center; read once an hour at most (src/pollen/wind.ts).
+  const follow = (): void => {
+    const center = map.getCenter();
+    setMapWindPoint(nearestPoint(center.lat, center.lng));
+    requestWind(getMapWindPoint());
+  };
+  follow();
+  map.on("moveend", follow);
+  const unsubscribeWind = subscribeWind(repaint);
+  const unsubscribeTime = subscribeRouteTime(() => {
+    requestWind(getMapWindPoint());
+    repaint();
+  });
   const unsubscribeFilter = subscribePollenFilter(repaint);
   const unsubscribeFeed = subscribePollenFeed(repaint);
 
   return () => {
     unsubscribeTime();
+    unsubscribeWind();
+    map.off("moveend", follow);
     unsubscribeFilter();
     unsubscribeFeed();
     detach();
