@@ -64,6 +64,16 @@ export interface GenusParams {
   enabled: number[];
 }
 
+// Everything the pollen layer draws with; the page computes it, since the worker has no calendar.
+export interface PollenParams {
+  kind: "pollen";
+  url: string; // a {layer}/{z}/{x}/{y} template over the pollen field's four packed layers
+  maxNativeZoom: number; // the pollen field's finest baked level
+  levels: number[]; // per slot 0..11: state × on; slot 11 the unnamed canopy's weighted mix
+  colors: number[]; // per slot, a genus palette index
+  layers: number[]; // the packed layers holding a nonzero level; none draws nothing
+}
+
 export interface CanopyParams {
   kind: "canopy";
   url: string; // a {z}/{x}/{y} template
@@ -118,6 +128,7 @@ export type TileParams =
   | PoiParams
   | TreeDotsParams
   | GenusParams
+  | PollenParams
   | CanopyParams
   | ElevationParams
   | ShadeParams

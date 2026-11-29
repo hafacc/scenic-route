@@ -1,6 +1,7 @@
 <script lang="ts">
 import { type OverlayId, offeredOverlays } from "../../src/overlays/registry";
 import { LENSES_PAGE } from "../../src/pages";
+import { getPollenOff } from "../../src/pollen/filter";
 import { getPinnedTime } from "../../src/route-time/store";
 import type { RouteWeights } from "../../src/routing/cost";
 import { encodeRoute, encodeView, shareUrl } from "../../src/url-state";
@@ -29,7 +30,9 @@ function composeShareUrl(): string {
   const params = encodeHash(getPinnedTime());
   const camera = shell.camera();
   if (camera) {
-    for (const [key, value] of encodeView(camera, [...shown], city.id)) {
+    for (const [key, value] of encodeView(camera, [...shown], city.id, [
+      ...getPollenOff(),
+    ])) {
       params.append(key, value);
     }
   }

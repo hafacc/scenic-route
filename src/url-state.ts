@@ -76,6 +76,7 @@ export interface ViewUrlState {
   overlays: readonly string[] | null; // overlay ids; the caller validates them against the registry
   // Explicit, since inferring from the camera would drop `layers` only some cities offer.
   city: string | null;
+  pollenOff: readonly string[] | null; // the pollen key's trees left out; the store keeps any key
 }
 
 export const DEFAULT_WEIGHTS: RouteWeights = {
@@ -193,7 +194,7 @@ const LENS_KEYS: readonly string[] = [
   "hills",
   "ferries", // Explorer's gate key, same encoding
 ];
-const VIEW_KEYS: readonly string[] = ["at", "layers", "city"];
+const VIEW_KEYS: readonly string[] = ["at", "layers", "city", "pollen-off"];
 // What a link can say beyond where to look; the hash keeps these current.
 const STATE_KEYS: readonly string[] = [
   ...new Set([...ROUTE_KEYS, ...LENS_KEYS]),
@@ -419,10 +420,12 @@ export function encodeLenses(state: LensUrlState): URLSearchParams {
   return params;
 }
 
-// An empty `layers` is a deliberate "every overlay off", distinct from an absent one.
+// An empty `layers` is a deliberate "every overlay off", distinct from an absent one; the same
+// goes for `pollen-off`, every tree counted.
 export function decodeView(params: URLSearchParams): ViewUrlState {
   const at = params.get("at");
   const layers = params.get("layers");
+  const pollenOff = params.get("pollen-off");
   const [lat, lng, zoom] = (at ?? "").split(",");
   const center = at === null ? null : parsePoint(`${lat},${lng}`);
   const level = parseNumber(zoom ?? null, 0, MAX_ZOOM, Number.NaN);
@@ -430,13 +433,16 @@ export function decodeView(params: URLSearchParams): ViewUrlState {
     camera: center && Number.isFinite(level) ? { center, zoom: level } : null,
     overlays: layers === null ? null : layers.split(",").filter(Boolean),
     city: params.get("city"),
+    pollenOff: pollenOff === null ? null : pollenOff.split(",").filter(Boolean),
   };
 }
 
+// `pollenOff` rides along only with the pollen overlay, which is all it changes.
 export function encodeView(
   camera: Camera,
   overlays: readonly string[],
   city: string,
+  pollenOff: readonly string[] = [],
 ): URLSearchParams {
   const params = new URLSearchParams();
   params.set(
@@ -445,6 +451,9 @@ export function encodeView(
   );
   params.set("layers", overlays.join(","));
   params.set("city", city);
+  if (overlays.includes("pollen")) {
+    params.set("pollen-off", [...pollenOff].sort().join(","));
+  }
   return params;
 }
 

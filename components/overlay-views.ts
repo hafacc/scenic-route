@@ -11,6 +11,7 @@ import {
 } from "../src/overlays/colors";
 import type { OverlayId } from "../src/overlays/registry";
 import ElevationLegend from "./elevation-legend.svelte";
+import PollenLegend from "./pollen-legend.svelte";
 import TreeLegend from "./tree-legend.svelte";
 
 // One lazily imported layer and the props it mounts with; lazy-layer.svelte renders it.
@@ -110,5 +111,9 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
   genus: {
     layers: [layer(() => import("./genus-layer.svelte"))],
     legend: TreeLegend,
+  },
+  pollen: {
+    layers: [layer(() => import("./pollen-layer.svelte"))],
+    legend: PollenLegend,
   },
 };

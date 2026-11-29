@@ -119,11 +119,16 @@ export interface Cut {
   scale: number;
 }
 
-export function cutFor(maxNativeZoom: number, { x, y, z }: TileCoords): Cut {
+// `margin` source pixels around the tile, by default enough for a magnifying filter and none at a
+// baked level; any margin fetches the eight neighbors, so it must stay under a tile.
+export function cutFor(
+  maxNativeZoom: number,
+  { x, y, z }: TileCoords,
+  margin: number = z > maxNativeZoom ? MARGIN_PX : 0,
+): Cut {
   const magnified = z > maxNativeZoom;
   const sourceZoom = magnified ? maxNativeZoom : z;
   const scale = 2 ** (z - sourceZoom);
-  const margin = magnified ? MARGIN_PX : 0;
   const sourceX = Math.floor(x / scale);
   const sourceY = Math.floor(y / scale);
   const span = TILE_SIZE / scale;
@@ -135,7 +140,7 @@ export function cutFor(maxNativeZoom: number, { x, y, z }: TileCoords): Cut {
     originX: (x - sourceX * scale) * span - margin,
     originY: (y - sourceY * scale) * span - margin,
     size: span + 2 * margin,
-    ring: magnified ? 1 : 0,
+    ring: margin > 0 ? 1 : 0,
     margin,
     scale,
   };

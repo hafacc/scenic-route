@@ -34,6 +34,7 @@ const OVERLAYS_BY_CITY: Record<string, readonly OverlayId[]> = {
   nyc: [
     "canopy",
     "genus",
+    "pollen",
     "landmarks",
     "art",
     "ferries",
@@ -51,6 +52,7 @@ const OVERLAYS_BY_CITY: Record<string, readonly OverlayId[]> = {
   sf: [
     "canopy",
     "genus",
+    "pollen",
     "elevation",
     "landmarks",
     "art",
@@ -66,6 +68,7 @@ const OVERLAYS_BY_CITY: Record<string, readonly OverlayId[]> = {
   stl: [
     "canopy",
     "genus",
+    "pollen",
     "elevation",
     "landmarks",
     "art",

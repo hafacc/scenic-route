@@ -129,6 +129,7 @@ test("no view keys leaves every part of the view alone", () => {
     camera: null,
     overlays: null,
     city: null,
+    pollenOff: null,
   });
 });
 
@@ -137,11 +138,30 @@ test("the view round trips, and an empty layer list stays distinct from none", (
   const full = decodeView(
     hashParams(formatHash(encodeView(camera, ["shade"], "nyc"))),
   );
-  expect(full).toEqual({ camera, overlays: ["shade"], city: "nyc" });
+  expect(full).toEqual({
+    camera,
+    overlays: ["shade"],
+    city: "nyc",
+    pollenOff: null,
+  });
   const bare = decodeView(
     hashParams(formatHash(encodeView(camera, [], "nyc"))),
   );
   expect(bare.overlays).toEqual([]);
+});
+
+test("the pollen layer's left-out trees ride along with it, and only with it", () => {
+  const camera = { center: { lat: 40.7128, lng: -74.006 }, zoom: 15.5 };
+  const shared = (overlays: string[], off: string[]): string[] | null =>
+    decodeView(hashParams(formatHash(encodeView(camera, overlays, "nyc", off))))
+      .pollenOff as string[] | null;
+  expect(shared(["pollen"], ["Quercus", "unnamed"])).toEqual([
+    "Quercus",
+    "unnamed",
+  ]);
+  // Every tree on is said, so the link resets a reader who had some off.
+  expect(shared(["pollen"], [])).toEqual([]);
+  expect(shared(["shade"], ["Quercus"])).toBeNull();
 });
 
 test("rewriting the route keeps foreign keys, including the About flag", () => {

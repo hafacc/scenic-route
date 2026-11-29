@@ -6,6 +6,7 @@ import { historicRenderer } from "./historic";
 import { industrialRenderer } from "./industrial";
 import { linesRenderer } from "./lines";
 import { poiRenderer } from "./poi";
+import { pollenRenderer } from "./pollen";
 import type { DoneMessage, DrawMessage, ToWorker } from "./protocol";
 import type { TileRenderer } from "./renderer";
 import { repaintOnRestore, repeatable } from "./repaint";
@@ -90,6 +91,8 @@ function rasterize(
       return run(canopyRenderer, params, message, current);
     case "genus":
       return run(genusRenderer, params, message, current);
+    case "pollen":
+      return run(pollenRenderer, params, message, current);
     case "elevation":
       return run(elevationRenderer, params, message, current);
     case "shade":

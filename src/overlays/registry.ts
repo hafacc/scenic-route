@@ -5,6 +5,7 @@ import {
   MdDirectionsCar,
   MdDirectionsWalk,
   MdFactory,
+  MdGrain,
   MdMapsHomeWork,
   MdPalette,
   MdStorefront,
@@ -43,6 +44,7 @@ import { treeCoverOpacity } from "./shelter";
 export type OverlayId =
   | "canopy"
   | "genus"
+  | "pollen"
   | "landmarks"
   | "art"
   | "ferries"
@@ -234,6 +236,14 @@ export const OVERLAYS: readonly OverlayDef[] = [
     label: "Genus canopy",
     icon: { glyph: PiTreeStructureFill, class: "h-4 w-4" },
     swatch: null, // a color per genus, in its own key
+    exclusive: true,
+  },
+  // Its hues are a key to which tree, so like genus it shows alone.
+  {
+    id: "pollen",
+    label: "Tree pollen",
+    icon: { glyph: MdGrain, class: "h-4 w-4" },
+    swatch: null, // a color per tree, in its own key
     exclusive: true,
   },
 ];
