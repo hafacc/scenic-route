@@ -15,7 +15,7 @@ use crate::dem::{Dem, MosaicTiles};
 use crate::manifest::{Bounds, City, Manifest};
 use crate::{
     Fallible, canopy, caster_chunks, chunks, commercial, elevation, genus_field, graph,
-    graph_cache, heights, raster, shade,
+    graph_cache, heights, pollen_field, raster, shade,
 };
 
 /// The by-convention sources, `data/<kind>/<id>.bin`, kept out of the versioned manifest schema.
@@ -166,9 +166,20 @@ const CANOPY_CODE: [&str; 5] = [
 ];
 
 /// The genus field's modules: the transitive closure of genus_field.rs's imports.
-const GENUS_FIELD_CODE: [&str; 5] = [
+const GENUS_FIELD_CODE: [&str; 6] = [
     "genus_field.rs",
     "binfmt.rs",
+    "deposit.rs",
+    "geometry.rs",
+    "manifest.rs",
+    "raster.rs",
+];
+
+/// The pollen field's modules: the transitive closure of pollen_field.rs's imports.
+const POLLEN_FIELD_CODE: [&str; 6] = [
+    "pollen_field.rs",
+    "binfmt.rs",
+    "deposit.rs",
     "geometry.rs",
     "manifest.rs",
     "raster.rs",
@@ -187,7 +198,7 @@ const UNSTAMPED: [&str; 5] = [
 
 /// Every scope a stamp names with how many leading modules its pass calls into, for the closure tests.
 #[cfg(test)]
-const SCOPES: [(&[&str], usize); 9] = [
+const SCOPES: [(&[&str], usize); 10] = [
     (&SHADE_CODE, 1),
     (&GRAPH_CODE, 1),
     (&RELIEF_CODE, 2),
@@ -197,6 +208,7 @@ const SCOPES: [(&[&str], usize); 9] = [
     (&ELEVATION_CODE, 1),
     (&CANOPY_CODE, 1),
     (&GENUS_FIELD_CODE, 1),
+    (&POLLEN_FIELD_CODE, 1),
 ];
 
 /// Crate-root items a scope may name; each sets only speed or reporting, never a pass's output.
@@ -254,6 +266,11 @@ fn graph_pass(plan: &Plan, city: &City, stamp: String, bake: Option<&PathBuf>) -
             .chain(bake.cloned())
             .collect(),
     }
+}
+
+/// `data/pollen/<id>.bin`, by convention rather than through the manifest Rust parses.
+fn pollen_sources_file(data: &Path, city: &City) -> PathBuf {
+    data.join("pollen").join(format!("{}.bin", city.id))
 }
 
 /// The land mask the graph pass reads for the bridge column; every city carries one.
@@ -416,6 +433,7 @@ pub struct Plan {
     tiles: PathBuf,
     canopy_tiles: PathBuf,
     genus_field_tiles: PathBuf,
+    pollen_field_tiles: PathBuf,
     routing: PathBuf,
     /// `.build/graph-cache`: the graph pass's content-keyed entries, safe to delete.
     graph_cache: PathBuf,
@@ -555,13 +573,14 @@ impl Plan {
     }
 
     /// The directories every city writes into, each with the root-level names no city claims.
-    fn shared_roots(&self) -> [(&Path, &'static [&'static str]); 5] {
+    fn shared_roots(&self) -> [(&Path, &'static [&'static str]); 6] {
         [
             (&self.chunks, &[]),
             (&self.commercial_signals, &[]),
             (&self.casters, CASTER_EXEMPT),
             (&self.canopy_tiles, &[]),
             (&self.genus_field_tiles, &[]),
+            (&self.pollen_field_tiles, &[]),
         ]
     }
 }
@@ -937,6 +956,7 @@ struct Stamps<'a> {
     elevation_code: String,
     canopy_code: String,
     genus_field_code: String,
+    pollen_field_code: String,
     oids: HashMap<PathBuf, String>,
 }
 
@@ -952,6 +972,7 @@ impl<'a> Stamps<'a> {
             elevation_code: plan.code_scope(&ELEVATION_CODE)?,
             canopy_code: plan.code_scope(&CANOPY_CODE)?,
             genus_field_code: plan.code_scope(&GENUS_FIELD_CODE)?,
+            pollen_field_code: plan.code_scope(&POLLEN_FIELD_CODE)?,
             plan,
             oids: HashMap::new(),
         })
@@ -1128,7 +1149,30 @@ impl<'a> Stamps<'a> {
         Ok(hex(&digest.finalize()))
     }
 
-    /// Pass 8's keys: the topology base, and one per attribute column that folds the base.
+    /// The pollen field reads its own source file, the land it clips to and the canopy for slot 11.
+    fn pollen_field(&mut self, city: &City) -> Fallible<String> {
+        let mut digest = self.scoped_to("pollen-field", &self.pollen_field_code, [city])?;
+        field(&mut digest, city.id.as_bytes());
+        let sources = pollen_sources_file(&self.plan.data, city);
+        if sources.is_file() {
+            let mut inputs = vec![
+                sources,
+                self.plan.data.join("land").join(&city.field.land.file),
+            ];
+            inputs.extend(
+                city.field
+                    .canopy
+                    .as_ref()
+                    .map(|layer| self.plan.data.join("canopy").join(&layer.file)),
+            );
+            self.files(&mut digest, &inputs)?;
+        } else {
+            field(&mut digest, b"blank");
+        }
+        Ok(hex(&digest.finalize()))
+    }
+
+    /// Pass 9's keys: the topology base, and one per attribute column that folds the base.
     fn graph_keys(
         &mut self,
         city: &City,
@@ -1318,7 +1362,7 @@ impl<'a> Stamps<'a> {
     }
 }
 
-const STAGES: usize = 9;
+const STAGES: usize = 10;
 
 fn stage(number: usize, name: &str, started: &Instant) {
     crate::trim_heap();
@@ -1340,6 +1384,7 @@ enum PassName {
     Elevation,
     Canopy,
     GenusField,
+    PollenField,
     Graph,
     ChunksStranded,
 }
@@ -1353,6 +1398,7 @@ impl PassName {
         PassName::Elevation,
         PassName::Canopy,
         PassName::GenusField,
+        PassName::PollenField,
         PassName::Graph,
         PassName::ChunksStranded,
     ];
@@ -1366,6 +1412,7 @@ impl PassName {
             PassName::Elevation => "elevation",
             PassName::Canopy => "canopy",
             PassName::GenusField => "genus-field",
+            PassName::PollenField => "pollen-field",
             PassName::Graph => "graph",
             PassName::ChunksStranded => "chunks-stranded",
         }
@@ -1746,6 +1793,16 @@ pub fn run(
             ))
         })
         .collect::<Fallible<Vec<Pass>>>()?;
+    let pollen_field_passes: Vec<Pass> = cities
+        .iter()
+        .map(|(city, _)| {
+            Ok(Pass::shared(
+                stamps.pollen_field(city)?,
+                Share::new(&plan.pollen_field_tiles, &city.id, &ids, &[]),
+                Vec::new(),
+            ))
+        })
+        .collect::<Fallible<Vec<Pass>>>()?;
     let commercial_upstream: Vec<String> = cities
         .iter()
         .zip(&commercial_passes)
@@ -2000,7 +2057,23 @@ pub fn run(
         }
     }
 
-    stage(8, "graph", &started);
+    stage(8, "pollen-field", &started);
+    let pollen_field_args = pollen_field::Args {
+        data: plan.data.clone(),
+        tiles: plan.pollen_field_tiles.clone(),
+    };
+    for ((city, _), pass) in cities.iter().zip(&pollen_field_passes) {
+        let verdict = selection.verdict(PassName::PollenField, Some(&city.id), pass.is_fresh());
+        if verdict.runs() {
+            pass.restart()?;
+            pollen_field::run(&pollen_field_args, city)?;
+            pass.record()?;
+        } else {
+            verdict.announce(Some(&city.id));
+        }
+    }
+
+    stage(9, "graph", &started);
     let mut stranded = chunks::Stranded::default();
     for (index, (city, planned)) in cities.iter().enumerate() {
         let pass = &graph_passes[index];
@@ -2078,7 +2151,7 @@ pub fn run(
     }
 
     // Re-cut with the graph's stranded set; only the trailing bitmap changes.
-    stage(9, "chunks (stranded)", &started);
+    stage(10, "chunks (stranded)", &started);
     for (index, (city, _)) in cities.iter().enumerate() {
         // A city without paths has no stranded bits, so pass 1's bytes stand.
         if city.paths.is_none() {
@@ -2315,6 +2388,7 @@ mod tests {
               "tiles": "public/tiles",
               "canopyTiles": "public/tiles/canopy",
               "genusFieldTiles": "public/tiles/genus-field",
+              "pollenFieldTiles": "public/tiles/pollen-field",
               "routing": "public/routing",
               "graphCache": ".build/graph-cache",
               "cities": {cities}
@@ -2476,6 +2550,7 @@ mod tests {
         let mut plan = plan(BOTH);
         plan.canopy_tiles = root.join("tiles/canopy");
         plan.genus_field_tiles = root.join("tiles/genus-field");
+        plan.pollen_field_tiles = root.join("tiles/pollen-field");
         plan.tiles = root.join("tiles");
         plan.chunks = root.join("streets");
         plan.casters = root.join("casters");
@@ -3222,6 +3297,7 @@ mod tests {
         elevation: String,
         canopy: String,
         genus_field: String,
+        pollen_field: String,
         graph: String,
         keys: graph_cache::Keys,
     }
@@ -3265,6 +3341,7 @@ mod tests {
                 .expect("the elevation stamp"),
             canopy: stamps.canopy(city).expect("the canopy stamp"),
             genus_field: stamps.genus_field(city).expect("the genus-field stamp"),
+            pollen_field: stamps.pollen_field(city).expect("the pollen-field stamp"),
             graph: stamps.graph(&keys),
             keys,
             chunks,
@@ -3295,6 +3372,7 @@ mod tests {
                 .expect("the elevation stamp"),
             stamps.canopy(city).expect("the canopy stamp"),
             stamps.genus_field(city).expect("the genus-field stamp"),
+            stamps.pollen_field(city).expect("the pollen-field stamp"),
             stamps.graph(&keys),
             stamps
                 .stranded_chunks(city, &chunks, &[30, 31])
@@ -3406,6 +3484,50 @@ mod tests {
         assert_eq!(after.elevation, before.elevation);
         assert_eq!(after.canopy, before.canopy);
         assert_eq!(after.genus_field, before.genus_field);
+    }
+
+    /// A re-run pollen source file repaints the pollen field and nothing else.
+    #[test]
+    fn a_changed_pollen_file_moves_the_pollen_field_and_nothing_else() {
+        let plan = stamping_plan("stamps-pollen");
+        let pollen = plan.data.join("pollen");
+        fs::create_dir_all(&pollen).expect("a source directory");
+        fs::write(pollen.join("nyc.bin"), b"one").expect("a source");
+        let before = stamped_passes(&plan);
+        let every_before = every_stamp(&plan, &manifest(), 0);
+
+        fs::write(pollen.join("nyc.bin"), b"two").expect("a source");
+        let after = stamped_passes(&plan);
+        let every_after = every_stamp(&plan, &manifest(), 0);
+
+        assert_ne!(after.pollen_field, before.pollen_field);
+        let others = |every: &[String]| -> Vec<String> {
+            every
+                .iter()
+                .filter(|stamp| **stamp != before.pollen_field && **stamp != after.pollen_field)
+                .cloned()
+                .collect()
+        };
+        assert_eq!(others(&every_after), others(&every_before));
+        assert_eq!(every_after.len(), every_before.len());
+    }
+
+    /// The manifest's `field.pollen` is read by the client only, so writing it moves no stamp.
+    #[test]
+    fn the_manifest_s_pollen_key_moves_no_stamp() {
+        let plan = stamping_plan("stamps-pollen-key");
+        let with_key: Manifest = serde_json::from_str(&MANIFEST.replacen(
+            r#""genus": {}"#,
+            r#""genus": {}, "pollen": {"file": "nyc.bin", "slots": [{"slot": 0}]}"#,
+            1,
+        ))
+        .expect("a manifest");
+        for index in 0..2 {
+            assert_eq!(
+                every_stamp(&plan, &with_key, index),
+                every_stamp(&plan, &manifest(), index)
+            );
+        }
     }
 
     /// The genus field clips and normalizes its blur by the land, so a new shoreline repaints it.
