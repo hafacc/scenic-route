@@ -143,10 +143,9 @@ export interface DrawMessage {
   coords: TileCoords;
   ratio: number; // capped (./raster); unreadable in a worker
   params: TileParams;
-  canvas: OffscreenCanvas;
 }
 
-// Leaflet dropped the tile before its data arrived.
+/** MapLibre aborted the tile before it was drawn. */
 export interface CancelMessage {
   type: "cancel";
   tileKey: number;
@@ -161,7 +160,7 @@ export interface ShadePrefetchMessage {
   coords: TileCoords[]; // source tiles covering the view, at their baked zoom
 }
 
-// Sent on each toggle; the layers repaint right after.
+/** Sent on each toggle; every live source is refreshed right after. */
 export interface ThemeMessage {
   type: "theme";
   theme: ThemeName;
@@ -173,24 +172,16 @@ export interface ShedDecksMessage {
   decks: ShedDecks;
 }
 
-// Redraws live tiles into their own canvases, so the old pixels stay up until the new ones land.
-export interface RepaintMessage {
-  type: "repaint";
-  tileKeys: number[];
-  // Absent where each tile carries its own, and only the theme they are drawn in has moved.
-  params?: TileParams;
-}
-
 export type ToWorker =
   | DrawMessage
   | CancelMessage
   | ShadePrefetchMessage
   | ShedDecksMessage
-  | ThemeMessage
-  | RepaintMessage;
+  | ThemeMessage;
 
 export interface DoneMessage {
   type: "done";
   tileKey: number;
+  bitmap?: ImageBitmap; // the drawn tile, transferred; absent on an error
   error?: string;
 }

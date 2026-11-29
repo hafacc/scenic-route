@@ -14,7 +14,7 @@ const OUT = join(ROOT, "out");
 
 // `_app/` is taken whole: filtering it risks missing a chunk a cold offline start needs.
 const SHELL_FILES = [...APP_PAGES.map((page) => page.file), ...SHELL_EXTRAS];
-const SHELL_DIRS = ["_app", "icons", "licenses"];
+const SHELL_DIRS = ["_app", "icons", "licenses", "fonts"];
 
 function exists(path: string): Promise<boolean> {
   return access(path).then(

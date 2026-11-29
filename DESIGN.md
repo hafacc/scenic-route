@@ -27,12 +27,22 @@ currently the most expensive renderer for exactly this reason and has not been c
 tiles and 18% of the time, because building the shadow hulls is per-bin and independent of depth.
 Estimating a bake from tile counts will be wrong by 3×.
 
-**Leaflet strands parent tiles.** `_updateOpacity` marks `willPrune` only when it sees a tile that
-was *already* opaque, so a screenful crossing the fade line in one pass prunes nothing and ends the
-rAF chain — leaving every overlay drawn twice under its own children. Patched globally onto
-`L.GridLayer` in `src/tiles/prune.ts`, which covers the basemap and route grid as well as ours.
-Prune when the fade settles, not per frame: `_pruneTiles` walks five levels up and two down per
-tile, and zooming out is exactly when the upward walk misses.
+**MapLibre's zoom is one less than ours.** Its tiles are 512 px, so its zoom is the app's 256 px tile
+zoom minus 1. `at=` links and every zoom constant in the repo keep the tile zoom; convert only at the
+map's boundary, through `src/map/zoom.ts`.
+
+**An empty tile hides its parent; a failed one does not.** A `scenic://` answer with no data draws a
+transparent tile over the loaded parent, while a rejected one leaves the parent on screen and fires
+`map.on("error")` with the source id, which is what badges a layer. Answer empty only for ground that
+really is empty.
+
+**Never replace the style to flip the theme.** `setStyle` resets every layer's visibility and every
+GeoJSON source set at runtime. The two themes differ in paint values only (a test holds that), so a
+flip is `setPaintProperty` over the difference.
+
+**MapLibre's worker must be a same-origin script.** It is loaded from a Vite `?url` import with
+`setWorkerUrl`, never a blob: a blob worker's fetches bypass the service worker, and the basemap
+tiles it fetches would never be cached for offline use.
 
 **Two stacked layers cannot composite pre-scaled alphas.** Source-over gives `αt + αb(1−αt)`, which
 equals `1 − (1−b)(1−t)` only if the alphas *are* the fractions. If they are already scaled by
@@ -94,7 +104,7 @@ transmittance:
     alpha = MAX_SHADE_ALPHA × intensity × [ 1 − (1−b)·(1−τ·t) ]
 
 Not a sum (exceeds 1 where they overlap), not a max (understates a pixel shaded by both). See the
-compositing trap above for why this must not be two Leaflet layers.
+compositing trap above for why this must not be two stacked map layers.
 
 ### Where the numbers come from
 

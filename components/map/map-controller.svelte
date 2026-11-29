@@ -1,6 +1,16 @@
+<script module lang="ts">
+// Tile zoom a first location fix lands at.
+const STREET_ZOOM = 16;
+const FLY_MS = 800;
+const FOLLOW_EASE_MS = 250;
+</script>
+
 <script lang="ts">
+import { LngLat } from "maplibre-gl";
 import { onMount, untrack } from "svelte";
 import { CROSS_CITY_METERS } from "../../src/cities";
+import { glZoom } from "../../src/map/zoom";
+import { haversineMeters } from "../../src/routing/snap";
 import { getMap } from "../map-context";
 import type { MapTarget } from "../map-types";
 
@@ -16,6 +26,34 @@ const map = getMap();
 let lastTargetKey = "";
 let hasZoomed = false;
 let wasFollowing = untrack(() => props.following);
+// From a zoom's start event to the end of the move, inertia included, when the user started it.
+let userZooming = false;
+
+const farFromView = (lat: number, lng: number): boolean => {
+  const center = map.getCenter();
+  return haversineMeters(lat, lng, center.lat, center.lng) > CROSS_CITY_METERS;
+};
+
+// A cross-city hop is cut, since an animated crossing draws layers over open water.
+const moveTo = (
+  lat: number,
+  lng: number,
+  zoom: number,
+  duration: number,
+): void => {
+  const center: [number, number] = [lng, lat];
+  if (farFromView(lat, lng)) {
+    map.jumpTo({ center, zoom });
+  } else if (zoom === map.getZoom()) {
+    map.easeTo({ center, duration });
+  } else {
+    map.flyTo({ center, zoom, duration });
+  }
+};
+
+// A scroll or pinch moves the camera before its zoom start event fires, so the gesture is asked directly.
+const zoomGesture = (): boolean =>
+  userZooming || map.scrollZoom.isActive() || map.touchZoomRotate.isActive();
 
 $effect(() => {
   const { target } = props;
@@ -29,18 +67,11 @@ $effect(() => {
     return;
   }
   lastTargetKey = key;
-  // Untracked, since Leaflet runs its move listeners inside these calls.
+  // Untracked, since the map runs its move listeners inside these calls.
   untrack(() => {
-    const zoom = target.zoom ?? map.getZoom();
-    // A cross-city hop is cut, since an animated crossing draws layers over open water.
-    if (
-      map.distance([target.lat, target.lng], map.getCenter()) >
-      CROSS_CITY_METERS
-    ) {
-      map.setView([target.lat, target.lng], zoom, { animate: false });
-    } else {
-      map.flyTo([target.lat, target.lng], zoom, { duration: 0.8 });
-    }
+    const zoom =
+      target.zoom === undefined ? map.getZoom() : glZoom(target.zoom);
+    moveTo(target.lat, target.lng, zoom, FLY_MS);
   });
 });
 
@@ -52,48 +83,59 @@ $effect(() => {
     return;
   }
   const { lat, lng } = userLocation;
-  // Untracked, since Leaflet runs its move listeners inside these calls.
   untrack(() => {
-    const crossCity =
-      map.distance([lat, lng], map.getCenter()) > CROSS_CITY_METERS;
     if (!hasZoomed) {
-      // First fix: zoom to street level, cutting rather than flying to a different city.
       hasZoomed = true;
-      if (crossCity) {
-        map.setView([lat, lng], 16, { animate: false });
-      } else {
-        map.flyTo([lat, lng], 16, { duration: 0.8 });
-      }
+      moveTo(lat, lng, glZoom(STREET_ZOOM), FLY_MS);
     } else if (justEngaged) {
-      // Re-engaged: snap back at the current zoom, cutting if that crosses to another city.
-      if (crossCity) {
-        map.setView([lat, lng], map.getZoom(), { animate: false });
-      } else {
-        map.flyTo([lat, lng], map.getZoom(), { duration: 0.8 });
-      }
+      moveTo(lat, lng, map.getZoom(), FLY_MS);
     } else {
-      map.setView([lat, lng], map.getZoom(), { animate: true });
+      moveTo(lat, lng, map.getZoom(), FOLLOW_EASE_MS);
     }
   });
 });
 
-// While following, anchor zoom on the map center (the user), not the cursor.
+// While following, a zoom by scroll, pinch or double tap keeps the user in the middle.
 $effect(() => {
-  const { following } = props;
-  const zoomAnchor = following ? "center" : true;
-  map.options.scrollWheelZoom = zoomAnchor;
-  map.options.doubleClickZoom = zoomAnchor;
-  map.options.touchZoom = zoomAnchor;
+  const { following, userLocation } = props;
+  if (following && userLocation) {
+    const user = new LngLat(userLocation.lng, userLocation.lat);
+    map.setTransformCameraUpdate(() => (zoomGesture() ? { center: user } : {}));
+  } else {
+    map.setTransformCameraUpdate(null);
+  }
 });
 
-// Programmatic flyTo/setView fire no dragstart, so any dragstart is a real user grab.
+// Programmatic moves fire no dragstart, so any dragstart is a real user grab. A pinch pans its
+// midpoint too, often before its zoom counts as started, so two fingers are a zoom, not a grab.
 onMount(() => {
-  const handleDragStart = () => {
-    props.onDisengageFollow();
+  const handleDragStart = (event: { originalEvent?: Event }): void => {
+    const touches =
+      typeof TouchEvent !== "undefined" &&
+      event.originalEvent instanceof TouchEvent
+        ? event.originalEvent.touches.length
+        : 0;
+    if (touches < 2 && !zoomGesture()) {
+      props.onDisengageFollow();
+    }
+  };
+  // Only an input event's zoom: a fitted route or a dragged pin's pan is not held on the user.
+  const handleZoomStart = (event: { originalEvent?: Event }): void => {
+    if (event.originalEvent) {
+      userZooming = true;
+    }
+  };
+  const handleMoveEnd = (): void => {
+    userZooming = false;
   };
   map.on("dragstart", handleDragStart);
+  map.on("zoomstart", handleZoomStart);
+  map.on("moveend", handleMoveEnd);
   return () => {
     map.off("dragstart", handleDragStart);
+    map.off("zoomstart", handleZoomStart);
+    map.off("moveend", handleMoveEnd);
+    map.setTransformCameraUpdate(null);
   };
 });
 </script>

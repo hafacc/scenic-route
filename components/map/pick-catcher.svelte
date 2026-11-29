@@ -1,5 +1,5 @@
 <script lang="ts">
-import type L from "leaflet";
+import type { MapMouseEvent } from "maplibre-gl";
 import { onMount } from "svelte";
 import { getMap } from "../map-context";
 
@@ -12,14 +12,12 @@ const map = getMap();
 
 // Mounted only while picking.
 onMount(() => {
-  const handlers = {
-    click: (event: L.LeafletMouseEvent) => {
-      onMapPick(event.latlng.lat, event.latlng.lng);
-    },
+  const picked = (event: MapMouseEvent): void => {
+    onMapPick(event.lngLat.lat, event.lngLat.lng);
   };
-  map.on(handlers);
+  map.on("click", picked);
   return () => {
-    map.off(handlers);
+    map.off("click", picked);
   };
 });
 </script>

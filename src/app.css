@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 /* src/theme/choice.ts sets class="dark" on <html>, not the prefers-color-scheme Tailwind expects. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -21,7 +20,7 @@
   }
 }
 
-/* No transition: Leaflet moves a marker via its transform, so an animated pin slides across the map. */
+/* No transition: the map moves a marker via its transform, so an animated pin slides across the map. */
 .scenic-saved-pin,
 .scenic-search-pin {
   filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.25));
@@ -87,14 +86,9 @@
   animation: scenic-pulse 1.8s ease-out infinite;
 }
 
-/* Leaflet's default gray shows in the gaps a zoom opens and flashes on a dark map. */
-.leaflet-container {
-  background: transparent;
-}
-
 /* Never darken the map with a filter: inverting a style makes its key lines the least visible. */
 
-/* Blocks pinch-zoom off the map but not Leaflet's (the map sets its own `none`); the viewport meta would block both on iOS. */
+/* Blocks pinch-zoom off the map but not the map's own (it sets its own `none`); the viewport meta would block both on iOS. */
 html {
   touch-action: pan-x pan-y;
 }
@@ -194,13 +188,31 @@ html {
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
 }
 
-.leaflet-container.scenic-picking,
-.leaflet-container.scenic-picking .leaflet-grab,
-.leaflet-container.scenic-picking .leaflet-interactive {
+/* MapLibre drags a marker only on the map's own pointer events, so panels over the map let them through meanwhile. */
+html.scenic-marker-dragging body * {
+  pointer-events: none;
+}
+html.scenic-marker-dragging .maplibregl-canvas-container,
+html.scenic-marker-dragging .maplibregl-canvas-container * {
+  pointer-events: auto;
+}
+
+/* Over an alternative route, which a tap selects. */
+.maplibregl-map.scenic-route-hover .maplibregl-canvas-container {
+  cursor: pointer;
+}
+/* After the hover rule, so an armed pick wins over it. */
+.maplibregl-map.scenic-picking .maplibregl-canvas-container {
   cursor: crosshair;
 }
 
-.scenic-tooltip.leaflet-tooltip {
+/* A marker's tooltip: shown while the pointer is on the marker, its tip at the point it names. */
+.scenic-tooltip {
+  display: none;
+  position: absolute;
+  width: max-content;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
   background: rgb(15 23 42 / 0.92);
   color: #f8fafc;
   border: none;
@@ -212,8 +224,17 @@ html {
   max-width: 220px;
   white-space: normal;
 }
-.scenic-tooltip.leaflet-tooltip::before {
+.scenic-tooltip::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
   border-top-color: rgb(15 23 42 / 0.92);
+}
+.maplibregl-marker:hover > .scenic-tooltip {
+  display: block;
 }
 
 .scenic-aurora {
@@ -300,4 +321,12 @@ html {
   border-radius: 9999px;
   background: var(--fill);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* The basemap credit's links in the blue the map has always shown them in, over MapLibre's gray. */
+.maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: #0078a8;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover {
+  text-decoration: underline;
 }

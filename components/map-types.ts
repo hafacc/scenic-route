@@ -1,4 +1,4 @@
-// The types map.svelte and route-layer.svelte share, kept apart so importing them never loads Leaflet.
+// The types map.svelte and route-layer.svelte share, kept apart so importing them never loads MapLibre.
 import type { RouteResult } from "../src/routing/search";
 
 export interface MapTarget {

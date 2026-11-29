@@ -1,4 +1,4 @@
-// L.CRS.EPSG3857 transcribed exactly: leaflet reads `document` at import, so can't load in a worker.
+// Web mercator in 256 px tile pixels, matching MapLibre and the tiler; pure, so the worker can use it.
 
 const EARTH_RADIUS = 6_378_137;
 const MAX_LATITUDE = 85.051_128_779_8;

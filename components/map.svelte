@@ -1,47 +1,45 @@
 <script module lang="ts">
-import L from "leaflet";
-import { onMount } from "svelte";
+import {
+  AttributionControl,
+  Map as MapLibreMap,
+  setWorkerUrl,
+} from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { onMount, untrack } from "svelte";
 import { CITY_ZOOM, type City, type CityBounds } from "../src/cities";
+import { MAX_TILE_ZOOM, mapStyle } from "../src/map/style";
+import { glZoom } from "../src/map/zoom";
 import { OVERLAYS, type OverlayId } from "../src/overlays/registry";
 import type { Pin, PinDraft } from "../src/pin";
 import type { RoutingGraph } from "../src/routing/graph";
 import type { RouteResult } from "../src/routing/search";
-import installTilePrune from "../src/tiles/prune";
+import { tileRatio } from "../src/tiles/raster";
+import { registerScenicProtocol } from "../src/tiles/source";
 import type { Camera } from "../src/url-state";
 import Basemap from "./basemap.svelte";
 import LazyLayer from "./lazy-layer.svelte";
-import Marker from "./leaflet/marker.svelte";
 import CameraWatcher from "./map/camera-watcher.svelte";
-import DoubleTapZoom from "./map/double-tap-zoom.svelte";
 import MapController from "./map/map-controller.svelte";
+import Marker from "./map/marker.svelte";
 import PickCatcher from "./map/pick-catcher.svelte";
 import PickCursor from "./map/pick-cursor.svelte";
 import { setMap } from "./map-context";
-import { savedIcon, searchIcon, userIcon } from "./map-icons";
+import { draftIcon, savedIcon, searchIcon, userIcon } from "./map-icons";
 import type { MapTarget, RouteLine, SearchPin } from "./map-types";
 import { OVERLAY_VIEWS } from "./overlay-views";
 import RouteLayer from "./route-layer.svelte";
 import { useMapTheme } from "./use-map-theme.svelte";
 
-// Patches every grid layer on the map, so it runs once here.
-installTilePrune();
+// A same-origin script, never a blob, so the service worker sees the basemap tiles it fetches.
+setWorkerUrl(workerUrl);
+registerScenicProtocol();
+
+// Two levels, not the default five: a wash tile is a ~1.4 MB texture.
+const TILE_CACHE_LEVELS = 2;
 
 // px from the viewport edge, as for a dragged endpoint.
 const SEARCH_PIN_AUTOPAN: [number, number] = [80, 80];
-
-const draftIcon = L.divIcon({
-  className: "",
-  html: '<div class="scenic-draft-pin"><div class="scenic-draft-pin-ring"></div><div class="scenic-draft-pin-dot"></div></div>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-});
-
-const PIN_TOOLTIP: L.TooltipOptions = {
-  direction: "top",
-  offset: [0, -8],
-  opacity: 1,
-  className: "scenic-tooltip",
-};
 
 function summarizePin(pin: Pin): string {
   const note = pin.text.trim();
@@ -127,41 +125,52 @@ const {
 // Rebuilt on a theme flip, since an existing icon keeps its old gradient.
 const theme = useMapTheme();
 const searchMarker = $derived(searchIcon(theme.current, markerColor));
-
-// Out of the markup, where the formatter mangles a multi-line object.
-const searchPinHandlers: L.LeafletEventHandlerFnMap = {
-  dragend: (event) => {
-    const { lat, lng } = event.target.getLatLng();
-    onSearchPinDrag(lat, lng);
-  },
-};
+// The theme the style is built with, read once, so the basemap flips from what the map really drew.
+const styleTheme = untrack(() => theme.current);
 
 let container: HTMLDivElement;
-let map = $state.raw<L.Map | null>(null);
+let map = $state.raw<MapLibreMap | null>(null);
 setMap(() => map);
 
 // Built once, on the city it mounts with; the view is set before any layer mounts.
 onMount(() => {
-  const created = new L.Map(container, {
-    zoomControl: false,
-    bounceAtZoomLimits: false,
+  const created = new MapLibreMap({
+    container,
+    style: mapStyle(styleTheme),
+    center: [city.center.lng, city.center.lat],
+    zoom: glZoom(CITY_ZOOM),
+    maxZoom: glZoom(MAX_TILE_ZOOM),
+    // North-up and flat.
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+    maxPitch: 0,
+    // The full source list lives in About; the corner carries only the basemap credit.
     attributionControl: false,
+    // The service worker decides freshness.
+    refreshExpiredTiles: false,
+    maxTileCacheZoomLevels: TILE_CACHE_LEVELS,
+    pixelRatio: tileRatio(),
   });
-  created.setView([city.center.lat, city.center.lng], CITY_ZOOM);
-  // The full source list lives in About; the corner carries only the basemap credit.
-  const attribution = new L.Control.Attribution({ prefix: false });
-  attribution.addTo(created);
-  map = created;
+  created.touchZoomRotate.disableRotation();
+  created.keyboard.disableRotation();
+  created.addControl(new AttributionControl({ compact: false }));
+  if (import.meta.env.DEV) {
+    (window as unknown as { __map?: MapLibreMap }).__map = created;
+  }
+  // Layers set their visibility as they mount, which needs the style in place.
+  created.once("style.load", () => {
+    map = created;
+  });
   return () => {
     created.remove();
-    attribution.remove();
   };
 });
 </script>
 
 <div class="h-dvh w-full" bind:this={container}></div>
 {#if map}
-  <Basemap onLost={onBasemapLost} />
+  <Basemap {styleTheme} onLost={onBasemapLost} />
   {#each OVERLAYS.filter((overlay) =>
     activeOverlays.has(overlay.id),
   ) as overlay (overlay.id)}
@@ -191,38 +200,36 @@ onMount(() => {
   {#if picking}
     <PickCatcher {onMapPick} />
   {/if}
-  <DoubleTapZoom {following} {picking} />
   {#each pins as pin (pin.id)}
     <Marker
-      position={[pin.lat, pin.lng]}
+      position={pin}
       icon={savedIcon}
-      eventHandlers={{ click: () => onPinSelect(pin) }}
+      onClick={() => onPinSelect(pin)}
+      stopClick
       tooltip={summarizePin(pin)}
-      tooltipOptions={PIN_TOOLTIP}
     />
   {/each}
   {#if userLocation}
     <!-- Above every map mark; taps pass through so the start pin under it stays draggable. -->
     <Marker
-      position={[userLocation.lat, userLocation.lng]}
+      position={userLocation}
       icon={userIcon}
       zIndexOffset={10000}
       interactive={false}
     />
   {/if}
   {#if draft}
-    <Marker position={[draft.lat, draft.lng]} icon={draftIcon} />
+    <Marker position={draft} icon={draftIcon} />
   {/if}
   {#if searchPin}
-    <!-- Leaflet stops a draggable marker's clicks; bubbling hands an armed pick tap to the map. -->
+    <!-- Its taps reach the map, which hands an armed pick tap on it to the field. -->
     <Marker
-      position={[searchPin.lat, searchPin.lng]}
+      position={searchPin}
       icon={searchMarker}
       draggable
-      bubblingMouseEvents
       autoPan
       autoPanPadding={SEARCH_PIN_AUTOPAN}
-      eventHandlers={searchPinHandlers}
+      onDragEnd={onSearchPinDrag}
     />
   {/if}
 {/if}

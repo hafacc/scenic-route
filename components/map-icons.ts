@@ -1,6 +1,15 @@
-import L from "leaflet";
 import { SEARCH_PIN_COLOR } from "../src/overlays/colors";
 import { hexToRgb, type ThemeName } from "../src/theme/palette";
+
+/** A marker's look: its markup, size and the point that sits on the map, in px from its top left. */
+export interface MarkerIcon {
+  className: string;
+  html: string;
+  size: [number, number];
+  anchor: [number, number];
+  // Where a tooltip's tip points, from the anchor.
+  tooltipAnchor?: [number, number];
+}
 
 // The gradient id must differ per pin, since both SVGs share one document.
 function teardropSvg(gradientId: string, from: string, to: string): string {
@@ -18,14 +27,14 @@ function teardropSvg(gradientId: string, from: string, to: string): string {
 </svg>`.trim();
 }
 
-export const savedIcon = L.divIcon({
+/** The saved pin's green teardrop. */
+export const savedIcon: MarkerIcon = {
   className: "scenic-saved-pin",
   html: teardropSvg("scenicPinGrad", "#34d399", "#059669"),
-  iconSize: [30, 40],
-  iconAnchor: [15, 39],
-  popupAnchor: [0, -34],
+  size: [30, 40],
+  anchor: [15, 39],
   tooltipAnchor: [0, -34],
-});
+};
 
 // Darkened by lightness at fixed saturation; mixing toward black drains the color to gray.
 function shaded(hex: string, scale: number): string {
@@ -45,54 +54,63 @@ function shaded(hex: string, scale: number): string {
   return `#${channels.map(hexOf).join("")}`;
 }
 
-// Built per theme, since the green is a light/dark pair.
+/** The search pin, built per theme since the green is a light/dark pair. */
 export function searchIcon(
   theme: ThemeName,
   accent?: string | null,
-): L.DivIcon {
+): MarkerIcon {
   const green = accent ?? SEARCH_PIN_COLOR[theme];
-  return L.divIcon({
+  return {
     className: "scenic-search-pin",
     html: teardropSvg(
       `scenicSearchPinGrad-${green.slice(1)}`,
       green,
       shaded(green, 0.8),
     ),
-    iconSize: [30, 40],
-    iconAnchor: [15, 39],
-  });
+    size: [30, 40],
+    anchor: [15, 39],
+  };
 }
 
-export function destIcon(accent: string | null): L.DivIcon {
+/** The route destination: the saved pin, or a teardrop in the lens's accent. */
+export function destIcon(accent: string | null): MarkerIcon {
   if (accent === null) {
     return savedIcon;
   } else {
-    return L.divIcon({
-      className: "scenic-saved-pin",
+    return {
+      ...savedIcon,
       html: teardropSvg(
         `scenicDestGrad-${accent.slice(1)}`,
         accent,
         shaded(accent, 0.8),
       ),
-      iconSize: [30, 40],
-      iconAnchor: [15, 39],
-      popupAnchor: [0, -34],
-      tooltipAnchor: [0, -34],
-    });
+    };
   }
 }
 
-// The route start: a static dot, without the live location's pulse ring.
-export const startIcon = L.divIcon({
+const DOT_SIZE: [number, number] = [28, 28];
+const DOT_ANCHOR: [number, number] = [14, 14];
+
+/** The route start: a static dot, without the live location's pulse ring. */
+export const startIcon: MarkerIcon = {
   className: "",
   html: '<div class="scenic-draft-pin"><div class="scenic-draft-pin-dot"></div></div>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-});
+  size: DOT_SIZE,
+  anchor: DOT_ANCHOR,
+};
 
-export const userIcon = L.divIcon({
+/** A pin being placed: the start dot with a pulse ring. */
+export const draftIcon: MarkerIcon = {
+  className: "",
+  html: '<div class="scenic-draft-pin"><div class="scenic-draft-pin-ring"></div><div class="scenic-draft-pin-dot"></div></div>',
+  size: DOT_SIZE,
+  anchor: DOT_ANCHOR,
+};
+
+/** The live location. */
+export const userIcon: MarkerIcon = {
   className: "",
   html: '<div class="scenic-user-pin"><div class="scenic-user-pin-ring"></div><div class="scenic-user-pin-dot"></div></div>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-});
+  size: DOT_SIZE,
+  anchor: DOT_ANCHOR,
+};

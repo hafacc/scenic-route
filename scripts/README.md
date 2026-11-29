@@ -535,7 +535,7 @@ pyramids for a tile and composites them per pixel,
 `MAX*intensity*(1 - (1 - b)(1 - tau*t))`, the light that gets past a building AND past a crown, in
 baked-alpha terms — with tau from `src/shade/phenology.ts` (0.814 in leaf, 0.40 leaf-off, ramped
 across April and across October–November in a city that has a winter, and 0.814 all year in one whose
-`City.evergreen` is set, the Bay Area). Drawing them as two stacked Leaflet layers would
+`City.evergreen` is set, the Bay Area). Drawing them as two stacked map layers would
 source-over instead, which double-scales the cross term and comes out ~25% too dark where both fall.
 
 The same crowns cast the same shadows across the **routing** edges, in the SHDB artifact below, and
@@ -1087,7 +1087,7 @@ shoreline severed the tube in the middle of the water, ended four lines on the b
 the Berkeley hills and at South San Francisco, and wrote **22 of BART's 50 stations**. What the feeds
 hold is the network, so the network is what is drawn — all **16 routes**, both agencies whole.
 
-The client half matches: `components/subway-layer.svelte` is the one overlay that passes Leaflet no
+The client half matches: `components/subway-layer.svelte` is the one overlay that passes its source no
 `bounds`, since the region's rectangle is not this layer's extent and nothing in the manifest
 describes what is. The worker's spatial index holds only what the file holds, so a tile past the
 network draws nothing.
@@ -4249,7 +4249,7 @@ with the client stroking from z14 (`STROKE_MIN_ZOOM`, `src/tiles/path-strokes.ts
 canopy pyramid's conventions — 256 px WebP with the value in **alpha** and no color (the encoder's
 lossy setting touches only the RGB nothing reads; alpha is stored exactly), sparse (a tile with
 nothing in it is not written, and its 404 is empty ground), tinted by the tile worker — and the
-per-city pyramids' place on disk. Further out than z9 Leaflet scales the z9 tiles; further in than
+per-city pyramids' place on disk. Further out than z9 nothing is drawn; further in than
 z13 the worker magnifies the z13 ones, which is what stands in while the strokes are being cut. The
 graph pass writes it (`crates/tiler/src/cover_tiles.rs`) straight after the `CRUN` file and from that
 file's own drawn stretches, so it is cleared, witnessed and stamped with the graph's other pieces

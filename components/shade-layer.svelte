@@ -3,7 +3,9 @@ import * as SunCalc from "suncalc";
 import { untrack } from "svelte";
 import { activeCity } from "../src/cities";
 import { fetchData } from "../src/data/url";
-import { reportLayerData, watchLayerStatus } from "../src/overlays/status";
+import { SHADE_FADE_MS } from "../src/map/style";
+import { tileZoom } from "../src/map/zoom";
+import { reportLayerData } from "../src/overlays/status";
 import {
   getResolvedDate,
   isPickerOpen,
@@ -13,23 +15,25 @@ import { loadGraph } from "../src/routing/graph";
 import { loadSheds, shedDay } from "../src/routing/sheds";
 import { canopyTau } from "../src/shade/phenology";
 import { declinationOf, hourAngleOf, seasonBand } from "../src/shade/sun";
-import WorkerTileLayer, {
-  prefetchShadeTiles,
-  sendShedDecks,
-} from "../src/tiles/layer";
-import type { TileCoords } from "../src/tiles/protocol";
-import { KEEP_BUFFER } from "../src/tiles/raster";
+import { projectX, projectY } from "../src/tiles/mercator";
+import type { ShadeParams, TileCoords } from "../src/tiles/protocol";
 import { shedDecks } from "../src/tiles/shed-decks";
+import {
+  paramsRequest,
+  prefetchShadeTiles,
+  refreshSource,
+  sendShedDecks,
+  setLayersVisible,
+  showImageOverlay,
+} from "../src/tiles/source";
 import { useCity } from "./city-context";
 import { getMap } from "./map-context";
 
 // Drawn by the tile worker so overzoom resamples across tile edges and composites once.
 
-const PANE_NAME = "shade-field";
-const PANE_Z_INDEX = 275; // under commercial (280), over canopy
+// Two sources take turns, so the outgoing sun position stays up until the incoming one has drawn.
+const SLOTS = ["shade-a", "shade-b"] as const;
 
-const MIN_ZOOM = 10;
-const MAX_ZOOM = 20;
 // Keep in sync with SHADE_MAX_ZOOM in scripts/shade-schedule.ts.
 const MAX_NATIVE_ZOOM = 14;
 // One past the deepest baked level: deeper wastes costly levels, shallower pulls 4x the chunks.
@@ -43,7 +47,6 @@ const tileUrl = (cityId: string): string =>
 const treeTileUrl = (cityId: string): string =>
   `tiles/tree-shade/${cityId}/{bin}/{z}/{x}/{y}.webp`;
 const TILE_SIZE = 256;
-const FADE_MS = 300;
 const HORIZON_DEG = 0.5; // degrees; at or below, the sun is down
 
 // suncalc@2.0.1 returns altitude/azimuth in degrees; azimuth is clockwise from north.
@@ -145,15 +148,18 @@ const map = getMap();
 const current = useCity();
 const cityId = $derived(current().id);
 
+// One of the two sources: the bin it draws, and its detach while it is on.
+interface Slot {
+  sourceId: (typeof SLOTS)[number];
+  bin: number;
+  ready: boolean;
+  hide: (() => void) | null;
+}
+
 $effect(() => {
   const id = cityId;
   // Whose trees these are decides whether the crowns thin in winter.
   const city = untrack(current);
-  // A pane of its own, so the wash sits above the canopy fill and below the commercial band.
-  if (!map.getPane(PANE_NAME)) {
-    const pane = map.createPane(PANE_NAME);
-    pane.style.zIndex = String(PANE_Z_INDEX);
-  }
 
   let canceled = false;
   let bins: Bin[] = [];
@@ -161,80 +167,113 @@ $effect(() => {
   // Held until the bin changes, or scrubbed tiles won't line up with their neighbors.
   let sweepSun = currentSun();
   let drawnTau = canopyTau(getResolvedDate(), city);
-  // Only the visible bin, plus the outgoing one until its fade ends.
-  const layers = new Map<number, WorkerTileLayer>();
-  const ready = new Set<number>();
-  // One bin is visible at a time (two mid-fade), so the layers menu badges the one on screen.
-  const watching = new Map<number, () => void>();
+  const slots: Slot[] = SLOTS.map((sourceId) => ({
+    sourceId,
+    bin: -1,
+    ready: false,
+    hide: null,
+  }));
+  // The slot faded fully in, which a new bin never takes over.
+  let visible: Slot | null = null;
+  // Each fade-out's timer, so a slot taken up again mid-fade is not switched off under its new bin.
+  const retiring = new Map<Slot, number>();
 
-  // A CSS opacity transition turns setOpacity into a crossfade; `load` marks the bin ready.
-  const layerFor = ({ index, elevation, azimuth }: Bin): WorkerTileLayer => {
-    const existing = layers.get(index);
-    if (existing) {
-      return existing;
-    }
-    // Captured, since a bin rescrubbed within the fade could paint from a sun 72 minutes off.
-    const castFrom = sweepSun;
-    const layer = new WorkerTileLayer(
-      () => ({
-        kind: "shade",
-        // Captured, since a switch flips the global city before cleanup detaches this layer.
-        url: tileUrl(id),
-        treeUrl: treeTileUrl(id),
-        bin: index,
-        maxNativeZoom: MAX_NATIVE_ZOOM,
-        tau: canopyTau(getResolvedDate(), city),
-        intensity: Math.max(0, Math.sin((elevation * Math.PI) / 180)),
-        vectorZoom: VECTOR_ZOOM,
-        binElevation: elevation,
-        binAzimuth: azimuth,
-        sunElevation: castFrom.elevation,
-        sunAzimuth: castFrom.azimuth,
-      }),
-      {
-        pane: PANE_NAME,
-        minZoom: MIN_ZOOM,
-        maxZoom: MAX_ZOOM,
-        // No maxNativeZoom, or Leaflet stretches tiles instead of the worker magnifying them.
-        opacity: 0,
-        keepBuffer: KEEP_BUFFER,
-      },
-    );
-    layer.on("load", () => ready.add(index));
-    // Before it goes on the map, or the first load cycle's `loading` is missed.
-    watching.set(index, watchLayerStatus(layer, "shade"));
-    layer.addTo(map);
-    const container = layer.getContainer();
-    if (container) {
-      container.style.transition = `opacity ${FADE_MS}ms ease`;
-    }
-    layers.set(index, layer);
-    return layer;
+  const setOpacity = (slot: Slot, opacity: number): void => {
+    map.setPaintProperty(slot.sourceId, "raster-opacity", opacity);
   };
 
-  const evict = (index: number): void => {
-    const layer = layers.get(index);
-    if (layer) {
-      watching.get(index)?.();
-      watching.delete(index);
-      layer.remove();
-      layers.delete(index);
-      ready.delete(index);
+  const release = (slot: Slot): void => {
+    window.clearTimeout(retiring.get(slot));
+    retiring.delete(slot);
+    slot.hide?.();
+    slot.hide = null;
+    if (visible === slot) {
+      visible = null;
     }
+    slot.bin = -1;
+    slot.ready = false;
+    setOpacity(slot, 0);
   };
 
-  // Fade a bin out, then drop it, unless it became active again mid-fade.
-  const retire = (index: number): void => {
-    const layer = layers.get(index);
-    if (index < 0 || !layer) {
+  // Fade a slot out, then switch it off, unless it was taken up again mid-fade.
+  const retire = (slot: Slot): void => {
+    if (!slot.hide || retiring.has(slot)) {
       return;
     }
-    layer.setOpacity(0);
-    window.setTimeout(() => {
-      if (!canceled && activeIndex !== index) {
-        evict(index);
+    setOpacity(slot, 0);
+    retiring.set(
+      slot,
+      window.setTimeout(() => {
+        retiring.delete(slot);
+        if (!canceled && slot.bin !== activeIndex) {
+          release(slot);
+        }
+      }, SHADE_FADE_MS),
+    );
+  };
+
+  // The previous slot stays visible until the target has drawn, so nothing flashes blank.
+  const show = (bin: Bin): Slot => {
+    const showing = slots.find((slot) => slot.bin === bin.index);
+    if (showing) {
+      window.clearTimeout(retiring.get(showing));
+      retiring.delete(showing);
+      return showing;
+    }
+    // An idle slot, or failing that one still loading or fading out.
+    const slot =
+      slots.find((candidate) => candidate !== visible && !candidate.hide) ??
+      slots.find((candidate) => candidate !== visible) ??
+      slots[0];
+    release(slot);
+    const { index, elevation, azimuth } = bin;
+    // Captured, since a bin rescrubbed within the fade could paint from a sun 72 minutes off.
+    const castFrom = sweepSun;
+    slot.bin = index;
+    const params = (): ShadeParams => ({
+      kind: "shade",
+      // Captured, since a switch flips the global city before cleanup detaches this layer.
+      url: tileUrl(id),
+      treeUrl: treeTileUrl(id),
+      bin: index,
+      maxNativeZoom: MAX_NATIVE_ZOOM,
+      tau: canopyTau(getResolvedDate(), city),
+      intensity: Math.max(0, Math.sin((elevation * Math.PI) / 180)),
+      vectorZoom: VECTOR_ZOOM,
+      binElevation: elevation,
+      binAzimuth: azimuth,
+      sunElevation: castFrom.elevation,
+      sunAzimuth: castFrom.azimuth,
+    });
+    slot.hide = showImageOverlay(
+      map,
+      slot.sourceId,
+      paramsRequest(params),
+      "shade",
+      () => {
+        if (!slot.ready && slot.bin === index) {
+          slot.ready = true;
+          crossfade();
+        }
+      },
+    );
+    return slot;
+  };
+
+  const crossfade = (): void => {
+    if (canceled) {
+      return;
+    }
+    const target = slots.find((slot) => slot.bin === activeIndex);
+    if (target?.ready) {
+      visible = target;
+      setOpacity(target, 1);
+      for (const slot of slots) {
+        if (slot !== target) {
+          retire(slot);
+        }
       }
-    }, FADE_MS);
+    }
   };
 
   // One date has one declination, so read at noon, where the band is unambiguous.
@@ -252,30 +291,29 @@ $effect(() => {
     );
   };
 
+  // The tile level raster sources pick for the view, rounding as they do.
+  const viewZoom = (): number => Math.round(tileZoom(map.getZoom()));
+
   // Plus, where magnified, the ring of neighbors a draw samples for its margin.
   const viewSources = (): TileCoords[] => {
-    const view = Math.round(map.getZoom());
+    const view = viewZoom();
     const zoom = Math.min(view, MAX_NATIVE_ZOOM);
     const ring = view > MAX_NATIVE_ZOOM ? 1 : 0;
     const bounds = map.getBounds();
-    const topLeft = map
-      .project(bounds.getNorthWest(), zoom)
-      .divideBy(TILE_SIZE)
-      .floor();
-    const bottomRight = map
-      .project(bounds.getSouthEast(), zoom)
-      .divideBy(TILE_SIZE)
-      .floor();
+    const left = Math.floor(projectX(bounds.getWest(), zoom) / TILE_SIZE);
+    const right = Math.floor(projectX(bounds.getEast(), zoom) / TILE_SIZE);
+    const top = Math.floor(projectY(bounds.getNorth(), zoom) / TILE_SIZE);
+    const bottom = Math.floor(projectY(bounds.getSouth(), zoom) / TILE_SIZE);
     const last = 2 ** zoom - 1;
     const coords: TileCoords[] = [];
     for (
-      let y = Math.max(0, topLeft.y - ring);
-      y <= Math.min(last, bottomRight.y + ring);
+      let y = Math.max(0, top - ring);
+      y <= Math.min(last, bottom + ring);
       y++
     ) {
       for (
-        let x = Math.max(0, topLeft.x - ring);
-        x <= Math.min(last, bottomRight.x + ring);
+        let x = Math.max(0, left - ring);
+        x <= Math.min(last, right + ring);
         x++
       ) {
         coords.push({ x, y, z: zoom });
@@ -287,11 +325,7 @@ $effect(() => {
   // While the popover is open, the worker decodes the picked date's band nearest-first.
   const syncPrefetch = (): void => {
     // Past the handoff the sweep uses sun-independent caster chunks already cached.
-    if (
-      isPickerOpen() &&
-      bins.length > 0 &&
-      Math.round(map.getZoom()) < VECTOR_ZOOM
-    ) {
+    if (isPickerOpen() && bins.length > 0 && viewZoom() < VECTOR_ZOOM) {
       const band = pickedBand();
       const hourAngle = currentHourAngle();
       const ordered = bins
@@ -311,11 +345,19 @@ $effect(() => {
     }
   };
 
+  const refreshLive = (): void => {
+    for (const slot of slots) {
+      if (slot.hide) {
+        refreshSource(slot.sourceId);
+      }
+    }
+  };
+
   // Deck geometry hangs off the routing graph here; past the handoff, a deck exceeds a pixel.
   let deckDay = Number.NaN;
   const syncSheds = (): void => {
     const day = shedDay(getResolvedDate());
-    if (Math.round(map.getZoom()) < VECTOR_ZOOM || day === deckDay) {
+    if (viewZoom() < VECTOR_ZOOM || day === deckDay) {
       return;
     }
     deckDay = day;
@@ -323,16 +365,13 @@ $effect(() => {
       ([graph, history]) => {
         if (!canceled && deckDay === day) {
           sendShedDecks(shedDecks(graph, history, day));
-          for (const layer of layers.values()) {
-            layer.repaint();
-          }
+          refreshLive();
         }
       },
       () => {},
     );
   };
 
-  // The previous layer stays visible until the target has painted, so nothing flashes blank.
   const apply = (): void => {
     syncPrefetch();
     syncSheds();
@@ -348,40 +387,29 @@ $effect(() => {
       // Tau is baked into the pixels, and a date can cross half of leaf-fall within one bin.
       if (tau !== drawnTau) {
         drawnTau = tau;
-        layers.get(target)?.repaint();
+        const active = slots.find((slot) => slot.bin === target);
+        if (active) {
+          refreshSource(active.sourceId);
+        }
       }
       return;
     }
     activeIndex = target;
     drawnTau = tau;
     sweepSun = { elevation, azimuth };
-    // A bin scrubbed through faster than it loads would strand, as its crossfade waits on `load`.
-    const retireOthers = (): void => {
-      for (const index of [...layers.keys()]) {
-        if (index !== activeIndex) {
-          retire(index);
-        }
-      }
-    };
     if (!bin) {
-      retireOthers();
+      for (const slot of slots) {
+        retire(slot);
+      }
       return;
     }
-    const layer = layerFor(bin);
-    const crossfade = (): void => {
-      if (canceled || activeIndex !== target) {
-        return;
-      }
-      layer.setOpacity(1);
-      retireOthers();
-    };
-    if (ready.has(target)) {
-      crossfade();
-    } else {
-      layer.once("load", crossfade);
-    }
+    show(bin);
+    crossfade();
   };
 
+  for (const slot of slots) {
+    setOpacity(slot, 0);
+  }
   loadSchedule(id).then((loaded) => {
     if (!canceled) {
       bins = loaded;
@@ -400,12 +428,10 @@ $effect(() => {
     canceled = true;
     unsubscribe();
     map.off("moveend", moved);
-    for (const detach of watching.values()) {
-      detach();
+    for (const slot of slots) {
+      release(slot);
     }
-    for (const layer of layers.values()) {
-      layer.remove();
-    }
+    setLayersVisible(map, SLOTS, false);
   };
 });
 </script>

@@ -21,7 +21,7 @@ export interface LayerView {
 }
 
 interface OverlayView {
-  layers: readonly LayerView[]; // the Leaflet layer(s) this overlay mounts on the map, in order
+  layers: readonly LayerView[]; // the layer component(s) this overlay mounts on the map, in order
   legend?: Component; // floating key shown while this overlay is active
 }
 
@@ -33,7 +33,8 @@ function layer<Props>(
   return { load, props: props ?? {} } as unknown as LayerView;
 }
 
-// The layers touch `window` at import; browser-only also keeps Leaflet out of the server bundle.
+/** The layer components each overlay mounts. */
+// The layers touch `window` at import; browser-only also keeps MapLibre out of the server bundle.
 export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
   canopy: {
     layers: [

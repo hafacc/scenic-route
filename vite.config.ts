@@ -234,10 +234,10 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
     build: {
       // Vite's defaults start at Firefox 114, which needs no fallback for `oklch()`; these keep it.
       cssTarget: ["chrome111", "edge111", "firefox111", "safari16.4"],
-      // Leaflet's small images stay files the stylesheet points at, never inlined.
+      // Every asset stays a file: MapLibre's worker must load from a same-origin URL, never a data URI.
       assetsInlineLimit: 0,
-      // Firebase is 626 kB minified as one vendor chunk, mostly Firestore.
-      chunkSizeWarningLimit: 650,
+      // MapLibre GL is about 1.1 MB minified as one chunk, loaded lazily with the map.
+      chunkSizeWarningLimit: 1200,
       rolldownOptions: {
         // Plugin time as a share of the build is the machine's speed, not a fault in the code.
         checks: { bundlerTimings: false },

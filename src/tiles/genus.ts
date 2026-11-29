@@ -402,7 +402,7 @@ export const genusRenderer: TileRenderer<GenusParams, Sources | null> = {
       );
     }
     painted.paint(maskOf(enabled));
-    // A context lost mid-tile makes `paint` a silent no-op, and Leaflet never re-requests a drawn tile.
+    // A context lost mid-tile makes `paint` a silent no-op, and the map never re-requests a drawn tile.
     if (painted.lost) {
       throw new Error("genus shader: the graphics context was lost mid-tile");
     }

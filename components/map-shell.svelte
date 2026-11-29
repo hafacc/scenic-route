@@ -154,7 +154,7 @@ const {
   clock: clockProp = null,
 }: MapShellProps = $props();
 
-// Leaflet touches `window` at module load, so the map must be client-only.
+// MapLibre touches `window` at module load, so the map must be client-only.
 const mapView = browser ? import("./map.svelte") : new Promise<never>(() => {});
 
 let auth = $state.raw<AuthState>({ kind: "loading" });
@@ -1314,7 +1314,7 @@ $effect(() => {
   };
 });
 
-// While dragged, the start marker follows the cursor, or it fights Leaflet's drag.
+// While dragged, the start marker follows the cursor, or it fights the marker's own drag.
 const draggingStart = $derived(dragging && dragWhich === "start");
 const askedStart = $derived(
   manualStart
