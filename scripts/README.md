@@ -1747,6 +1747,25 @@ tile's R/G/B, four tiles cover all twelve, and the shader blends only the enable
 repaints each tile in place from the cached sources, so an area takes its runner-up's hue and loses
 that genus's share of the cover; the live dots filter by the same selection.
 
+### `data/pollen/<id>.bin` — the pollen sources, magic `PLNS` (v1)
+
+Fixed width, so the tiler reads it without `binfmt.rs`, and unsorted (it is not aligned to the
+`TREE` file, whose points are sorted). A 12-byte header (`"PLNS"`, `u16` version 1, `u16` 0, `u32`
+count), then `count` 12-byte records: `i32` longitude and `i32` latitude in degrees × 10⁷, `u8`
+crown radius in decimeters (the `TREE` crown byte), `u8` slot (0–9 a named genus, 10 "other
+wind-pollinated", 254 a genus that makes no pollen we count) and `u16` emission in units of 0.1 of
+the relative per-tree index, 0 for slot 254.
+
+Only inventory trees with a genus are written. `scripts/pollen-rules.ts` holds the genus lists, the
+emission rules (Katz, Morris & Batterman 2020 where measured, marked assumed otherwise), the typical
+flowering dates and the palette rule; `scripts/pollen-sources.ts` ranks each city's ten named slots
+(commonest ten, ordered by typical peak) and computes each slot's `mix` (its emission over the crown
+area of every known-genus tree). The manifest's `field.pollen` records the file, the slot table and
+each slot's palette index, which is the genus wash's color for that genus in that city or else the
+lowest index no pollen genus of that city holds. Rust never parses that key, so writing it moves no
+stamp. `bun run build-pollen-sources[:city]` (`tree-data-fetch.ts --pollen-only`) reads the land
+and the inventory and writes only this file and that key; a full `build-tree-data` writes both too.
+
 ### `data/land/<id>.bin` — the land mask, magic `LAND`
 
 This is the canonical **polygon layout**, shared by every polygon source (`LAND`, `CNPY`) under its

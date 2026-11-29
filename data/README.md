@@ -8,6 +8,7 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 | file | what | source |
 | --- | --- | --- |
 | `trees/nyc.bin` | 925,338 tree points (899,394 standing ForMS street trees + 25,944 OSM `natural=tree`), each with its crown and genus — the genus overlay | NYC ForMS "Forestry Tree Points" (`hn5i-inap`) + **OpenStreetMap** |
+| `pollen/nyc.bin`, `pollen/sf.bin`, `pollen/stl.bin` | 892,698 / 240,313 / 122,310 inventory trees with a genus, each with its crown, its pollen slot (a named wind-pollinated genus, "other wind-pollinated", or none) and a relative pollen emission from its crown area — the pollen map's and pollen routing's source; build-only, written by `bun run build-pollen-sources` | the same tree inventories as `trees/<id>.bin`, without the OSM trees (they carry no genus) |
 | `streets/nyc.bin` | the walkable street network, with the canopy cover at every vertex and, per side, whether OSM maps a sidewalk there and whether the planimetric layer paves it | NYC CSCL street centerline (`inkn-q76z`) + NYC planimetric SIDEWALK polygons (`52n9-sdep`) + **OpenStreetMap** |
 | `land/nyc.bin` | shoreline-clipped borough boundaries | NYC borough boundaries (`gthc-hcne`) |
 | `canopy/nyc.bin` | measured 2017 LiDAR tree-canopy polygons — the cover source | NYC OTI / NYC Parks |

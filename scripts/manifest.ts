@@ -77,6 +77,28 @@ export interface GenusTable {
   otherCount: number; // trees with id 11
 }
 
+// One pollen slot 0..10; slot 11, unnamed canopy, is implied and always palette index 11.
+export interface PollenSlot {
+  slot: number;
+  key: string; // a scripts/pollen-rules.ts key, or "other" for slot 10
+  common: string;
+  color: number; // the genus wash's palette index
+  count: number; // trees
+  typical: [number, number, number]; // start, peak, end, non-leap days of the year
+  mix: number; // the slot's emission over the crown area of every known-genus tree
+}
+
+// data/pollen/<id>.bin, magic `PLNS`; layout in scripts/README.md. Rust never parses it.
+export interface PollenLayer {
+  file: string;
+  format: number;
+  count: number;
+  bytes: number;
+  sha256: string;
+  slots: PollenSlot[];
+  unnamedWeight: number;
+}
+
 export interface FieldLayer {
   trees: SourceFile;
   land: SourceFile;
@@ -96,6 +118,7 @@ export interface FieldLayer {
   coverSamples: number;
   coverSeed: number;
   genus: GenusTable;
+  pollen?: PollenLayer;
   density: Distribution;
   updated: string;
   attribution: string; // OSM paths and trees; ForMS is credited on the city
