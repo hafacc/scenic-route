@@ -13,6 +13,7 @@ import { BASEMAP_SOURCE, basemapLayers } from "../basemap/rules";
 import type { ThemeName } from "../theme/palette";
 import { GLYPHS_URL, tileTemplate } from "../tiles/source";
 import { STROKE_MIN_ZOOM } from "../tiles/tree-cover";
+import { historicLayers, industrialLayer } from "./areas";
 import { ferryLayer, highwayLayers } from "./lines";
 import { POINT_OVERLAYS, pointDotLayer, pointNameLayer } from "./points";
 import { ROUTE_SOURCE, routeLayers } from "./route";
@@ -68,8 +69,6 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
   { source: "pollen", sourceMinZoom: PYRAMID_MIN_ZOOM },
   { source: "street-score", minZoom: 13 },
   { source: "tree-dots", minZoom: DOTS_ZOOM },
-  { source: "historic", minZoom: 11 },
-  { source: "industrial", minZoom: 11 },
   { source: "shade-a", minZoom: 10, opacity: 0, fadeMs: SHADE_FADE_MS },
   { source: "shade-b", minZoom: 10, opacity: 0, fadeMs: SHADE_FADE_MS },
   { source: "commercial", minZoom: 10 },
@@ -95,6 +94,10 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
     sourceMinZoom: STROKE_MIN_ZOOM,
   })),
 ];
+
+// The areas sit just above the tree dots, under shade and every finer layer.
+const AREAS_ABOVE =
+  IMAGE_OVERLAYS.findIndex(({ source }) => source === "tree-dots") + 1;
 
 function imageSource({
   source,
@@ -157,6 +160,7 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     sources[overlay.source] = imageSource(overlay);
   }
   for (const id of [
+    "historic",
     "highways",
     ...POINT_OVERLAYS.map((overlay) => overlay.id),
     STATION_SOURCE,
@@ -167,8 +171,9 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
       data: { type: "FeatureCollection", features: [] },
     };
   }
-  // Lanes are offset along MapLibre's own normals, which simplifying would bend.
-  for (const id of ["ferries", SUBWAY_LINES]) {
+  // Lanes are offset along MapLibre's own normals, which simplifying would bend; simplifying one
+  // lot drops a corner its neighbor keeps, which opens a sliver between them.
+  for (const id of ["ferries", SUBWAY_LINES, "industrial"]) {
     sources[id] = {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
@@ -181,7 +186,10 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     sources,
     layers: [
       ...basemap.filter((layer) => !isNameLayer(layer)),
-      ...IMAGE_OVERLAYS.map(imageLayer),
+      ...IMAGE_OVERLAYS.slice(0, AREAS_ABOVE).map(imageLayer),
+      ...historicLayers(theme),
+      industrialLayer(theme),
+      ...IMAGE_OVERLAYS.slice(AREAS_ABOVE).map(imageLayer),
       ferryLayer(theme),
       ...highwayLayers(theme),
       subwayLineLayer(theme),

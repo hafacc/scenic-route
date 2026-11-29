@@ -39,7 +39,11 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
     layers: [layer(() => import("./elevation-layer.svelte"))],
     legend: ElevationLegend,
   },
-  historic: { layers: [layer(() => import("./historic-layer.svelte"))] },
+  historic: {
+    layers: [
+      layer(() => import("./area-layer.svelte"), { overlay: "historic" }),
+    ],
+  },
   legacy: {
     layers: [
       layer(() => import("./point-layer.svelte"), { overlay: "legacy" }),
@@ -77,7 +81,11 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
       }),
     ],
   },
-  industrial: { layers: [layer(() => import("./industrial-layer.svelte"))] },
+  industrial: {
+    layers: [
+      layer(() => import("./area-layer.svelte"), { overlay: "industrial" }),
+    ],
+  },
   treecover: { layers: [layer(() => import("./tree-cover-layer.svelte"))] },
   scaffolding: { layers: [layer(() => import("./shed-layer.svelte"))] },
   walks: { layers: [layer(() => import("./walks-layer.svelte"))] },

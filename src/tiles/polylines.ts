@@ -51,47 +51,6 @@ export function decodeNames(
   return names;
 }
 
-// Polyline indices keyed `${cellX},${cellY}`, each under every cell its bounding box spans.
-export function bucketize(
-  polylines: readonly Polyline[],
-  cellDeg: number,
-): Map<string, number[]> {
-  const buckets = new Map<string, number[]>();
-  for (let index = 0; index < polylines.length; index++) {
-    const { lngs, lats } = polylines[index];
-    let minLng = Number.POSITIVE_INFINITY;
-    let maxLng = Number.NEGATIVE_INFINITY;
-    let minLat = Number.POSITIVE_INFINITY;
-    let maxLat = Number.NEGATIVE_INFINITY;
-    for (let vertex = 0; vertex < lngs.length; vertex++) {
-      minLng = Math.min(minLng, lngs[vertex]);
-      maxLng = Math.max(maxLng, lngs[vertex]);
-      minLat = Math.min(minLat, lats[vertex]);
-      maxLat = Math.max(maxLat, lats[vertex]);
-    }
-    for (
-      let cellX = Math.floor(minLng / cellDeg);
-      cellX <= Math.floor(maxLng / cellDeg);
-      cellX++
-    ) {
-      for (
-        let cellY = Math.floor(minLat / cellDeg);
-        cellY <= Math.floor(maxLat / cellDeg);
-        cellY++
-      ) {
-        const key = `${cellX},${cellY}`;
-        const cell = buckets.get(key);
-        if (cell) {
-          cell.push(index);
-        } else {
-          buckets.set(key, [index]);
-        }
-      }
-    }
-  }
-  return buckets;
-}
-
 // `route` indexes the order the caller wants the lanes stacked in.
 export interface RoutedPolyline extends Polyline {
   route: number;
