@@ -1,14 +1,6 @@
 // What each overlay mounts: its layer and its legend, kept out of src/overlays/registry.ts.
 import type { Component } from "svelte";
-import {
-  ART_COLOR,
-  FERRY_COLOR,
-  HIGHWAY_COLOR,
-  LANDMARK_COLOR,
-  LANDMARK_TEXT_COLOR,
-  LEGACY_COLOR,
-  LEGACY_TEXT_COLOR,
-} from "../src/overlays/colors";
+import { FERRY_COLOR, HIGHWAY_COLOR } from "../src/overlays/colors";
 import type { OverlayId } from "../src/overlays/registry";
 import ElevationLegend from "./elevation-legend.svelte";
 import PollenLegend from "./pollen-legend.svelte";
@@ -51,38 +43,16 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
   historic: { layers: [layer(() => import("./historic-layer.svelte"))] },
   legacy: {
     layers: [
-      layer(() => import("./poi-layer.svelte"), {
-        overlay: "legacy",
-        dir: "legacy",
-        magic: "LGCY",
-        color: LEGACY_COLOR,
-        labelColor: LEGACY_TEXT_COLOR,
-        labelAnchor: "top",
-      }),
+      layer(() => import("./point-layer.svelte"), { overlay: "legacy" }),
     ],
   },
   landmarks: {
     layers: [
-      layer(() => import("./poi-layer.svelte"), {
-        overlay: "landmarks",
-        dir: "landmarks",
-        magic: "LMRK",
-        color: LANDMARK_COLOR,
-        labelColor: LANDMARK_TEXT_COLOR,
-        labelAnchor: "top",
-      }),
+      layer(() => import("./point-layer.svelte"), { overlay: "landmarks" }),
     ],
   },
   art: {
-    layers: [
-      layer(() => import("./poi-layer.svelte"), {
-        overlay: "art",
-        dir: "art",
-        magic: "ARTW",
-        color: ART_COLOR,
-        labelAnchor: "bottom",
-      }),
-    ],
+    layers: [layer(() => import("./point-layer.svelte"), { overlay: "art" })],
   },
   ferries: {
     layers: [
@@ -94,7 +64,12 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
       }),
     ],
   },
-  subway: { layers: [layer(() => import("./subway-layer.svelte"))] },
+  subway: {
+    layers: [
+      layer(() => import("./subway-layer.svelte")),
+      layer(() => import("./station-layer.svelte")),
+    ],
+  },
   highways: {
     layers: [
       layer(() => import("./lines-layer.svelte"), {

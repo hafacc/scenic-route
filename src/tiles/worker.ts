@@ -5,7 +5,6 @@ import { genusRenderer } from "./genus";
 import { historicRenderer } from "./historic";
 import { industrialRenderer } from "./industrial";
 import { linesRenderer } from "./lines";
-import { poiRenderer } from "./poi";
 import { pollenRenderer } from "./pollen";
 import type { DoneMessage, DrawMessage, ToWorker } from "./protocol";
 import type { TileRenderer } from "./renderer";
@@ -78,8 +77,6 @@ function rasterize(
       return run(historicRenderer, params, message, current);
     case "subway":
       return run(subwayRenderer, params, message, current);
-    case "poi":
-      return run(poiRenderer, params, message, current);
     case "tree-dots":
       return run(treeDotsRenderer, params, message, current);
     case "canopy":
