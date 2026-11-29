@@ -3,7 +3,7 @@ name: search-data
 # Monthly because the .gz artifacts don't delta in git, so each refresh adds ~12 MB of history.
 # Builders sort before writing, so an unchanged month gives identical bytes and commits nothing.
 # The 5th because GitHub's cron is least reliable at popular slots like the 1st.
-# This job can't keep its own schedule alive, since it usually commits nothing; sheds.yml does.
+# This job can't keep its own schedule alive, since it usually commits nothing; daily.yml does.
 on:
   schedule:
     - cron: "0 17 5 * *"
