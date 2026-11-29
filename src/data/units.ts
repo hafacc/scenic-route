@@ -7,6 +7,7 @@ export const FEED_DIRS = [
   "transit-schedule",
   "addresses",
   "search",
+  "pollen",
 ] as const;
 
 /** Whether a data path is a feed's, published by a job rather than a deploy. */

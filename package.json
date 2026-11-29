@@ -63,6 +63,8 @@
     "build-tiles:shade": "bun run scripts/serve-sources.ts && bun run scripts/write-plan.ts && cargo run --release --bin tiler -- build --plan .build/plan.json --jobs half --only shade",
     "update-sheds": "set -eo pipefail; from=$(bun run scripts/shed-window.ts); dir=${SHED_SNAPSHOTS:-.cache/ActiveShedPermits}; test -d $dir || git clone --bare --shallow-since=$from https://github.com/NYCDOB/ActiveShedPermits.git $dir; git -C $dir fetch --all --tags --force; bun run shed-index; bun run shed-blobs --from $from | git -C $dir cat-file --batch | bun run scripts/update-sheds.ts .build/shed-index.txt",
     "update-ferry-schedule": "bun run scripts/ferry-schedule.ts",
+    "update-pollen": "bun run scripts/pollen.ts",
+    "pollen-normals": "bun run scripts/pollen-normals.ts",
     "update-ferry-schedule:nyc": "bun run scripts/ferry-schedule.ts --city nyc",
     "update-ferry-schedule:sf": "bun run scripts/ferry-schedule.ts --city sf",
     "update-transit-schedule": "bun run scripts/transit-schedule.ts",

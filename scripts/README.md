@@ -1785,6 +1785,21 @@ lowest index no pollen genus of that city holds. Rust never parses that key, so 
 stamp. `bun run build-pollen-sources[:city]` (`tree-data-fetch.ts --pollen-only`) reads the land
 and the inventory and writes only this file and that key; a full `build-tree-data` writes both too.
 
+### `public/pollen/<id>.json` — this year's flowering dates (`bun run update-pollen`)
+
+A feed (`FEED_DIRS`), one unit a city, written by the daily job beside the shed and timetable
+feeds: `{ version: 1, city, year, generated, heatSum, normalHeatSum, dates: { <key>: [start, peak,
+end] } }`, days of the year with February 29 dropped. Each typical date in the manifest is the heat
+sum (degree days above 5 °C from January 1, daily mean = (max + min) / 2) that the 2011–2025 normal
+year has reached by then; this year's date is the first day this year's curve reaches the same heat.
+This year's curve is RCC-ACIS's NRCC daily grid (grid 1) to yesterday, then the NWS forecast's
+whole days, then the normal year's daily increments. The normal curves are
+`scripts/pollen-normals.json`, written once by `bun run pollen-normals` from the same grid at each
+city's center (`scripts/pollen-weather.ts`). The Bay Area keeps its typical dates, since its mild
+winters break heat sums. If a read fails the job keeps yesterday's file and exits 0 with a warning;
+a first run with no file writes the typical dates. The client uses the feed's dates only in the
+feed's own year, and the typical dates otherwise or when the feed can't be read.
+
 ### `data/land/<id>.bin` — the land mask, magic `LAND`
 
 This is the canonical **polygon layout**, shared by every polygon source (`LAND`, `CNPY`) under its

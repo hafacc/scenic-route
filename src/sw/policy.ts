@@ -55,6 +55,7 @@ const KEPT_DIRS = [
   "sheds/",
   "ferry-schedule/",
   "transit-schedule/",
+  "pollen/",
 ];
 
 // Every page's path and file, plus src/pages.ts extras, which the precache is built from too.

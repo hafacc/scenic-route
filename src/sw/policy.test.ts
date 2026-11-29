@@ -1,5 +1,5 @@
 import { afterEach, expect, jest, test } from "bun:test";
-import { shadeKey, unitOf } from "../data/units";
+import { isFeedPath, shadeKey, unitOf } from "../data/units";
 import {
   chunked,
   coversACity,
@@ -63,6 +63,7 @@ test("the search files and the feeds are kept with the graph, not with the evict
     "sheds/nyc/sheds.tsv",
     "ferry-schedule/nyc.bin",
     "transit-schedule/stl.bin",
+    "pollen/nyc.json",
   ]) {
     expect(filed(path)?.store).toBe("routing");
     expect(filed(path)?.fresh).toBe(false);
@@ -266,6 +267,12 @@ test("one city's graph and one shade bin are units apart from the rest", () => {
   expect(unitOf("casters/5232/6162.bin")).toBe("casters/5232");
   expect(unitOf("trees/nyc.bin")).toBe("trees/nyc.bin");
   expect(unitOf("sheds/nyc/sheds.tsv")).toBe("sheds/nyc");
+  // The pollen dates are a feed, one unit a city; each pollen field layer is a unit.
+  expect(unitOf("pollen/nyc.json")).toBe("pollen/nyc.json");
+  expect(isFeedPath("pollen/nyc.json")).toBe(true);
+  expect(unitOf("tiles/pollen-field/2/14/4825/6162.webp")).toBe(
+    "tiles/pollen-field/2",
+  );
 });
 
 const UNITS = {
