@@ -52,7 +52,9 @@ function toggle(key: FactorKey): void {
 const rows = $derived(
   order.flatMap((key, index) => {
     const factor = FACTORS.find((entry) => entry.key === key);
-    return factor && (key !== "familiar" || familiarOffered)
+    return factor &&
+      factor.slider !== false &&
+      (key !== "familiar" || familiarOffered)
       ? [{ key, index, factor, off: hidden.has(key), weight: weights[key] }]
       : [];
   }),

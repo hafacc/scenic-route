@@ -6,6 +6,8 @@ import {
   LEGACY_COLOR,
 } from "../overlays/colors";
 import { type OverlayId, offeredOverlays } from "../overlays/registry";
+import { dayOfYear, inFlower, pollenTable } from "../pollen/calendar";
+import { getPollenFeed, seasonsFor } from "../pollen/feed";
 import {
   MAX_FAMILIAR_WEIGHT,
   MAX_HILL_WEIGHT,
@@ -16,7 +18,12 @@ import { FACTORS, type FactorKey } from "../routing/factors";
 import type { RoutingGraph } from "../routing/graph";
 import { CANOPY_HEX } from "../theme/palette";
 
-export type LensId = "naturalist" | "rain" | "historic" | "streetlife";
+export type LensId =
+  | "naturalist"
+  | "rain"
+  | "historic"
+  | "streetlife"
+  | "pollen";
 
 export interface Lens {
   id: LensId;
@@ -28,6 +35,8 @@ export interface Lens {
   weights: Partial<Record<FactorKey, number>>; // fraction of the factor's max, 0..1
   allowSheds: boolean;
   needs: readonly FactorKey[]; // hidden in a city that cannot answer all of these
+  // Hidden on a day nothing it routes around is in flower.
+  seasonal?: true;
 }
 
 // Held fixed while alternatives are searched; never a back-off axis.
@@ -163,6 +172,23 @@ export const LENSES: readonly Lens[] = [
     allowSheds: true,
     needs: ["commercial"],
   },
+  {
+    id: "pollen",
+    name: "Pollen",
+    color: "#b8860b", // goldenrod, a pollen ochre
+    // Dark blues and a slate, clear of every genus hue the pollen layer draws in.
+    palette: [
+      "#1e3a8a", // blue-900
+      "#334155", // slate-700
+      "#3730a3", // indigo-800
+    ],
+    overlays: ["pollen"],
+    // Naturalist's, with pollen in place of tree cover.
+    weights: { pollen: 1, bridge: 1, highway: 1, industrial: 1, transit: 1 },
+    allowSheds: false,
+    needs: ["pollen"],
+    seasonal: true,
+  },
 ];
 
 export const DEFAULT_LENS: Lens = LENSES[0];
@@ -220,6 +246,8 @@ export function graphFactors(graph: GraphMaxima | null): FactorAvailability {
     transit: (graph?.boardEdges.length ?? 0) > 0,
     // This device's walks answer it, not the graph; the shell fills it in.
     familiar: false,
+    // The pollen rows are their own artifact, so the city's layer list answers it (the shell).
+    pollen: false,
   };
 }
 
@@ -272,21 +300,37 @@ export function effectiveWeights(
   return weights;
 }
 
-// The reader's choice isn't rewritten, so a city that offers it again restores it.
-export function lensForCity(city: City, id: LensId): Lens {
-  const offered = lensesForCity(city);
+// The reader's choice isn't rewritten, so a city or day that offers it again restores it.
+export function lensForCity(city: City, id: LensId, date: Date): Lens {
+  const offered = lensesForCity(city, date);
   return offered.find((lens) => lens.id === id) ?? offered[0] ?? DEFAULT_LENS;
 }
 
-export function lensesForCity(city: City): Lens[] {
+// This year's dates once the feed has been read, the typical ones until then.
+export function pollenInSeason(cityId: string, date: Date): boolean {
+  const table = pollenTable(cityId);
+  return (
+    table !== null &&
+    inFlower(
+      table,
+      seasonsFor(getPollenFeed(cityId), date.getFullYear()),
+      dayOfYear(date),
+    )
+  );
+}
+
+/** The lenses a city offers on a day: those it can answer, a seasonal one only in season. */
+export function lensesForCity(city: City, date: Date): Lens[] {
   const available = cityFactors(city);
   const offered = new Set<OverlayId>(city.overlays);
-  return LENSES.filter((lens) => lens.needs.every((key) => available[key])).map(
-    (lens) => ({
-      ...lens,
-      overlays: lens.overlays.filter((id) => offered.has(id)),
-    }),
-  );
+  return LENSES.filter(
+    (lens) =>
+      lens.needs.every((key) => available[key]) &&
+      (lens.seasonal !== true || pollenInSeason(city.id, date)),
+  ).map((lens) => ({
+    ...lens,
+    overlays: lens.overlays.filter((id) => offered.has(id)),
+  }));
 }
 
 export function lensExtrasForCity(city: City, walksHere = false): OverlayId[] {

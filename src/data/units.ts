@@ -50,7 +50,10 @@ function binNumber(text: string | undefined): number | null {
 /** Fine enough that one city's rebuild keeps the other's, coarse enough to bake into the shell. */
 export function unitOf(path: string): string {
   const parts = path.split("/");
-  const depth = shadeKey(path) ? 4 : parts[0] === "tiles" ? 3 : 2;
+  // A city's pollen rows are one unit, like a city's tiles.
+  const nested =
+    parts[0] === "tiles" || (parts[0] === "routing" && parts[1] === "pollen");
+  const depth = shadeKey(path) ? 4 : nested ? 3 : 2;
   return parts.slice(0, depth).join("/");
 }
 

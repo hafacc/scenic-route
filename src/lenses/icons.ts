@@ -1,4 +1,5 @@
 import {
+  MdGrain,
   MdMapsHomeWork,
   MdStorefront,
   MdUmbrella,
@@ -13,4 +14,5 @@ export const LENS_ICONS: Readonly<Record<LensId, IconSpec>> = {
   rain: { glyph: MdUmbrella },
   historic: { glyph: MdMapsHomeWork },
   streetlife: { glyph: MdStorefront },
+  pollen: { glyph: MdGrain },
 };

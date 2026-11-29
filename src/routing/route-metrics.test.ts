@@ -126,6 +126,7 @@ function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
     shade: null,
     sheds: null,
     familiar: null,
+    pollen: null,
     ferries: null,
     edgeDurationSeconds: new Uint16Array(edgeCount),
     ferryEdges: new Uint32Array(0),
@@ -192,6 +193,7 @@ function routeOver(
     bridge: 0,
     shelter: 0,
     ferry: 0,
+    pollen: 0,
   });
   return {
     path: { lats: new Float64Array(0), lngs: new Float64Array(0) },

@@ -10,6 +10,7 @@ import SettingsDialog from "../settings-dialog.svelte";
 import type { ShellDeck } from "../shell-types";
 import { expand, type LensesState } from "./lenses-state";
 import LensesPanel from "./panel.svelte";
+import { useLensDay } from "./use-lens-day.svelte";
 
 interface Props {
   shell: ShellDeck;
@@ -20,8 +21,9 @@ interface Props {
 const { shell, deck, exportAction }: Props = $props();
 
 const city = $derived(shell.city);
-const lenses = $derived(lensesForCity(city));
-const lens = $derived(lensForCity(city, deck.lensId));
+const lensDay = useLensDay();
+const lenses = $derived(lensesForCity(city, lensDay.current));
+const lens = $derived(lensForCity(city, deck.lensId, lensDay.current));
 
 // Unresolved link text counts as a destination, since the box it is typed into is the answer.
 const routing = $derived(

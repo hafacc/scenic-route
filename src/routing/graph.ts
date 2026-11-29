@@ -5,6 +5,7 @@ import { fetchData } from "../data/url";
 import { afterControl } from "../sw/control";
 import type { FamiliarField } from "./familiar";
 import type { FerryTimetable } from "./ferry-schedule";
+import type { PollenField } from "./pollen";
 import type { ShadeField } from "./shade";
 import type { ShedField } from "./sheds";
 import type { TransitTimetable } from "./transit-schedule";
@@ -233,6 +234,9 @@ export interface RoutingGraph extends GraphIdentity {
 
   // This device's walk history, attached by the page; null when the reader hasn't opted in.
   familiar: FamiliarField | null;
+
+  // The day's tree pollen per edge; null while the weight is 0 or nothing switched on flowers.
+  pollen: PollenField | null;
 }
 
 // The feed id matches the display artifact's, so the two join on it.
@@ -509,6 +513,7 @@ export function decodeGraph(
     ferries: null, // populated lazily once the FSCH artifact loads, keyed on the departure day
     transit: null, // and this once the TSCH artifact loads, keyed on the same day
     familiar: null, // attached by the page from this device's walks, and only once opted in
+    pollen: null, // built in the worker for the picked day, once the pollen weight is above 0
     edgeDurationSeconds,
     ferryEdges,
     minFerrySecPerMeter,

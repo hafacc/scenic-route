@@ -49,6 +49,7 @@ export class RoutingEngine {
   private cache = this.newCache();
   private dragWhich: "start" | "dest" = "dest";
   private dragSolver: RouteSolver | null = null;
+  private pollenOff: ReadonlySet<string> = new Set();
 
   load(cityId: string, graph: RoutingGraph): void {
     if (!this.graphs.has(cityId)) {
@@ -69,6 +70,14 @@ export class RoutingEngine {
     }
   }
 
+  // As `setFamiliar`: every cached route priced the old switches.
+  setPollenOff(off: readonly string[]): void {
+    this.pollenOff = new Set(off);
+    this.built.clear();
+    this.cache = this.newCache();
+    this.dragSolver = null;
+  }
+
   async prepare(
     cityId: string,
     clock: RouteClock,
@@ -79,7 +88,13 @@ export class RoutingEngine {
     if (!entry || !city) {
       throw new Error(`no routing graph loaded for ${cityId}`);
     }
-    const sync = await entry.contexts.sync(entry.graph, city, clock, weights);
+    const sync = await entry.contexts.sync(
+      entry.graph,
+      city,
+      clock,
+      weights,
+      this.pollenOff,
+    );
     // Built routes are only good for the fields and endpoints they were costed against.
     this.built.clear();
     if (sync.rebuilt) {

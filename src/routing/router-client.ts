@@ -257,7 +257,8 @@ export class RouterClient {
     }
   }
 
-  private post(request: RouterRequest): void {
+  /** Sends a message with no reply, unless the worker has died. */
+  post(request: RouterRequest): void {
     if (!this.dead) {
       this.port.postMessage(request);
     }
@@ -265,9 +266,20 @@ export class RouterClient {
 }
 
 let client: RouterClient | null = null;
+// The legend's latest switches, held until a worker exists to hear them.
+let pollenOff: string[] = [];
 
 // Built on first use: the export prerenders these modules in node, where there is no Worker.
 export function routerClient(): RouterClient {
-  client ??= new RouterClient();
+  if (client === null) {
+    client = new RouterClient();
+    client.post({ type: "pollen", off: pollenOff });
+  }
   return client;
+}
+
+/** Sets the trees the router leaves out of the pollen charge, every city's at once. */
+export function setRouterPollenOff(off: Iterable<string>): void {
+  pollenOff = [...off];
+  client?.post({ type: "pollen", off: pollenOff });
 }

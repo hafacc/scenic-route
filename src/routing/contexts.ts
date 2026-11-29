@@ -4,6 +4,7 @@ import type { City } from "../cities";
 import type { RouteWeights } from "./cost";
 import { computeFerrySchedule } from "./ferry-schedule";
 import type { RoutingGraph } from "./graph";
+import { computePollenField } from "./pollen";
 import { computeEdgeShade } from "./shade";
 import { computeEdgeSheds, setShedSun, shedDay } from "./sheds";
 import { loadTimetable } from "./transit-schedule";
@@ -44,6 +45,7 @@ export class RouteContexts {
   private shedKey = "";
   private ferryKey = "";
   private transitKey = "";
+  private pollenKey = "";
 
   // Keys carry the city, or a switch with the clock stopped would claim the new graph was built.
   async sync(
@@ -51,12 +53,13 @@ export class RouteContexts {
     city: City,
     clock: RouteClock,
     weights: RouteWeights,
+    pollenOff: ReadonlySet<string> = new Set(),
   ): Promise<ContextSync> {
     const date = new Date(clock.dateMs);
     let shadeRebuilt = false;
     let shadeLost = false;
 
-    // Four independent fetches run together, so the walk pays for the slowest rather than the sum.
+    // Five independent fetches run together, so the walk pays for the slowest rather than the sum.
     const shade = (async (): Promise<boolean> => {
       if (weights.shade === 0) {
         graph.shade = null;
@@ -108,6 +111,7 @@ export class RouteContexts {
       sheds,
       this.syncFerries(graph, city, clock, weights),
       this.syncTransit(graph, city, clock, weights),
+      this.syncPollen(graph, city, date, weights, pollenOff),
     ]);
 
     return {
@@ -115,6 +119,45 @@ export class RouteContexts {
       shadeRebuilt,
       shadeLost,
     };
+  }
+
+  // Keyed on the local day and the switches, the only inputs the charge moves with.
+  async syncPollen(
+    graph: RoutingGraph,
+    city: City,
+    date: Date,
+    weights: RouteWeights,
+    off: ReadonlySet<string>,
+  ): Promise<boolean> {
+    const day = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const key = `${city.id}:${day}:${[...off].sort().join(",")}`;
+    if (weights.pollen === 0) {
+      graph.pollen = null;
+      this.pollenKey = "";
+      return false;
+    } else if (this.pollenKey === key) {
+      return false;
+    } else {
+      this.pollenKey = key;
+      try {
+        graph.pollen = await computePollenField(
+          city.id,
+          graph.edgeCount,
+          date,
+          off,
+        );
+        return true;
+      } catch (error) {
+        console.error("pollen routing disabled:", error);
+        // Unkeyed, so the next prepare tries again; a repeat failure keeps the caches.
+        if (this.pollenKey === key) {
+          this.pollenKey = "";
+        }
+        const dropped = graph.pollen !== null;
+        graph.pollen = null;
+        return dropped;
+      }
+    }
   }
 
   // Worker only; no baked fallback, since a board edge bakes no departure: no schedule, no train.

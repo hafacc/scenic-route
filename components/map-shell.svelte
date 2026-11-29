@@ -37,6 +37,7 @@ import {
 import { OVERLAYS, type OverlayId } from "../src/overlays/registry";
 import { hasShelter } from "../src/overlays/shelter";
 import type { Pin } from "../src/pin";
+import { getPollenOff, subscribePollenFilter } from "../src/pollen/filter";
 import {
   getResolvedDate,
   setCustomDay,
@@ -54,7 +55,7 @@ import { familiarField } from "../src/routing/familiar";
 import type { RoutingGraph } from "../src/routing/graph";
 import { navProgress } from "../src/routing/nav-progress";
 import { loadPois, type PoiSet, passedPois } from "../src/routing/pois";
-import { routerClient } from "../src/routing/router-client";
+import { routerClient, setRouterPollenOff } from "../src/routing/router-client";
 import type { RouteResult } from "../src/routing/search";
 import { snapPair } from "../src/routing/snap";
 import type { WaypointPlan } from "../src/routing/waypoints";
@@ -202,10 +203,12 @@ let routeTimeTick = $state.raw<number>(0);
 let routingGraph = $state.raw<RoutingGraph | null>(null);
 // This device's walks in this city, which neither the graph nor the city can say.
 let familiarHere = $state.raw<boolean>(false);
+const pollenHere = $derived(city.overlays.includes("pollen"));
 // Until the graph lands, the city's authored layer list stands in.
 const available: FactorAvailability = $derived({
   ...(routingGraph ? graphFactors(routingGraph) : cityFactors(city)),
   familiar: familiarHere,
+  pollen: pollenHere,
 });
 const weights: RouteWeights = $derived(
   typeof weightsProp === "function"
@@ -383,6 +386,17 @@ function trackFix(position: GeolocationPosition): void {
     () => {}, // the route effect reports a graph that won't load
   );
 }
+
+// The legend's switches drive the router's pollen charge too; a route that pays it is asked again.
+onMount(() => {
+  setRouterPollenOff(getPollenOff());
+  return subscribePollenFilter(() => {
+    setRouterPollenOff(getPollenOff());
+    if (weights.pollen > 0) {
+      routeRefreshNonce += 1;
+    }
+  });
+});
 
 let walksChanged = $state.raw<number>(0);
 onMount(() =>
@@ -593,6 +607,7 @@ const routeClock = $derived(clockProp ?? liveClock);
 const graphAvailable: FactorAvailability = $derived({
   ...graphFactors(routingGraph),
   familiar: familiarHere,
+  pollen: routingGraph !== null && pollenHere,
 });
 // Sheds are fetched apart from the graph, so the scaffolding gate asks the city's overlay list.
 const shedFeed = $derived(city.overlays.includes("scaffolding"));

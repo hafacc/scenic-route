@@ -5,6 +5,7 @@ import {
   MdDirectionsCar,
   MdDirectionsWalk,
   MdFactory,
+  MdGrain,
   MdMapsHomeWork,
   MdPalette,
   MdStorefront,
@@ -43,6 +44,7 @@ import {
   MAX_HISTORIC_WEIGHT,
   MAX_INDUSTRIAL_WEIGHT,
   MAX_LANDMARK_WEIGHT,
+  MAX_POLLEN_WEIGHT,
   MAX_SHADE_WEIGHT,
   MAX_SHELTER_WEIGHT,
   MAX_TRANSIT_WEIGHT,
@@ -67,6 +69,8 @@ export interface Factor {
   signed?: readonly [string, string];
   // For the settings page, which has no graph to say what a city can answer; absent means every city.
   overlay?: OverlayId;
+  // False for a factor only a lens sets, which no panel or settings page draws a slider for.
+  slider?: false;
 }
 
 export interface Gate {
@@ -181,6 +185,18 @@ export const FACTORS: readonly Factor[] = [
     tint: "text-pink-600 dark:text-pink-400",
     color: INDUSTRIAL_COLOR.light,
     overlay: "industrial",
+  },
+  {
+    key: "pollen",
+    label: "Avoid pollen",
+    icon: { glyph: MdGrain },
+    max: MAX_POLLEN_WEIGHT,
+    // The genus wash's yellow, as the plan sets it for both the text and the fill.
+    tint: "text-[#d5b455]",
+    color: "#d5b455",
+    overlay: "pollen",
+    // Set by the Pollen lens alone.
+    slider: false,
   },
   {
     key: "hill",

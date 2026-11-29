@@ -17,6 +17,7 @@ import {
   DEFAULT_HISTORIC_WEIGHT,
   DEFAULT_INDUSTRIAL_WEIGHT,
   DEFAULT_LANDMARK_WEIGHT,
+  DEFAULT_POLLEN_WEIGHT,
   DEFAULT_SHADE_WEIGHT,
   DEFAULT_SHELTER_WEIGHT,
   DEFAULT_TRANSIT_WEIGHT,
@@ -77,6 +78,8 @@ function storedWeights(): RouteWeights {
       0,
       MAX_INDUSTRIAL_WEIGHT,
     ),
+    // The Pollen lens's alone; the explorer never prices it.
+    pollen: DEFAULT_POLLEN_WEIGHT,
     historic: read("historic", DEFAULT_HISTORIC_WEIGHT, 0, 1),
     bridge: read("bridge", DEFAULT_BRIDGE_WEIGHT, 0, 1),
     shade: read(

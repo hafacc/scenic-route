@@ -291,6 +291,8 @@ const factorState: Record<FactorKey, FactorState> = $derived({
     onChange: onIndustrialWeight,
     available: graphAvailable.industrial,
   },
+  // Only the Pollen lens sets it, so the explorer never draws it.
+  pollen: { weight: 0, onChange: () => {}, available: false },
   hill: {
     weight: hillWeight,
     onChange: onHillWeight,
