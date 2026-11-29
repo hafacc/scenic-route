@@ -1,10 +1,8 @@
 import type { Feature, FeatureCollection, Point } from "geojson";
 import type { ExpressionSpecification, LayerSpecification } from "maplibre-gl";
-import { fetchData } from "../data/url";
 import { STATION_LABEL_COLOR } from "../overlays/colors";
 import { letterColor, lineColor } from "../overlays/line-colors";
 import {
-  decodeSubway,
   mergeStations,
   type Subway,
   type SubwayRoute,
@@ -19,6 +17,7 @@ import {
   namePaint,
   shownName,
 } from "./names";
+import { loadSubway } from "./subway-lines";
 import { glZoom } from "./zoom";
 
 // Subway stations: a ringed white disc, then from BULLET_ZOOM a block of its routes' bullets, and a name.
@@ -158,13 +157,8 @@ export function loadStations(url: string): Promise<Stations> {
   if (pending) {
     return pending;
   } else {
-    const request = fetchData(url)
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`${url}: ${response.status} ${response.statusText}`);
-        }
-        return stationMarkers(decodeSubway(await response.arrayBuffer()));
-      })
+    const request = loadSubway(url)
+      .then(stationMarkers)
       .catch((error: unknown) => {
         loaded.delete(url);
         throw error;

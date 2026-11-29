@@ -2,27 +2,25 @@
 
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { decodeLines } from "../src/tiles/lines";
+import { decodeFerries, ferryRibbons, midLatitude } from "../src/map/lines";
 import { METERS_PER_DEGREE_LAT, metersPerLng } from "../src/tiles/polylines";
 
 test("no two of New York's ferry routes swap lanes over the water they share", () => {
-  const CELL_M = 60; // LANE_CELL_M, the grid ./lines counts a crossing's company over
+  const CELL_M = 60; // LANE_CELL_M, the grid src/map/lines.ts counts a crossing's company over
   const file = readFileSync(`${import.meta.dirname}/../data/ferries/nyc.bin`);
-  const data = decodeLines(
+  const ferries = decodeFerries(
     file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
-    "ferr",
   );
+  const ribbons = ferryRibbons(ferries);
   // Must match the layer's grid exactly, or lanes get compared across a cell boundary.
-  const midLat =
-    data.polylines.reduce((sum, { lats }) => sum + lats[0], 0) /
-    data.polylines.length;
+  const midLat = midLatitude(ferries.polylines);
   const cellLat = CELL_M / METERS_PER_DEGREE_LAT;
   const cellLng = CELL_M / metersPerLng(midLat);
 
   // Routes are told apart by color, which is unique per route in this file.
   const cells = new Map<string, Map<string, number[]>>();
-  data.polylines.forEach(({ lngs, lats }, index) => {
-    const ribbon = data.ribbons?.[index];
+  ferries.polylines.forEach(({ lngs, lats }, index) => {
+    const ribbon = ribbons[index];
     const route = ribbon?.color;
     for (let vertex = 0; vertex < lngs.length && route && ribbon; vertex++) {
       const key = `${Math.floor(lngs[vertex] / cellLng)},${Math.floor(lats[vertex] / cellLat)}`;

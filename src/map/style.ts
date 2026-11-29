@@ -13,6 +13,7 @@ import { BASEMAP_SOURCE, basemapLayers } from "../basemap/rules";
 import type { ThemeName } from "../theme/palette";
 import { GLYPHS_URL, tileTemplate } from "../tiles/source";
 import { STROKE_MIN_ZOOM } from "../tiles/tree-cover";
+import { ferryLayer, highwayLayers } from "./lines";
 import { POINT_OVERLAYS, pointDotLayer, pointNameLayer } from "./points";
 import { ROUTE_SOURCE, routeLayers } from "./route";
 import {
@@ -20,6 +21,7 @@ import {
   stationMarkerLayers,
   stationNameLayers,
 } from "./stations";
+import { SUBWAY_LINES, subwayLineLayer } from "./subway-lines";
 import { glZoom } from "./zoom";
 
 // The whole map as one style: basemap ground, every overlay (hidden until turned on), then names.
@@ -92,9 +94,6 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
     minZoom: STROKE_HANDOFF_ZOOM,
     sourceMinZoom: STROKE_MIN_ZOOM,
   })),
-  { source: "ferries", minZoom: 10 },
-  { source: "highways", minZoom: 10 },
-  { source: "subway", minZoom: 10 },
 ];
 
 function imageSource({
@@ -158,6 +157,7 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     sources[overlay.source] = imageSource(overlay);
   }
   for (const id of [
+    "highways",
     ...POINT_OVERLAYS.map((overlay) => overlay.id),
     STATION_SOURCE,
     ROUTE_SOURCE,
@@ -167,6 +167,14 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
       data: { type: "FeatureCollection", features: [] },
     };
   }
+  // Lanes are offset along MapLibre's own normals, which simplifying would bend.
+  for (const id of ["ferries", SUBWAY_LINES]) {
+    sources[id] = {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+      tolerance: 0,
+    };
+  }
   return {
     version: 8,
     glyphs: GLYPHS_URL,
@@ -174,6 +182,9 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     layers: [
       ...basemap.filter((layer) => !isNameLayer(layer)),
       ...IMAGE_OVERLAYS.map(imageLayer),
+      ferryLayer(theme),
+      ...highwayLayers(theme),
+      subwayLineLayer(theme),
       ...stationMarkerLayers(theme),
       ...POINT_OVERLAYS.map((overlay) => pointDotLayer(overlay, theme)),
       ...routeLayers(),

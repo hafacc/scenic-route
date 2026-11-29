@@ -1,5 +1,12 @@
 <script lang="ts">
-import { paramsRequest, showImageOverlay } from "../src/tiles/source";
+import type { GeoJSONSource } from "maplibre-gl";
+import {
+  loadSubway,
+  SUBWAY_LINES,
+  subwayLineFeatures,
+} from "../src/map/subway-lines";
+import { loadLayerData } from "../src/overlays/status";
+import { setLayersVisible } from "../src/tiles/source";
 import manifest from "../src/tree-cover/manifest.json";
 import { useCity } from "./city-context";
 import { getMap } from "./map-context";
@@ -16,13 +23,21 @@ $effect(() => {
   if (!city) {
     return;
   }
-  // Relative to the page, which sits at the site root.
-  const url = `subway/${city.id}.bin`;
-  return showImageOverlay(
-    map,
+  const source = (): GeoJSONSource | undefined =>
+    map.getSource<GeoJSONSource>(SUBWAY_LINES);
+  const unload = loadLayerData(
     "subway",
-    paramsRequest(() => ({ kind: "subway", url })),
-    "subway",
+    // Relative to the page, which sits at the site root.
+    () => loadSubway(`subway/${city.id}.bin`),
+    (subway) => {
+      source()?.setData(subwayLineFeatures(subway));
+      setLayersVisible(map, [SUBWAY_LINES], true);
+    },
   );
+  return () => {
+    unload();
+    setLayersVisible(map, [SUBWAY_LINES], false);
+    source()?.setData({ type: "FeatureCollection", features: [] });
+  };
 });
 </script>

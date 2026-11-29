@@ -1,6 +1,5 @@
 // What each overlay mounts: its layer and its legend, kept out of src/overlays/registry.ts.
 import type { Component } from "svelte";
-import { FERRY_COLOR, HIGHWAY_COLOR } from "../src/overlays/colors";
 import type { OverlayId } from "../src/overlays/registry";
 import ElevationLegend from "./elevation-legend.svelte";
 import PollenLegend from "./pollen-legend.svelte";
@@ -60,7 +59,6 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
         overlay: "ferries",
         dir: "ferries",
         format: "ferr",
-        color: FERRY_COLOR,
       }),
     ],
   },
@@ -76,7 +74,6 @@ export const OVERLAY_VIEWS: Record<OverlayId, OverlayView> = {
         overlay: "highways",
         dir: "highways",
         format: "hway",
-        color: HIGHWAY_COLOR,
       }),
     ],
   },
