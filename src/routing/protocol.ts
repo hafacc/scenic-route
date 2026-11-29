@@ -1,10 +1,12 @@
 // Types only, so talking to the worker doesn't pull the cost model into the main bundle.
 
+import type { Wind } from "../pollen/wind";
 import type { Plan } from "./alternatives";
 import type { RouteClock } from "./contexts";
 import type { RouteWeights } from "./cost";
 import type { FamiliarField } from "./familiar";
 import type { GraphIdentity } from "./graph";
+import type { WindStats } from "./pollen-wind";
 import type { RouteResult, RouteStep } from "./search";
 import type { Snap } from "./snap";
 import type { WaypointPlan } from "./waypoints";
@@ -15,7 +17,12 @@ export interface RouteRequest {
   weights: RouteWeights;
   start: Snap;
   dest: Snap;
+  // The forecast wind for the departure's hour and the next two; only a plan pricing pollen reads it.
+  wind?: (Wind | null)[];
 }
+
+/** A plan, and what leaning its pollen with the wind cost when it did. */
+export type PlanReply = Plan & { wind?: WindStats };
 
 export interface DragRequest {
   cityId: string;
@@ -74,5 +81,5 @@ export type RouterResponse =
   | { type: "error"; id: number; message: string }
   // Sent early so the map can draw while the sweep runs; alternatives ride back with `done`.
   | { type: "preview"; id: number; result: RouteResult }
-  | { type: "done"; id: number; plan: Plan }
+  | { type: "done"; id: number; plan: PlanReply }
   | { type: "waypoints"; id: number; plan: WaypointPlan };

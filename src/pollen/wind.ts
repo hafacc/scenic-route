@@ -295,6 +295,23 @@ export function mapWindAt(timeMs: number, nowMs = Date.now()): Wind | null {
   return devWind() ?? windAt(getForecast(mapPoint), timeMs, nowMs);
 }
 
+/** Hours of wind a route request carries: the departure's and the two after it. */
+export const ROUTE_WIND_HOURS = 3;
+
+/** The wind at a point for the hour a walk departs in and the next two; null where unknown. */
+export function routeWinds(
+  point: WindPoint,
+  departMs: number,
+  nowMs = Date.now(),
+): (Wind | null)[] {
+  const override = devWind();
+  return Array.from(
+    { length: ROUTE_WIND_HOURS },
+    (_, hour) =>
+      override ?? windAt(getForecast(point), departMs + hour * HOUR_MS, nowMs),
+  );
+}
+
 const COMPASS = [
   "north",
   "northeast",

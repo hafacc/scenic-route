@@ -7,6 +7,7 @@ import { createDispatch } from "./dispatch";
 import { graphFactorMax, RoutingEngine } from "./engine";
 import { buildGraph, snapAtNode, weights } from "./ferry.fixture";
 import { clearEdgePathCache } from "./graph";
+import type { PollenField, PollenWind } from "./pollen";
 import type { RouteRequest, RouterRequest, RouterResponse } from "./protocol";
 import { findRoute, type RouteResult } from "./search";
 
@@ -363,4 +364,36 @@ test("a graph the worker cannot decode is reported, and so is what queued behind
     ["error", 1],
     ["error", 2],
   ]);
+});
+
+test("wind rows built on an older pollen field are not put on a new one", async () => {
+  const fieldGraph = buildGraph(
+    [
+      { lat: 40.75, lng: -73.99 },
+      { lat: 40.75, lng: -73.98 },
+    ],
+    [{ a: 0, b: 1, ferry: false, cover: 0.5, durationSeconds: 0 }],
+  );
+  const engine = new RoutingEngine();
+  engine.load(CITY, fieldGraph);
+  await engine.prepare(CITY, CLOCK, weights(0, 0, false));
+  const field = { wind: null } as unknown as PollenField;
+  fieldGraph.pollen = field;
+  const wind: PollenWind = {
+    rows: [],
+    hourRow: [],
+    departMs: CLOCK.dateMs + 60_000,
+  };
+  engine.windKeep = {
+    key: "",
+    field: { wind } as unknown as PollenField,
+    near: new Uint8Array(1),
+    grown: false,
+    wind,
+    cityId: CITY,
+    ends: [0],
+  };
+  engine.windFor(CITY, CLOCK, [0]);
+  expect(engine.windKeep).toBeNull();
+  expect(field.wind).toBeNull();
 });

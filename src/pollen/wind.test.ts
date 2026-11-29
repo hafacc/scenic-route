@@ -5,7 +5,9 @@ import {
   getForecast,
   nearestPoint,
   parseGrid,
+  ROUTE_WIND_HOURS,
   requestWind,
+  routeWinds,
   subscribeWind,
   tailWeight,
   WIND_POINTS,
@@ -173,4 +175,9 @@ test("a failed forecast read is asked again within the hour", async () => {
     console.warn = realWarn;
   }
   expect(gridReads).toBe(2);
+});
+
+test("a route asks for three hours of wind, each unknown until a forecast is held", () => {
+  expect(ROUTE_WIND_HOURS).toBe(3);
+  expect(routeWinds(WIND_POINTS[1], START, START)).toEqual([null, null, null]);
 });
