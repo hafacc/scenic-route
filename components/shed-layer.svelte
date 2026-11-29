@@ -1,22 +1,17 @@
 <script module lang="ts">
-import { untrack } from "svelte";
-import { SHED_COLOR } from "../src/overlays/colors";
-import { SHED_OPACITY } from "../src/overlays/shelter";
+import type { GeoJSONSource } from "maplibre-gl";
+import { SHED_ENDS_LAYER, SHEDS_SOURCE } from "../src/map/strokes";
 import { loadLayerData } from "../src/overlays/status";
 import { getResolvedDate, subscribeRouteTime } from "../src/route-time/store";
 import { loadGraph, type RoutingGraph } from "../src/routing/graph";
 import { loadSheds, type ShedHistory, shedDay } from "../src/routing/sheds";
+import { NO_STROKES, strokesGeoJson } from "../src/tiles/path-strokes";
 import { shedStrokes } from "../src/tiles/shed-strokes";
-import {
-  refreshSource,
-  showImageOverlay,
-  withinBounds,
-} from "../src/tiles/source";
-import StrokeTiles, { readyStrokes } from "../src/tiles/stroke-grid";
+import { setLayersVisible } from "../src/tiles/source";
 import { useCity } from "./city-context";
 import { getMap } from "./map-context";
 
-const SOURCE = "sheds";
+const LAYERS = [SHEDS_SOURCE, SHED_ENDS_LAYER];
 </script>
 
 <script lang="ts">
@@ -26,16 +21,12 @@ const cityId = $derived(current().id);
 
 $effect(() => {
   const id = cityId;
-  const { bounds } = untrack(current);
-  // A deck keeps all the rain off, so its line is drawn at full strength.
-  map.setPaintProperty(SOURCE, "raster-opacity", SHED_OPACITY);
-  const strokes = new StrokeTiles(SHED_COLOR, () => refreshSource(SOURCE));
-  const hide = showImageOverlay(
-    map,
-    SOURCE,
-    withinBounds(bounds, strokes.request),
-    null,
-  );
+  const source = map.getSource<GeoJSONSource>(SHEDS_SOURCE);
+  // A day's sheds are one small set, so MapLibre's own worker tiles them.
+  const show = (geojson: ReturnType<typeof strokesGeoJson>): void => {
+    source?.setData(geojson);
+  };
+  setLayersVisible(map, LAYERS, true);
 
   let graph: RoutingGraph | null = null;
   let history: ShedHistory | null = null;
@@ -56,7 +47,7 @@ $effect(() => {
     void shedStrokes(graph, history, day, () => live && drawnDay === day).then(
       (cut) => {
         if (cut) {
-          strokes.setSource(readyStrokes(cut));
+          show(strokesGeoJson(cut));
         }
       },
     );
@@ -77,8 +68,8 @@ $effect(() => {
     live = false;
     unload();
     unsubscribe();
-    strokes.dispose();
-    hide();
+    setLayersVisible(map, LAYERS, false);
+    show(strokesGeoJson(NO_STROKES));
   };
 });
 </script>

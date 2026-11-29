@@ -1,20 +1,21 @@
 import { fetchData } from "../data/url";
 import {
+  LEVEL_BITS,
+  STREET_LEVELS,
+  STREET_SCORE_SOURCE_LAYER,
+  streetWidth,
+} from "../map/street-score";
+import { pxAtZ0 } from "../map/zoom";
+import {
   decodeStreetChunk,
   type StreetSegment as Segment,
 } from "../streets/chunk";
-import {
-  PALETTES,
-  ROAD_OPACITY,
-  rampCss,
-  type ThemeName,
-} from "../theme/palette";
 import { cachedLru } from "./lru";
-import { projectX, projectY } from "./mercator";
+import { projectX, projectY, unproject } from "./mercator";
 import type { StreetScoreParams, TileCoords } from "./protocol";
-import type { TileRenderer } from "./renderer";
+import type { TileEncoder } from "./renderer";
 import { tileMetersPerPixel } from "./soft-edge";
-import { themeName } from "./theme";
+import { encodeVectorTile, type TileFeature, tileUnits } from "./vector-tile";
 
 // One chunk per z12 tile (layout: scripts/README.md); relative to the page.
 const CHUNK_URL = "streets/{x}/{y}.bin";
@@ -24,31 +25,6 @@ const SIDES = 2;
 const MAX_OFFSET_METERS = 25.5;
 
 const TILE_SIZE = 256;
-
-// Lines read as street width: ~1.5 px at z13 (the layer's minZoom), 5 px at z17.
-const WIDTH_ANCHOR_ZOOM = 13;
-const BASE_WIDTH = 1.5;
-const WIDTH_PER_ZOOM = 1.32;
-
-// Quantized so same-level pieces share a stroke; 32 levels is finer than a 2 px line's alpha resolves.
-const LEVEL_BITS = 3;
-const LEVELS = 256 >> LEVEL_BITS;
-
-// Built once per theme, since a theme flip redraws every tile.
-const COLORS: Record<ThemeName, readonly string[]> = {
-  light: levels("light"),
-  dark: levels("dark"),
-};
-
-function levels(theme: ThemeName): readonly string[] {
-  return Array.from({ length: LEVELS }, (_unused, level) =>
-    rampCss(
-      PALETTES[theme].canopy,
-      ((level << LEVEL_BITS) + (1 << (LEVEL_BITS - 1))) / 255,
-      ROAD_OPACITY[theme],
-    ),
-  );
-}
 
 // A z12 chunk covers a screen or more, so a few dozen hold any pan; older ones are refetched.
 const CHUNK_CACHE_LIMIT = 48;
@@ -147,23 +123,21 @@ export function loadAround<Loaded>(
   );
 }
 
-function strokeWidth(zoom: number): number {
-  return BASE_WIDTH * WIDTH_PER_ZOOM ** (zoom - WIDTH_ANCHOR_ZOOM);
+// Chunks are filed by bbox alone, so a neighbor's sidewalk reaches in by a width plus the widest offset.
+function sidewalkMargin(coords: TileCoords): number {
+  const width = streetWidth(coords.z);
+  return (
+    width + Math.max(MAX_OFFSET_METERS / tileMetersPerPixel(coords), width)
+  );
 }
 
 // Also the genus wash's (./genus.ts), which strokes the same lines as a density mask.
 export async function loadStreets(coords: TileCoords): Promise<Segment[]> {
-  // Chunks are filed by bbox alone, so a neighbor's sidewalk reaches in by a width plus the widest offset.
-  const width = strokeWidth(coords.z);
-  const margin =
-    width + Math.max(MAX_OFFSET_METERS / tileMetersPerPixel(coords), width);
+  const margin = sidewalkMargin(coords);
   const loaded = await loadAround(coords, margin, loadStreetChunk, []);
   // Each chunk's copy of a shared segment is quantized from its own origin, so they differ by ~0.1 m at most.
   return loaded.length === 1 ? loaded[0] : loaded.flat();
 }
-
-// The stroke per density level that `strokeStreets` takes: a byte's level is `byte >> 3`.
-export const STREET_LEVELS = LEVELS;
 
 // One path per density level; runs meet butt to butt, since overlapping translucent strokes bead.
 export function strokeStreets(
@@ -174,14 +148,14 @@ export function strokeStreets(
 ): void {
   const originX = coords.x * TILE_SIZE;
   const originY = coords.y * TILE_SIZE;
-  const width = strokeWidth(coords.z);
+  const width = streetWidth(coords.z);
   const metersPerPixel = tileMetersPerPixel(coords);
 
   context.lineCap = "butt";
   context.lineJoin = "round";
   context.lineWidth = width;
 
-  const paths: (Path2D | undefined)[] = new Array(LEVELS);
+  const paths: (Path2D | undefined)[] = new Array(STREET_LEVELS);
   const longest = segments.reduce(
     (most, segment) => Math.max(most, segment.lngs.length),
     0,
@@ -257,7 +231,7 @@ export function strokeStreets(
     }
   }
 
-  for (let level = 1; level < LEVELS; level++) {
+  for (let level = 1; level < STREET_LEVELS; level++) {
     const path = paths[level];
     if (path) {
       context.strokeStyle = colors[level];
@@ -266,8 +240,113 @@ export function strokeStreets(
   }
 }
 
-export const streetScoreRenderer: TileRenderer<StreetScoreParams, Segment[]> = {
-  load: (_params, coords) => loadStreets(coords),
-  draw: (context, segments, coords) =>
-    strokeStreets(context, segments, coords, COLORS[themeName()]),
+// Pieces of one level along one side chain into a line; the layer offsets each side in px.
+function encodeStreets(segments: Segment[], coords: TileCoords): Uint8Array {
+  const center = unproject(
+    (coords.x + 0.5) * TILE_SIZE,
+    (coords.y + 0.5) * TILE_SIZE,
+    coords.z,
+  );
+  const features: TileFeature[] = [];
+  for (const { lngs, lats, densities, offsetMeters, stranded } of segments) {
+    // Skip paths the routing graph dropped: a green line is an offer to walk there.
+    if (stranded) {
+      continue;
+    }
+    const points = Array.from(lngs, (lng, vertex) =>
+      tileUnits(coords, lng, lats[vertex]),
+    );
+    // A path or boardwalk has no offset, and its two densities are the same sample.
+    const sides = offsetMeters > 0 ? SIDES : 1;
+    const offset = pxAtZ0(offsetMeters, center.lat);
+    for (let side = 0; side < sides; side++) {
+      // CSCL's l_ side is the first density byte; MapLibre offsets to the right of travel.
+      const sign = offsetMeters > 0 ? (side === 0 ? -1 : 1) : 0;
+      let run: [number, number][] = [];
+      let runLevel = 0;
+      const finish = (): void => {
+        if (runLevel > 0 && run.length > 1) {
+          features.push({
+            type: "line",
+            line: run,
+            tags: { level: runLevel, side: sign, "offset-z0": offset },
+          });
+        }
+        run = [];
+      };
+      for (let piece = 0; piece + 1 < points.length; piece++) {
+        const level =
+          (densities[SIDES * piece + side] +
+            densities[SIDES * (piece + 1) + side]) >>
+          (LEVEL_BITS + 1);
+        if (level !== runLevel) {
+          finish();
+          runLevel = level;
+          run.push(points[piece]);
+        }
+        run.push(points[piece + 1]);
+      }
+      finish();
+    }
+  }
+  return encodeVectorTile({ [STREET_SCORE_SOURCE_LAYER]: features });
+}
+
+// Whether a segment's box touches a chunk, which is how the tiler files it.
+function filedIn(segment: Segment, chunk: { x: number; y: number }): boolean {
+  const { lngs, lats } = segment;
+  let west = Infinity;
+  let east = -Infinity;
+  let south = Infinity;
+  let north = -Infinity;
+  for (let vertex = 0; vertex < lngs.length; vertex++) {
+    west = Math.min(west, lngs[vertex]);
+    east = Math.max(east, lngs[vertex]);
+    south = Math.min(south, lats[vertex]);
+    north = Math.max(north, lats[vertex]);
+  }
+  const index = (pixel: number): number => Math.floor(pixel / TILE_SIZE);
+  return (
+    index(projectX(west, CHUNK_ZOOM)) <= chunk.x &&
+    chunk.x <= index(projectX(east, CHUNK_ZOOM)) &&
+    index(projectY(north, CHUNK_ZOOM)) <= chunk.y &&
+    chunk.y <= index(projectY(south, CHUNK_ZOOM))
+  );
+}
+
+/**
+ * Every chunk's segments once: a segment the tiler also filed in one of the tile's `own` chunks is a copy.
+ *
+ * Translucent lines drawn twice draw darker, so a neighbor gives only what reaches in from outside.
+ */
+export function withoutCopies(
+  own: readonly { x: number; y: number }[],
+  around: readonly { x: number; y: number }[],
+  loaded: readonly Segment[][],
+): Segment[] {
+  const ownKeys = new Set(own.map(({ x, y }) => `${x}/${y}`));
+  return loaded.flatMap((segments, index) => {
+    const { x, y } = around[index];
+    return ownKeys.has(`${x}/${y}`)
+      ? segments
+      : segments.filter((segment) =>
+          own.every((chunk) => !filedIn(segment, chunk)),
+        );
+  });
+}
+
+async function loadSidewalks(coords: TileCoords): Promise<Segment[]> {
+  const margin = sidewalkMargin(coords);
+  const loaded = await loadAround(coords, margin, loadStreetChunk, []);
+  return withoutCopies(
+    chunksAround(coords, 0),
+    chunksAround(coords, margin),
+    loaded,
+  );
+}
+
+/** Encodes street score as vector tiles. */
+export const streetScoreEncoder: TileEncoder<StreetScoreParams, Segment[]> = {
+  load: (_params, coords) => loadSidewalks(coords),
+  encode: (segments, coords) => encodeStreets(segments, coords),
 };

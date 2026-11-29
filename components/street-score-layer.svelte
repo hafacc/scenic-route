@@ -1,8 +1,9 @@
 <script lang="ts">
+import { STREET_SCORE_SOURCE } from "../src/map/street-score";
 import {
-  paramsRequest,
-  showImageOverlay,
+  showVectorOverlay,
   withinBounds,
+  workerVectorRequest,
 } from "../src/tiles/source";
 import manifest from "../src/tree-cover/manifest.json";
 import { useCity } from "./city-context";
@@ -20,12 +21,13 @@ $effect(() => {
   if (!city) {
     return;
   }
-  return showImageOverlay(
+  return showVectorOverlay(
     map,
-    "street-score",
+    STREET_SCORE_SOURCE,
+    [STREET_SCORE_SOURCE],
     withinBounds(
       city.bounds,
-      paramsRequest(() => ({ kind: "street-score" })),
+      workerVectorRequest(() => ({ kind: "street-score" })),
     ),
     "canopy",
   );

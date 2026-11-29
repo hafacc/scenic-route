@@ -286,7 +286,7 @@ test("two stretches on one bent edge each keep only the vertices between their o
   ]);
 });
 
-test("an edge longer than a cell is found from every cell it crosses", async () => {
+test("an edge longer than a cell is found once, from a tile reaching any cell it crosses", async () => {
   // Cells are 4,500 units; this runs through three of them.
   const { graph, runs } = shaped([
     {
@@ -305,11 +305,7 @@ test("an edge longer than a cell is found from every cell it crosses", async () 
       [12000, -300],
     ],
   ];
-  const all = strokes.strokes(WORLD, 4);
-  expect(all.length).toBe(3);
-  for (const set of all) {
-    expect(quantized([set])).toEqual(whole);
-  }
+  expect(quantized(strokes.strokes(WORLD, 4))).toEqual(whole);
 });
 
 test("past the cache's limit the cell read longest ago is cut again, to the same strokes", async () => {

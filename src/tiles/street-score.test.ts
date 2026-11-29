@@ -1,7 +1,14 @@
 import { afterAll, expect, test } from "bun:test";
 import { setDataBase } from "../data/url";
+import type { StreetSegment } from "../streets/chunk";
 import { commercialRenderer } from "./commercial";
-import { chunksAround, loadAround, loadStreets } from "./street-score";
+import { unproject } from "./mercator";
+import {
+  chunksAround,
+  loadAround,
+  loadStreets,
+  withoutCopies,
+} from "./street-score";
 
 // At z17 a z12 chunk is 32 tiles across.
 const CHUNK_TILES = 32;
@@ -117,4 +124,38 @@ test("a missing chunk is remembered, so it isn't fetched again", async () => {
     "/streets/130/230.bin",
   ]);
   expect(await requested("/streets/", () => loadStreets(tile))).toEqual([]);
+});
+
+// A segment between two points given in z12 chunk units.
+function segmentAcross(
+  from: [number, number],
+  to: [number, number],
+): StreetSegment {
+  const [start, end] = [from, to].map(([x, y]) =>
+    unproject(x * 256, y * 256, 12),
+  );
+  return {
+    lngs: Float64Array.of(start.lng, end.lng),
+    lats: Float64Array.of(start.lat, end.lat),
+    densities: new Uint8Array(4),
+    offsetMeters: 10,
+    stranded: false,
+  };
+}
+
+test("a neighbor chunk adds only the segments its tile's own chunk was not also given", () => {
+  const own = [{ x: 100, y: 200 }];
+  const around = [
+    { x: 100, y: 200 },
+    { x: 101, y: 200 },
+  ];
+  const crossing = segmentAcross([100.9, 200.5], [101.1, 200.5]);
+  const outside = segmentAcross([101.001, 200.2], [101.4, 200.6]);
+  const inside = segmentAcross([100.2, 200.2], [100.4, 200.4]);
+  expect(
+    withoutCopies(own, around, [
+      [inside, crossing],
+      [crossing, outside],
+    ]),
+  ).toEqual([inside, crossing, outside]);
 });

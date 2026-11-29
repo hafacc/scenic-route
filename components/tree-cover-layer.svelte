@@ -1,5 +1,14 @@
 <script module lang="ts">
 import { untrack } from "svelte";
+import {
+  linesIn,
+  STROKE_HANDOFF_ZOOM,
+  STROKES_LEVEL,
+  STROKES_SOURCE_LAYER,
+  standInImage,
+  strokeReach,
+  TREE_COVER_SOURCE,
+} from "../src/map/strokes";
 import { TREE_COVER_COLOR } from "../src/overlays/colors";
 import { treeCoverOpacity } from "../src/overlays/shelter";
 import { loadLayerData } from "../src/overlays/status";
@@ -15,6 +24,7 @@ import {
   paramsRequest,
   refreshSource,
   showImageOverlay,
+  showVectorOverlay,
   withinBounds,
 } from "../src/tiles/source";
 import StrokeTiles from "../src/tiles/stroke-grid";
@@ -22,9 +32,8 @@ import { RASTER_MAX_ZOOM } from "../src/tiles/tree-cover";
 import { useCity } from "./city-context";
 import { getMap } from "./map-context";
 
-// Below the strokes' zoom a block's stretches are a pixel or two apart, so the tiler's pyramid stands in.
+// Below the lines' zoom a block's stretches are a pixel or two apart, so the tiler's pyramid stands in.
 const TILE_URL = "tiles/tree-cover/{city}/{z}/{x}/{y}.webp";
-const STROKES = "tree-cover";
 const PYRAMID = "tree-cover-pyramid";
 </script>
 
@@ -36,21 +45,35 @@ const cityId = $derived(current().id);
 $effect(() => {
   const id = cityId;
   const city = untrack(current);
-  // Season moves the opacity alone: the crowns stand where they stand all year.
+  let linesDrawn = false;
+  // Season moves the opacity alone, which the paint transition fades: the crowns stand all year.
   const fade = (): void => {
     const opacity = treeCoverOpacity(city, getResolvedDate());
-    map.setPaintProperty(STROKES, "raster-opacity", opacity);
-    map.setPaintProperty(PYRAMID, "raster-opacity", opacity);
+    map.setPaintProperty(
+      TREE_COVER_SOURCE,
+      "line-layer-opacity",
+      linesIn(opacity),
+    );
+    standInImage(map, PYRAMID, opacity, linesDrawn);
   };
   fade();
-  const strokes = new StrokeTiles(TREE_COVER_COLOR, () =>
-    refreshSource(STROKES),
+  const strokes = new StrokeTiles(
+    STROKES_SOURCE_LAYER,
+    strokeReach(STROKES_LEVEL, STROKE_HANDOFF_ZOOM),
+    () => refreshSource(TREE_COVER_SOURCE),
   );
-  const hideStrokes = showImageOverlay(
+  const hideStrokes = showVectorOverlay(
     map,
-    STROKES,
+    TREE_COVER_SOURCE,
+    [TREE_COVER_SOURCE],
     withinBounds(city.bounds, strokes.request),
     null,
+    () => {
+      if (!linesDrawn) {
+        linesDrawn = true;
+        fade();
+      }
+    },
   );
   // The same overlay further out: one opacity, one legend row.
   const hidePyramid = showImageOverlay(
@@ -81,7 +104,13 @@ $effect(() => {
     return canopyStrokes(graph, runs);
   };
   const unload = loadLayerData("treecover", cut, (loaded) => {
-    strokes.setSource(loaded);
+    strokes.setSource({
+      prepare: (coords, reach) => loaded.prepare(coords, reach),
+      strokes: (coords, reach) =>
+        loaded
+          .strokes(coords, reach)
+          .map((set) => ({ strokes: set, tags: {} })),
+    });
   });
   // The store also ticks with the clock and the hour slider; an unmoved opacity costs nothing to set.
   const unsubscribe = subscribeRouteTime(fade);
@@ -92,6 +121,7 @@ $effect(() => {
     strokes.dispose();
     hidePyramid();
     hideStrokes();
+    standInImage(map, PYRAMID, 1, true);
   };
 });
 </script>

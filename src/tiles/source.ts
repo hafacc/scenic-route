@@ -4,6 +4,7 @@ import {
   type Map as MapLibreMap,
   type RasterTileSource,
   type RequestParameters,
+  type VectorTileSource,
 } from "maplibre-gl";
 import type { CityBounds } from "../cities";
 import type { OverlayId } from "../overlays/registry";
@@ -16,9 +17,11 @@ import type {
   TileCoords,
   TileParams,
   ToWorker,
+  VectorTileParams,
 } from "./protocol";
 import { tileRatio } from "./raster";
 import type { ShedDecks } from "./shed-decks";
+import type { TileOutput } from "./tile-queue";
 
 // Every overlay tile reaches MapLibre through one `scenic://` protocol, answered by the tile worker.
 
@@ -36,28 +39,39 @@ const SHIPPED_FONTS = new Set([
 ]);
 const SHIPPED_RANGES = new Set(["0-255", "256-511", "8192-8447"]);
 
-/** The tile URL template of an overlay source. */
-export function tileTemplate(sourceId: string): string {
-  return `${SCENIC_PROTOCOL}://${sourceId}/{z}/{x}/{y}`;
+/** The tile URL template of an overlay source; a later `version` names the same tiles drawn again. */
+export function tileTemplate(sourceId: string, version = 0): string {
+  const template = `${SCENIC_PROTOCOL}://${sourceId}/{z}/{x}/{y}`;
+  return version === 0 ? template : `${template}?v=${version}`;
 }
 
 /** What the worker draws one tile from, and buffers handed over with it. */
-export interface DrawRequest {
+interface DrawRequest {
   params: TileParams;
   transfer?: Transferable[];
 }
 
 /** Decides what a tile draws; null answers an empty tile. */
-export type TileRequest = (
+type TileRequest = (
   coords: TileCoords,
   signal: AbortSignal,
 ) => DrawRequest | null | Promise<DrawRequest | null>;
 
+/**
+ * Answers a vector source's tile with an encoded vector tile (see ./vector-tile); null answers it empty.
+ *
+ * Asked once per tile until the source is refreshed: MapLibre redraws deeper zooms from the same tile.
+ */
+export type VectorTileRequest = (
+  coords: TileCoords,
+  signal: AbortSignal,
+) => Uint8Array | null | Promise<Uint8Array | null>;
+
 /** A request answering empty for a tile wholly outside `bounds`. */
-export function withinBounds(
+export function withinBounds<Answer>(
   bounds: CityBounds,
-  request: TileRequest,
-): TileRequest {
+  request: (coords: TileCoords, signal: AbortSignal) => Answer | null,
+): (coords: TileCoords, signal: AbortSignal) => Answer | null {
   return (coords, signal) => {
     const { x, y, z } = coords;
     const tilePixels = 256;
@@ -72,7 +86,9 @@ export function withinBounds(
 
 interface Attached {
   map: MapLibreMap;
-  request: TileRequest;
+  load: (coords: TileCoords, signal: AbortSignal) => Promise<TileOutput | null>;
+  // Encoded tiles by z/x/y for a vector source, which MapLibre asks for again at every deeper zoom.
+  encoded: Map<string, SharedTile> | null;
   // Tiles asked for and not yet answered, and the failures among them.
   inFlight: number;
   errors: number;
@@ -85,9 +101,20 @@ interface Attached {
 const attached = new Map<string, Attached>();
 
 interface PendingTile {
-  resolve: (bitmap: ImageBitmap) => void;
+  resolve: (output: TileOutput) => void;
   reject: (error: Error) => void;
 }
+
+// One encode shared by every request for its tile; aborted once all of them are, unless it finished.
+interface SharedTile {
+  bytes: Promise<Uint8Array | null>;
+  abort: AbortController;
+  waiting: number;
+  settled: boolean;
+}
+
+// Tiles in view at one level, with room for a pan; each source keeps its own.
+const ENCODED_CACHE_LIMIT = 64;
 
 // One worker: blobs are shared across overlays, and draws reuse scratch buffers one tile at a time.
 let worker: Worker | undefined;
@@ -104,10 +131,11 @@ function tileWorker(): Worker {
       ({ data }: MessageEvent<DoneMessage>) => {
         const entry = pending.get(data.tileKey);
         pending.delete(data.tileKey);
+        const output = data.bitmap ?? data.bytes;
         if (!entry) {
           data.bitmap?.close();
-        } else if (data.bitmap) {
-          entry.resolve(data.bitmap);
+        } else if (output) {
+          entry.resolve(output);
         } else {
           entry.reject(new Error(data.error ?? "the tile worker drew nothing"));
         }
@@ -136,19 +164,18 @@ function abortError(): Error {
   return new DOMException("the tile was aborted", "AbortError");
 }
 
-/** Draw one tile in the worker; aborting cancels it there. */
-export function drawInWorker(
+function askWorker(
   coords: TileCoords,
   params: TileParams,
   signal: AbortSignal,
-  transfer: Transferable[] = [],
-): Promise<ImageBitmap> {
+  transfer: Transferable[],
+): Promise<TileOutput> {
   if (signal.aborted) {
     return Promise.reject(abortError());
   }
   const tileKey = nextTileKey;
   nextTileKey += 1;
-  return new Promise<ImageBitmap>((resolve, reject) => {
+  return new Promise<TileOutput>((resolve, reject) => {
     const onAbort = (): void => {
       pending.delete(tileKey);
       const message: ToWorker = { type: "cancel", tileKey };
@@ -177,6 +204,33 @@ export function drawInWorker(
   });
 }
 
+/** Draw one tile in the worker; aborting cancels it there. */
+function drawInWorker(
+  coords: TileCoords,
+  params: TileParams,
+  signal: AbortSignal,
+  transfer: Transferable[] = [],
+): Promise<ImageBitmap> {
+  return askWorker(coords, params, signal, transfer) as Promise<ImageBitmap>;
+}
+
+/** Encode one vector tile in the worker; aborting cancels it there. */
+async function encodeInWorker(
+  coords: TileCoords,
+  params: VectorTileParams,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  const bytes = await askWorker(coords, params, signal, []);
+  return new Uint8Array(bytes as ArrayBuffer);
+}
+
+/** A vector request encoding every tile in the worker from the params current when it is asked. */
+export function workerVectorRequest(
+  params: () => VectorTileParams,
+): VectorTileRequest {
+  return (coords, signal) => encodeInWorker(coords, params(), signal);
+}
+
 function isAbort(error: unknown): boolean {
   return (error as { name?: string } | null)?.name === "AbortError";
 }
@@ -187,24 +241,108 @@ function isContextLoss(error: unknown): boolean {
 }
 
 async function drawTile(
-  source: Attached,
+  request: TileRequest,
   coords: TileCoords,
   signal: AbortSignal,
 ): Promise<ImageBitmap | null> {
-  const request = await source.request(coords, signal);
-  if (!request) {
+  const drawn = await request(coords, signal);
+  if (!drawn) {
     return null;
   }
   try {
-    return await drawInWorker(coords, request.params, signal, request.transfer);
+    return await drawInWorker(coords, drawn.params, signal, drawn.transfer);
   } catch (error) {
     // Transferred buffers are gone, so only a request that handed none over can be sent again.
-    if (isContextLoss(error) && !request.transfer?.length) {
-      return drawInWorker(coords, request.params, signal);
+    if (isContextLoss(error) && !drawn.transfer?.length) {
+      return drawInWorker(coords, drawn.params, signal);
     } else {
       throw error;
     }
   }
+}
+
+function rejectOnAbort<Value>(
+  promise: Promise<Value>,
+  signal: AbortSignal,
+  onAbort: () => void,
+): Promise<Value> {
+  return new Promise<Value>((resolve, reject) => {
+    const aborted = (): void => {
+      onAbort();
+      reject(abortError());
+    };
+    if (signal.aborted) {
+      aborted();
+      return;
+    }
+    signal.addEventListener("abort", aborted, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", aborted);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", aborted);
+        reject(error);
+      },
+    );
+  });
+}
+
+// Each answer is a copy: MapLibre transfers the buffer to its worker, which would empty the cached one.
+async function encodedTile(
+  encoded: Map<string, SharedTile>,
+  request: VectorTileRequest,
+  coords: TileCoords,
+  signal: AbortSignal,
+): Promise<ArrayBuffer> {
+  const key = `${coords.z}/${coords.x}/${coords.y}`;
+  let shared = encoded.get(key);
+  if (shared) {
+    encoded.delete(key);
+    encoded.set(key, shared);
+  } else {
+    const abort = new AbortController();
+    const entry: SharedTile = {
+      bytes: Promise.resolve()
+        .then(() => request(coords, abort.signal))
+        .then(
+          (bytes) => {
+            entry.settled = true;
+            return bytes;
+          },
+          (error: unknown) => {
+            entry.settled = true;
+            if (encoded.get(key) === entry) {
+              encoded.delete(key);
+            }
+            throw error;
+          },
+        ),
+      abort,
+      waiting: 0,
+      settled: false,
+    };
+    shared = entry;
+    encoded.set(key, entry);
+    while (encoded.size > ENCODED_CACHE_LIMIT) {
+      const [oldest] = encoded.keys();
+      encoded.delete(oldest);
+    }
+  }
+  const entry = shared;
+  entry.waiting += 1;
+  const bytes = await rejectOnAbort(entry.bytes, signal, () => {
+    entry.waiting -= 1;
+    if (entry.waiting === 0 && !entry.settled) {
+      entry.abort.abort();
+      if (encoded.get(key) === entry) {
+        encoded.delete(key);
+      }
+    }
+  });
+  entry.waiting -= 1;
+  return bytes ? bytes.slice().buffer : new ArrayBuffer(0);
 }
 
 // Judged once per burst of tiles, so one failing tile among many doesn't flap the badge.
@@ -229,28 +367,31 @@ function settle(
   }
 }
 
+// Kept after a detach: MapLibre cannot parse a vector tile answered with no data at all.
+const vectorSources = new Set<string>();
+
 async function loadTile(
   sourceId: string,
   coords: TileCoords,
   abort: AbortController,
-): Promise<GetResourceResponse<ImageBitmap | null>> {
+): Promise<GetResourceResponse<TileOutput | null>> {
   const source = attached.get(sourceId);
   if (source) {
     source.inFlight += 1;
     try {
-      const bitmap = await drawTile(source, coords, abort.signal);
+      const output = await source.load(coords, abort.signal);
       settle(source, "answered");
-      if (bitmap) {
+      if (output && !(output instanceof ArrayBuffer)) {
         // MapLibre uploads it before the next frame and never closes it.
-        requestAnimationFrame(() => bitmap.close());
+        requestAnimationFrame(() => output.close());
       }
-      return { data: bitmap };
+      return { data: output };
     } catch (error) {
       settle(source, isAbort(error) ? "aborted" : "failed");
       throw error;
     }
   } else {
-    return { data: null };
+    return { data: vectorSources.has(sourceId) ? new ArrayBuffer(0) : null };
   }
 }
 
@@ -270,7 +411,7 @@ async function loadGlyphs(
   }
 }
 
-const TILE_PATH = /^([^/]+)\/(\d+)\/(\d+)\/(\d+)$/;
+const TILE_PATH = /^([^/]+)\/(\d+)\/(\d+)\/(\d+)(?:\?v=\d+)?$/;
 
 /** What a `scenic://` URL asks for: a glyph range, a source's tile, or nothing we answer. */
 type ScenicRequest =
@@ -304,7 +445,7 @@ export function parseScenicUrl(url: string): ScenicRequest {
 function handle(
   { url }: RequestParameters,
   abort: AbortController,
-): Promise<GetResourceResponse<ImageBitmap | ArrayBuffer | null>> {
+): Promise<GetResourceResponse<TileOutput | null>> {
   const request = parseScenicUrl(url);
   if (request === null) {
     return Promise.reject(new Error(`not a scenic tile: ${url}`));
@@ -325,11 +466,23 @@ export function registerScenicProtocol(): void {
   }
 }
 
-/** Draw every tile of a source again; the old pixels stay up until the new ones land. */
+// MapLibre's worker keeps the pieces it slices from a vector tile by URL, so a vector source is drawn
+// again under a new one or the pieces it cut from the old tile come back.
+const vectorVersions = new Map<string, number>();
+
+/** Draw or encode every tile of a source again; the old ones stay up until the new ones land. */
 export function refreshSource(sourceId: string): void {
   const source = attached.get(sourceId);
-  const raster = source?.map.getSource<RasterTileSource>(sourceId);
-  raster?.setTiles([tileTemplate(sourceId)]);
+  let version = 0;
+  if (source?.encoded) {
+    source.encoded.clear();
+    version = (vectorVersions.get(sourceId) ?? 0) + 1;
+    vectorVersions.set(sourceId, version);
+  }
+  const tiled = source?.map.getSource<RasterTileSource | VectorTileSource>(
+    sourceId,
+  );
+  tiled?.setTiles([tileTemplate(sourceId, version)]);
 }
 
 /** Show or hide style layers. */
@@ -363,9 +516,53 @@ function attachSource(
   overlay: OverlayId | null,
   onSettled?: () => void,
 ): () => void {
+  return attach(
+    map,
+    sourceId,
+    (coords, signal) => drawTile(request, coords, signal),
+    null,
+    overlay,
+    onSettled,
+  );
+}
+
+/**
+ * Answer a style vector source's tiles with `request`, as `attachSource` does an image source's.
+ *
+ * Each tile is asked for once and its bytes kept until `refreshSource`, which asks again; a theme flip
+ * does not, since a vector layer's colors are in the style.
+ */
+function attachVectorSource(
+  map: MapLibreMap,
+  sourceId: string,
+  request: VectorTileRequest,
+  overlay: OverlayId | null,
+  onSettled?: () => void,
+): () => void {
+  vectorSources.add(sourceId);
+  const encoded = new Map<string, SharedTile>();
+  return attach(
+    map,
+    sourceId,
+    (coords, signal) => encodedTile(encoded, request, coords, signal),
+    encoded,
+    overlay,
+    onSettled,
+  );
+}
+
+function attach(
+  map: MapLibreMap,
+  sourceId: string,
+  load: Attached["load"],
+  encoded: Attached["encoded"],
+  overlay: OverlayId | null,
+  onSettled: (() => void) | undefined,
+): () => void {
   const source: Attached = {
     map,
-    request,
+    load,
+    encoded,
     inFlight: 0,
     errors: 0,
     answered: 0,
@@ -382,6 +579,7 @@ function attachSource(
     }
     source.report = null;
     source.onSettled = null;
+    encoded?.clear();
     status?.detach();
   };
 }
@@ -393,8 +591,10 @@ subscribeTheme(() => {
     const message: ToWorker = { type: "theme", theme: currentTheme() };
     worker.postMessage(message);
   }
-  for (const sourceId of attached.keys()) {
-    refreshSource(sourceId);
+  for (const [sourceId, source] of attached) {
+    if (!source.encoded) {
+      refreshSource(sourceId);
+    }
   }
 });
 
@@ -419,6 +619,27 @@ export function showImageOverlay(
   setLayersVisible(map, [sourceId], true);
   return () => {
     setLayersVisible(map, [sourceId], false);
+    detach();
+  };
+}
+
+/**
+ * Show a vector overlay's layers, answering their source's tiles with `request`.
+ *
+ * Returns the cleanup, which hides the layers and detaches the source.
+ */
+export function showVectorOverlay(
+  map: MapLibreMap,
+  sourceId: string,
+  layerIds: readonly string[],
+  request: VectorTileRequest,
+  overlay: OverlayId | null,
+  onSettled?: () => void,
+): () => void {
+  const detach = attachVectorSource(map, sourceId, request, overlay, onSettled);
+  setLayersVisible(map, layerIds, true);
+  return () => {
+    setLayersVisible(map, layerIds, false);
     detach();
   };
 }

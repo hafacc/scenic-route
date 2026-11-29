@@ -11,3 +11,9 @@ export interface TileRenderer<Params, Data> {
     ratio: number,
   ): void;
 }
+
+/** A renderer's vector twin: loads the same way, then encodes a vector tile instead of drawing. */
+export interface TileEncoder<Params, Data> {
+  load(params: Params, coords: TileCoords): Promise<Data>;
+  encode(data: Data, coords: TileCoords, params: Params): Uint8Array;
+}

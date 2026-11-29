@@ -73,3 +73,26 @@ test("a canceled tile's failure reports nothing", async () => {
   await flush();
   expect(done).toEqual([]);
 });
+
+test("an encoded tile reports its bytes, transferred", async () => {
+  const bytes = new ArrayBuffer(4);
+  const done: DoneMessage[] = [];
+  const transfers: Transferable[][] = [];
+  const queue = new TileQueue(
+    async () => bytes,
+    (message, transfer) => {
+      done.push(message);
+      transfers.push(transfer);
+    },
+  );
+  queue.draw({
+    type: "draw",
+    tileKey: 2,
+    coords: { x: 0, y: 0, z: 14 },
+    ratio: 1,
+    params: { kind: "tree-dots", file: "nyc.bin" },
+  });
+  await flush();
+  expect(done).toEqual([{ type: "done", tileKey: 2, bytes }]);
+  expect(transfers).toEqual([[bytes]]);
+});

@@ -1,10 +1,11 @@
+import { STREET_LEVELS } from "../map/street-score";
 import type { StreetSegment } from "../streets/chunk";
 import { ROAD_OPACITY } from "../theme/palette";
 import { GENUS_COLORS, OTHER_GENUS_ID } from "../tree-cover/genus";
 import { assemble, cutFor, type Patch, draw as resample } from "./magnify";
 import type { GenusParams, TileCoords } from "./protocol";
 import type { TileRenderer } from "./renderer";
-import { loadStreets, STREET_LEVELS, strokeStreets } from "./street-score";
+import { loadStreets, strokeStreets } from "./street-score";
 import { palette, themeName } from "./theme";
 
 // The genus wash: hue from the genus field (crates/tiler/src/genus_field.rs), shape from the canopy.

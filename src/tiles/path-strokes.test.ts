@@ -1,14 +1,13 @@
 import { expect, test } from "bun:test";
 import { chainPaths } from "./chain";
+import { unproject } from "./mercator";
 import {
-  collectStrokes,
   HEAD_ROUND,
   type PathStrokes,
   type Piece,
   packStrokes,
-  replayStrokes,
   type StrokeSink,
-  strokeWidth,
+  strokesGeoJson,
   TAIL_ROUND,
   traceStrokes,
 } from "./path-strokes";
@@ -212,7 +211,7 @@ test("a tile draws the strokes that reach it, its line's half width included, an
   expect(trace(strokes, { x: 500, y: 500, z: 10 }, 4).drawn).toBe(0);
 });
 
-test("a tile's strokes survive being flattened for the worker and replayed there", () => {
+test("a stroke becomes one GeoJSON line, a ring closed on its first point, with a point at each rounded end", () => {
   const corners: [number, number][] = [
     [100.05, 100.05],
     [100.1, 100.05],
@@ -232,33 +231,21 @@ test("a tile's strokes survive being flattened for the worker and replayed there
       { tailOnNode: true },
     ),
   ];
-  const strokes = packStrokes(pieces, chainPaths(pieces));
-  const direct = trace(strokes, TILE, 4);
-  const flat = collectStrokes([strokes], TILE, 4);
-  const lines: string[] = [];
-  const rounds: [number, number, number][] = [];
-  const at = (value: number): string => value.toFixed(1);
-  replayStrokes(
-    flat,
-    {
-      moveTo: (x, y) => lines.push(`M${at(x)},${at(y)}`),
-      lineTo: (x, y) => lines.push(`L${at(x)},${at(y)}`),
-      closePath: () => lines.push("Z"),
-      arc: () => {},
-    },
-    {
-      moveTo: () => {},
-      lineTo: () => {},
-      closePath: () => {},
-      arc: (x, y, radius) => rounds.push([x, y, radius]),
-    },
-    4,
+  const { features } = strokesGeoJson(packStrokes(pieces, chainPaths(pieces)));
+  const lines = features.filter(
+    ({ geometry }) => geometry.type === "LineString",
   );
-  expect(lines).toEqual(direct.lines);
-  expect(lines.filter((command) => command === "Z").length).toBe(1);
-  expect(rounds.length).toBe(1);
-  expect(rounds[0][0]).toBeCloseTo(direct.rounds[0][0], 3);
-  expect(rounds[0][2]).toBe(2);
+  const points = features.filter(({ geometry }) => geometry.type === "Point");
+  expect(lines.length).toBe(2);
+  const ring = lines
+    .map(({ geometry }) => geometry.coordinates as [number, number][])
+    .find((coordinates) => coordinates.length === 4) as [number, number][];
+  expect(ring[3]).toEqual(ring[0]);
+  expect(points.length).toBe(1);
+  const [lng, lat] = points[0].geometry.coordinates as [number, number];
+  const end = unproject(100.3, 100.1, 0);
+  expect(lng).toBeCloseTo(end.lng, 6);
+  expect(lat).toBeCloseTo(end.lat, 6);
 });
 
 test("a float32 offset from the first vertex holds a city to a hundredth of a pixel at z20", () => {
@@ -273,14 +260,4 @@ test("a float32 offset from the first vertex holds a city to a hundredth of a pi
   const strokes = packStrokes(pieces, chainPaths(pieces));
   const stored = strokes.originX + strokes.points[2];
   expect(Math.abs(stored - far) * 2 ** 20).toBeLessThan(0.01);
-});
-
-test("the line is as wide as the street-score lines are from z14 in, and one width on the ground further out", () => {
-  expect(strokeWidth(15)).toBeCloseTo(2.61, 2);
-  expect(strokeWidth(17)).toBeCloseTo(4.55, 2);
-  expect(strokeWidth(14)).toBeCloseTo(1.98, 2);
-  // Below the strokes' own zoom the width is the ground's, so it halves with each level out.
-  expect(strokeWidth(13)).toBeCloseTo(0.99, 2);
-  expect(strokeWidth(12)).toBe(strokeWidth(13) / 2);
-  expect(strokeWidth(11)).toBe(strokeWidth(14) / 8);
 });

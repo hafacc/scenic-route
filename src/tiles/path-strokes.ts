@@ -1,5 +1,7 @@
+import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 import { type BoxGrid, buildGrid, forEachBoxIn } from "./box-grid";
 import type { Chain, Ended } from "./chain";
+import { unproject } from "./mercator";
 import { gridCellSize } from "./shed-decks";
 
 // Cover drawn on the paths themselves: one polyline per chain, at a pixel width set by the zoom.
@@ -157,91 +159,50 @@ export function traceStrokes(
   return drawn;
 }
 
-// A tile's strokes in its own pixels, flat so they can be handed to the tile worker without a copy.
-export interface TileStrokes {
-  lines: Float32Array; // per line: its vertex count, negative for a ring, then x/y pairs
-  ends: Float32Array; // x/y of each end to round off
-}
-
-export function collectStrokes(
-  sets: readonly PathStrokes[],
-  coords: { x: number; y: number; z: number },
-  width: number,
-): TileStrokes {
-  const lines: number[] = [];
-  const ends: number[] = [];
-  let count = 0; // where the line being traced keeps its vertex count
-  const lineSink: StrokeSink = {
-    moveTo(x, y) {
-      count = lines.length;
-      lines.push(1, x, y);
-    },
-    lineTo(x, y) {
-      lines[count] += 1;
-      lines.push(x, y);
-    },
-    closePath() {
-      lines[count] = -lines[count];
-    },
-    arc() {},
+/** Every stroke as a GeoJSON line in degrees, with a point at each end that is rounded off. */
+export function strokesGeoJson(
+  strokes: PathStrokes,
+): FeatureCollection<LineString | Point> {
+  const { originX, originY, points, starts, caps } = strokes;
+  const lngLat = (vertex: number): [number, number] => {
+    const { lng, lat } = unproject(
+      points[vertex * 2] + originX,
+      points[vertex * 2 + 1] + originY,
+      0,
+    );
+    return [lng, lat];
   };
-  const endSink: StrokeSink = {
-    moveTo() {},
-    lineTo() {},
-    closePath() {},
-    arc(x, y) {
-      ends.push(x, y);
-    },
-  };
-  for (const strokes of sets) {
-    traceStrokes(lineSink, endSink, strokes, coords, width);
-  }
-  return { lines: Float32Array.from(lines), ends: Float32Array.from(ends) };
-}
-
-// What `collectStrokes` flattened, back into a path of lines and a path of round ends.
-export function replayStrokes(
-  { lines, ends }: TileStrokes,
-  linePath: StrokeSink,
-  endPath: StrokeSink,
-  width: number,
-): void {
-  let at = 0;
-  while (at < lines.length) {
-    const vertices = Math.abs(lines[at]);
-    const closed = lines[at] < 0;
-    at += 1;
-    for (let vertex = 0; vertex < vertices; vertex++) {
-      if (vertex === 0) {
-        linePath.moveTo(lines[at], lines[at + 1]);
-      } else {
-        linePath.lineTo(lines[at], lines[at + 1]);
+  const features: Feature<LineString | Point>[] = [];
+  for (let stroke = 0; stroke + 1 < starts.length; stroke++) {
+    const from = starts[stroke];
+    const to = starts[stroke + 1];
+    const coordinates: [number, number][] = [];
+    for (let vertex = from; vertex < to; vertex++) {
+      coordinates.push(lngLat(vertex));
+    }
+    if (caps[stroke] & CLOSED) {
+      coordinates.push(coordinates[0]);
+    }
+    features.push({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates },
+    });
+    for (const [flag, vertex] of [
+      [HEAD_ROUND, from],
+      [TAIL_ROUND, to - 1],
+    ] as const) {
+      if (caps[stroke] & flag) {
+        features.push({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: lngLat(vertex) },
+        });
       }
-      at += 2;
-    }
-    if (closed) {
-      linePath.closePath();
     }
   }
-  for (let end = 0; end < ends.length; end += 2) {
-    endPath.moveTo(ends[end] + width / 2, ends[end + 1]);
-    endPath.arc(ends[end], ends[end + 1], width / 2, 0, 2 * Math.PI);
-  }
+  return { type: "FeatureCollection", features };
 }
 
-// The street-score lines' curve (src/tiles/street-score.ts): 2.6 px at z15, 4.6 px at z17.
-const WIDTH_ANCHOR_ZOOM = 13;
-const BASE_WIDTH = 1.5;
-const WIDTH_PER_ZOOM = 1.32;
-
-// From here in a stroke follows the curve; the tree cover's strokes start here (./tree-cover.ts).
+/** From here in a path is drawn as lines; further out the tiler's pyramid stands in (./tree-cover.ts). */
 export const STROKE_MIN_ZOOM = 14;
-
-// Further out a stroke keeps the ground it covers at that zoom, halving a level as the pyramid does.
-export function strokeWidth(zoom: number): number {
-  const curve = (level: number): number =>
-    BASE_WIDTH * WIDTH_PER_ZOOM ** (level - WIDTH_ANCHOR_ZOOM);
-  return zoom >= STROKE_MIN_ZOOM
-    ? curve(zoom)
-    : curve(STROKE_MIN_ZOOM) / 2 ** (STROKE_MIN_ZOOM - zoom);
-}

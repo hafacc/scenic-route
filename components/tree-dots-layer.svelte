@@ -1,9 +1,9 @@
 <script lang="ts">
+import { genusFilter, TREE_DOTS_SOURCE } from "../src/map/tree-dots";
 import {
-  paramsRequest,
-  refreshSource,
-  showImageOverlay,
+  showVectorOverlay,
   withinBounds,
+  workerVectorRequest,
 } from "../src/tiles/source";
 import {
   getEnabledGenera,
@@ -26,21 +26,22 @@ $effect(() => {
     return;
   }
   const file = city.field.trees.file;
-  const hide = showImageOverlay(
+  // The legend's selection is a filter on the drawn tiles, so a toggle encodes nothing again.
+  const applyFilter = (): void => {
+    map.setFilter(TREE_DOTS_SOURCE, genusFilter(getEnabledGenera()));
+  };
+  applyFilter();
+  const hide = showVectorOverlay(
     map,
-    "tree-dots",
+    TREE_DOTS_SOURCE,
+    [TREE_DOTS_SOURCE],
     withinBounds(
       city.bounds,
-      // The selection rides on each tile request, so a toggle's refresh picks up the new one.
-      paramsRequest(() => ({
-        kind: "tree-dots",
-        file,
-        enabled: [...getEnabledGenera()],
-      })),
+      workerVectorRequest(() => ({ kind: "tree-dots", file })),
     ),
     "genus",
   );
-  const unsubscribe = subscribeGenusFilter(() => refreshSource("tree-dots"));
+  const unsubscribe = subscribeGenusFilter(applyFilter);
   return () => {
     unsubscribe();
     hide();

@@ -1,30 +1,25 @@
 import { fetchData } from "../data/url";
-import { genusColor } from "../tree-cover/genus";
-import { projectX, projectY, unproject } from "./mercator";
+import { TREE_DOTS_SOURCE_LAYER } from "../map/tree-dots";
+import { pxAtZ0 } from "../map/zoom";
+import { unproject } from "./mercator";
 import type { TileCoords, TreeDotsParams } from "./protocol";
-import type { TileRenderer } from "./renderer";
+import type { TileEncoder } from "./renderer";
 import { type Cursor, readVarint } from "./varint";
+import {
+  encodeVectorTile,
+  type TileFeature,
+  tileUnits,
+  VECTOR_EXTENT,
+} from "./vector-tile";
 
-// Live dots over the genus wash (crates/tiler/src/genus_field.rs) from z15, each at its crown size.
+// The trees as vector tiles (src/map/tree-dots.ts draws them), each carrying its genus and crown.
 const TREE_URL = "trees/{file}"; // relative to the page; layout: scripts/README.md
 const TREE_FORMAT = 3;
 
 const TILE_SIZE = 256;
-const EQUATOR_METERS_PER_PIXEL = 156_543.033_92;
-const METERS_PER_DEGREE_LAT = 111_320;
 const DECIMETERS_PER_METER = 10;
 
-const MIN_DOT_PX = 1.5; // a visibility floor; above it the dot is the crown's true size
-const MAX_CROWN_METERS = 25.5; // the crown byte's ceiling (255 dm)
-// Under the wash's hue at full strength, so a dot sits in its palette rather than on top of it.
-const DOT_ALPHA = 0.75;
-
 const CELL_DEG = 0.004; // ~440 m buckets
-
-const GENUS_CSS: readonly string[] = Array.from({ length: 13 }, (_, id) => {
-  const { red, green, blue } = genusColor(id);
-  return `rgb(${red}, ${green}, ${blue})`;
-});
 
 interface Trees {
   lngs: Float64Array;
@@ -105,73 +100,59 @@ function loadTrees({ file }: TreeDotsParams): Promise<Trees> {
   }
 }
 
-// Discs at the crown's true pixel radius (floored), so big trees stay bigger at every zoom.
-function draw(
-  context: OffscreenCanvasRenderingContext2D,
-  trees: Trees,
-  coords: TileCoords,
-  params: TreeDotsParams,
-): void {
-  const zoom = coords.z;
+// One point per tree inside the tile; MapLibre draws each circle whole across the tile's edge.
+function encode(trees: Trees, coords: TileCoords): Uint8Array {
   const originX = coords.x * TILE_SIZE;
   const originY = coords.y * TILE_SIZE;
-  // Disabled genera are skipped so the live dots match the raster half.
-  const enabled = new Set(params.enabled);
+  const northWest = unproject(originX, originY, coords.z);
+  const southEast = unproject(
+    originX + TILE_SIZE,
+    originY + TILE_SIZE,
+    coords.z,
+  );
   const center = unproject(
     originX + TILE_SIZE / 2,
     originY + TILE_SIZE / 2,
-    zoom,
+    coords.z,
   );
-  const cosLat = Math.cos((center.lat * Math.PI) / 180);
-  const metersPerPixel = (EQUATOR_METERS_PER_PIXEL * cosLat) / 2 ** zoom;
-
-  const northWest = unproject(originX, originY, zoom);
-  const southEast = unproject(originX + TILE_SIZE, originY + TILE_SIZE, zoom);
-  // Grow the query box by the largest possible dot, so none spilling in is missed.
-  const marginMeters = Math.max(MAX_CROWN_METERS, MIN_DOT_PX * metersPerPixel);
-  const marginLat = marginMeters / METERS_PER_DEGREE_LAT;
-  const marginLng = marginMeters / (METERS_PER_DEGREE_LAT * cosLat);
-  const cellX0 = Math.floor((northWest.lng - marginLng) / CELL_DEG);
-  const cellX1 = Math.floor((southEast.lng + marginLng) / CELL_DEG);
-  const cellY0 = Math.floor((southEast.lat - marginLat) / CELL_DEG);
-  const cellY1 = Math.floor((northWest.lat + marginLat) / CELL_DEG);
-
-  context.globalAlpha = DOT_ALPHA;
-  for (let cellX = cellX0; cellX <= cellX1; cellX++) {
-    for (let cellY = cellY0; cellY <= cellY1; cellY++) {
-      const cell = trees.buckets.get(`${cellX},${cellY}`);
-      if (!cell) {
-        continue;
-      }
-      for (const tree of cell) {
-        if (!enabled.has(trees.genus[tree])) {
-          continue;
-        }
-        const px = projectX(trees.lngs[tree], zoom) - originX;
-        const py = projectY(trees.lats[tree], zoom) - originY;
-        const radius = Math.max(
-          MIN_DOT_PX,
-          trees.crownM[tree] / metersPerPixel,
-        );
+  const radiusPerMeter = pxAtZ0(1, center.lat);
+  const features: TileFeature[] = [];
+  for (
+    let cellX = Math.floor(northWest.lng / CELL_DEG);
+    cellX <= Math.floor(southEast.lng / CELL_DEG);
+    cellX++
+  ) {
+    for (
+      let cellY = Math.floor(southEast.lat / CELL_DEG);
+      cellY <= Math.floor(northWest.lat / CELL_DEG);
+      cellY++
+    ) {
+      for (const tree of trees.buckets.get(`${cellX},${cellY}`) ?? []) {
+        const point = tileUnits(coords, trees.lngs[tree], trees.lats[tree]);
+        const [unitX, unitY] = point;
         if (
-          px < -radius ||
-          px > TILE_SIZE + radius ||
-          py < -radius ||
-          py > TILE_SIZE + radius
+          unitX >= 0 &&
+          unitX < VECTOR_EXTENT &&
+          unitY >= 0 &&
+          unitY < VECTOR_EXTENT
         ) {
-          continue;
+          features.push({
+            type: "point",
+            point,
+            tags: {
+              genus: trees.genus[tree],
+              "radius-z0": trees.crownM[tree] * radiusPerMeter,
+            },
+          });
         }
-        context.fillStyle = GENUS_CSS[trees.genus[tree]];
-        context.beginPath();
-        context.arc(px, py, radius, 0, 2 * Math.PI);
-        context.fill();
       }
     }
   }
-  context.globalAlpha = 1;
+  return encodeVectorTile({ [TREE_DOTS_SOURCE_LAYER]: features });
 }
 
-export const treeDotsRenderer: TileRenderer<TreeDotsParams, Trees> = {
+/** Encodes the street trees as vector tiles. */
+export const treeDotsEncoder: TileEncoder<TreeDotsParams, Trees> = {
   load: loadTrees,
-  draw,
+  encode,
 };

@@ -1,4 +1,4 @@
-// Your walks along their streets, cut once per band of familiarity for one StrokeGrid each.
+// Your walks along their streets, cut once per band of familiarity; the band picks the line's opacity.
 
 import type { FamiliarField } from "../routing/familiar";
 import { edgePath, type RoutingGraph } from "../routing/graph";
@@ -12,7 +12,7 @@ import {
 
 // Upper familiarity of each band: about one walk, two, and three or more (see `familiarity`).
 export const WALK_BANDS = [0.5, 0.7, 1] as const;
-// Each band's layer opacity, so strength reads as the one indigo getting stronger, as the heat does.
+/** Each band's line opacity, so strength reads as the one indigo getting stronger, as the heat does. */
 export const WALK_BAND_OPACITY = [0.4, 0.7, 1] as const;
 
 export function walkBand(familiarity: number): number {

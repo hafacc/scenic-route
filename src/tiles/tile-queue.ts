@@ -1,10 +1,13 @@
 import type { DoneMessage, DrawMessage } from "./protocol";
 
-/** Draws `message` into a bitmap, or null once `current` has turned false by the time its data loads. */
-export type Rasterize = (
+/** A drawn image tile, or an encoded vector tile. */
+export type TileOutput = ImageBitmap | ArrayBuffer;
+
+/** Draws or encodes `message`, or null once `current` has turned false by the time its data loads. */
+type Produce = (
   message: DrawMessage,
   current: () => boolean,
-) => Promise<ImageBitmap | null>;
+) => Promise<TileOutput | null>;
 
 /** The worker's per-tile bookkeeping, apart from the renderers so a test can inject its own. */
 export class TileQueue {
@@ -12,23 +15,27 @@ export class TileQueue {
   private readonly inFlight = new Set<number>();
 
   constructor(
-    private readonly rasterize: Rasterize,
+    private readonly produce: Produce,
     private readonly report: (
       message: DoneMessage,
       transfer: Transferable[],
     ) => void,
   ) {}
 
-  /** Start drawing a tile; its bitmap or error is reported once, unless it is canceled first. */
+  /** Start drawing a tile; its output or error is reported once, unless it is canceled first. */
   draw(message: DrawMessage): void {
     const { tileKey } = message;
     this.inFlight.add(tileKey);
-    this.rasterize(message, () => this.inFlight.has(tileKey)).then(
-      (bitmap) => {
-        if (this.inFlight.delete(tileKey) && bitmap) {
-          this.report({ type: "done", tileKey, bitmap }, [bitmap]);
+    this.produce(message, () => this.inFlight.has(tileKey)).then(
+      (output) => {
+        if (!this.inFlight.delete(tileKey) || !output) {
+          if (output && !(output instanceof ArrayBuffer)) {
+            output.close();
+          }
+        } else if (output instanceof ArrayBuffer) {
+          this.report({ type: "done", tileKey, bytes: output }, [output]);
         } else {
-          bitmap?.close();
+          this.report({ type: "done", tileKey, bitmap: output }, [output]);
         }
       },
       (error: Error) => {
