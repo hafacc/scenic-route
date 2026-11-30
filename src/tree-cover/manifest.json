@@ -148,7 +148,160 @@
         },
         "updated": "2026-09-27",
         "attribution": "path & tree data © OpenStreetMap contributors",
-        "sourceUrl": "https://www.openstreetmap.org/copyright"
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "pollen": {
+          "file": "nyc.bin",
+          "format": 1,
+          "count": 892698,
+          "bytes": 10712388,
+          "sha256": "65f4c66627e736b3353b372613c9ffdd52a2cd0319c1b14005e176755c5a8c0c",
+          "slots": [
+            {
+              "slot": 0,
+              "key": "Ulmus",
+              "common": "Elm",
+              "count": 27145,
+              "typical": [
+                67,
+                85,
+                105
+              ],
+              "mix": 0.01883102079311901,
+              "color": 8
+            },
+            {
+              "slot": 1,
+              "key": "Acer",
+              "common": "Maple",
+              "count": 85440,
+              "typical": [
+                67,
+                92,
+                122
+              ],
+              "mix": 0.008069963466518844,
+              "color": 2
+            },
+            {
+              "slot": 2,
+              "key": "Betula",
+              "common": "Birch",
+              "count": 4600,
+              "typical": [
+                92,
+                110,
+                128
+              ],
+              "mix": 0.002658459198882047,
+              "color": 3
+            },
+            {
+              "slot": 3,
+              "key": "Fraxinus",
+              "common": "Ash",
+              "count": 20603,
+              "typical": [
+                98,
+                115,
+                132
+              ],
+              "mix": 0.011382665807988326,
+              "color": 4
+            },
+            {
+              "slot": 4,
+              "key": "Zelkova",
+              "common": "Zelkova",
+              "count": 40662,
+              "typical": [
+                100,
+                115,
+                130
+              ],
+              "mix": 0.02003135196064079,
+              "color": 7
+            },
+            {
+              "slot": 5,
+              "key": "Platanus",
+              "common": "Planetree",
+              "count": 103281,
+              "typical": [
+                110,
+                124,
+                142
+              ],
+              "mix": 0.4073772900829741,
+              "color": 1
+            },
+            {
+              "slot": 6,
+              "key": "Ginkgo",
+              "common": "Ginkgo",
+              "count": 24496,
+              "typical": [
+                115,
+                128,
+                142
+              ],
+              "mix": 0.013233370817496669,
+              "color": 9
+            },
+            {
+              "slot": 7,
+              "key": "Quercus",
+              "common": "Oak",
+              "count": 134264,
+              "typical": [
+                112,
+                130,
+                153
+              ],
+              "mix": 0.18249313689069205,
+              "color": 0
+            },
+            {
+              "slot": 8,
+              "key": "Morus",
+              "common": "Mulberry",
+              "count": 7688,
+              "typical": [
+                118,
+                130,
+                148
+              ],
+              "mix": 0.10135612521589259,
+              "color": 5
+            },
+            {
+              "slot": 9,
+              "key": "Pinus",
+              "common": "Pine",
+              "count": 7800,
+              "typical": [
+                132,
+                148,
+                169
+              ],
+              "mix": 0.005184949179590358,
+              "color": 6
+            },
+            {
+              "slot": 10,
+              "key": "other",
+              "common": "Other wind-pollinated",
+              "count": 46742,
+              "typical": [
+                79,
+                121,
+                161
+              ],
+              "mix": 0.026034813681254643,
+              "color": 10
+            }
+          ],
+          "unnamedWeight": 0.5
+        }
       },
       "streets": {
         "file": "nyc.bin",
@@ -369,7 +522,160 @@
         },
         "updated": "2026-09-27",
         "attribution": "path & tree data © OpenStreetMap contributors",
-        "sourceUrl": "https://www.openstreetmap.org/copyright"
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "pollen": {
+          "file": "sf.bin",
+          "format": 1,
+          "count": 240313,
+          "bytes": 2883768,
+          "sha256": "019f24b6dce6a1653b48ddb6018f3a76dc61926f997038078dea11e88ee3bf48",
+          "slots": [
+            {
+              "slot": 0,
+              "key": "Cupressaceae",
+              "common": "Cypress and juniper",
+              "count": 4571,
+              "typical": [
+                5,
+                41,
+                90
+              ],
+              "mix": 0.020908857302272987,
+              "color": 1
+            },
+            {
+              "slot": 1,
+              "key": "Ulmus",
+              "common": "Elm",
+              "count": 4544,
+              "typical": [
+                32,
+                56,
+                91
+              ],
+              "mix": 0.015397111621261785,
+              "color": 2
+            },
+            {
+              "slot": 2,
+              "key": "Fraxinus",
+              "common": "Ash",
+              "count": 5480,
+              "typical": [
+                32,
+                60,
+                105
+              ],
+              "mix": 0.011786715271918064,
+              "color": 3
+            },
+            {
+              "slot": 3,
+              "key": "Acer",
+              "common": "Maple",
+              "count": 8430,
+              "typical": [
+                32,
+                64,
+                105
+              ],
+              "mix": 0.0014340836466270545,
+              "color": 6
+            },
+            {
+              "slot": 4,
+              "key": "Platanus",
+              "common": "Planetree",
+              "count": 19099,
+              "typical": [
+                60,
+                84,
+                120
+              ],
+              "mix": 0.18823205453967531,
+              "color": 0
+            },
+            {
+              "slot": 5,
+              "key": "Quercus",
+              "common": "Oak",
+              "count": 8269,
+              "typical": [
+                51,
+                91,
+                151
+              ],
+              "mix": 0.03897265153816431,
+              "color": 7
+            },
+            {
+              "slot": 6,
+              "key": "Ginkgo",
+              "common": "Ginkgo",
+              "count": 4571,
+              "typical": [
+                74,
+                95,
+                115
+              ],
+              "mix": 0.00484660761872311,
+              "color": 4
+            },
+            {
+              "slot": 7,
+              "key": "Pinus",
+              "common": "Pine",
+              "count": 4929,
+              "typical": [
+                60,
+                105,
+                166
+              ],
+              "mix": 0.031841652214214304,
+              "color": 5
+            },
+            {
+              "slot": 8,
+              "key": "Pistacia",
+              "common": "Chinese pistache",
+              "count": 3777,
+              "typical": [
+                84,
+                105,
+                125
+              ],
+              "mix": 0.001669146907758525,
+              "color": 8
+            },
+            {
+              "slot": 9,
+              "key": "Olea",
+              "common": "Olive",
+              "count": 4064,
+              "typical": [
+                110,
+                135,
+                166
+              ],
+              "mix": 0.006985188910706985,
+              "color": 9
+            },
+            {
+              "slot": 10,
+              "key": "other",
+              "common": "Other wind-pollinated",
+              "count": 10915,
+              "typical": [
+                15,
+                74,
+                166
+              ],
+              "mix": 0.060626183450924694,
+              "color": 10
+            }
+          ],
+          "unnamedWeight": 0.5
+        }
       },
       "streets": {
         "file": "sf.bin",
@@ -590,7 +896,160 @@
         },
         "updated": "2026-11-27",
         "attribution": "path & tree data © OpenStreetMap contributors",
-        "sourceUrl": "https://www.openstreetmap.org/copyright"
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "pollen": {
+          "file": "stl.bin",
+          "format": 1,
+          "count": 122310,
+          "bytes": 1467732,
+          "sha256": "70b00b01657407f4d179a13c204d244422f12695819eb1878a36137e3e0f4bb0",
+          "slots": [
+            {
+              "slot": 0,
+              "key": "Ulmus",
+              "common": "Elm",
+              "count": 5677,
+              "typical": [
+                49,
+                67,
+                91
+              ],
+              "mix": 0.024700199346003784,
+              "color": 3
+            },
+            {
+              "slot": 1,
+              "key": "Acer",
+              "common": "Maple",
+              "count": 22473,
+              "typical": [
+                53,
+                74,
+                108
+              ],
+              "mix": 0.016212647657266134,
+              "color": 0
+            },
+            {
+              "slot": 2,
+              "key": "Betula",
+              "common": "Birch",
+              "count": 2004,
+              "typical": [
+                79,
+                95,
+                116
+              ],
+              "mix": 0.013277852193229406,
+              "color": 2
+            },
+            {
+              "slot": 3,
+              "key": "Fraxinus",
+              "common": "Ash",
+              "count": 5272,
+              "typical": [
+                84,
+                100,
+                120
+              ],
+              "mix": 0.020400931818941776,
+              "color": 4
+            },
+            {
+              "slot": 4,
+              "key": "Zelkova",
+              "common": "Zelkova",
+              "count": 2572,
+              "typical": [
+                87,
+                102,
+                118
+              ],
+              "mix": 0.004324535246687613,
+              "color": 5
+            },
+            {
+              "slot": 5,
+              "key": "Platanus",
+              "common": "Planetree",
+              "count": 4948,
+              "typical": [
+                95,
+                108,
+                126
+              ],
+              "mix": 0.14795961721629577,
+              "color": 6
+            },
+            {
+              "slot": 6,
+              "key": "Quercus",
+              "common": "Oak",
+              "count": 17668,
+              "typical": [
+                94,
+                112,
+                136
+              ],
+              "mix": 0.21186754858683204,
+              "color": 1
+            },
+            {
+              "slot": 7,
+              "key": "Morus",
+              "common": "Mulberry",
+              "count": 549,
+              "typical": [
+                100,
+                115,
+                132
+              ],
+              "mix": 0.039150476770535896,
+              "color": 7
+            },
+            {
+              "slot": 8,
+              "key": "Ginkgo",
+              "common": "Ginkgo",
+              "count": 2991,
+              "typical": [
+                102,
+                115,
+                130
+              ],
+              "mix": 0.009726992628891653,
+              "color": 9
+            },
+            {
+              "slot": 9,
+              "key": "Pinus",
+              "common": "Pine",
+              "count": 3424,
+              "typical": [
+                115,
+                130,
+                152
+              ],
+              "mix": 0.025337152644116803,
+              "color": 8
+            },
+            {
+              "slot": 10,
+              "key": "other",
+              "common": "Other wind-pollinated",
+              "count": 7879,
+              "typical": [
+                64,
+                105,
+                145
+              ],
+              "mix": 0.05705399400746723,
+              "color": 10
+            }
+          ],
+          "unnamedWeight": 0.5
+        }
       },
       "streets": {
         "file": "stl.bin",

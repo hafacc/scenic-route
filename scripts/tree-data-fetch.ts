@@ -49,7 +49,12 @@ import {
   SF_LANDMARKS,
   STL_LANDMARKS,
 } from "./landmarks";
-import type { Bounds, SourceFile } from "./manifest";
+import {
+  type Bounds,
+  readManifest,
+  type SourceFile,
+  writeManifest,
+} from "./manifest";
 import { concurrencyOf, memoryBudget, memoryLine, parseMemory } from "./memory";
 import {
   fetchOsmTrees,
@@ -65,6 +70,14 @@ import {
   polygonChunks,
   writeChunks,
 } from "./packed-polygons";
+import type { PollenCity } from "./pollen-rules";
+import {
+  type PollenSources,
+  type PollenSummary,
+  pollenLayer,
+  pollenSources,
+  sha256Of,
+} from "./pollen-sources";
 import {
   fetchSfCanopyPolygons,
   fetchSfStreets,
@@ -1066,6 +1079,7 @@ export interface TreeBlob {
   osm: Omit<OsmCrowns, "crowned"> & { kept: number };
   genusTable: { genus: string; common: string; count: number }[];
   otherCount: number;
+  pollen: PollenSources;
 }
 
 // Drops `trees` off the land in place, crowns the rest and the OSM trees ForMS lacks, and encodes them.
@@ -1134,6 +1148,7 @@ export function treeBlob(
     allometry,
     medianDbhInches,
   );
+  const pollen = pollenSources(id as PollenCity, trees, crownRadiusM);
   console.error(
     `${id}: sized ${onLand} crowns (clamped ${clamped} trunks past ${MAX_DBH_INCHES} in, imputed ${imputed} missing dbh at ${medianDbhInches} in)`,
   );
@@ -1192,10 +1207,38 @@ export function treeBlob(
     },
     genusTable,
     otherCount: onLand - topGenusTotal + osm.crowned.length,
+    pollen,
   };
 }
 
-type TreesStage = Omit<TreeBlob, "bytes" | "count"> & { file: SourceFile };
+type TreesStage = Omit<TreeBlob, "bytes" | "count" | "pollen"> & {
+  file: SourceFile;
+  pollen: PollenSummary;
+};
+
+// Writes data/pollen/<id>.bin and prints its slot table.
+async function writePollen(
+  id: string,
+  sources: PollenSources,
+): Promise<PollenSummary> {
+  const file = `${id}.bin`;
+  await writeAtomic(join(DATA_DIR, "pollen", file), sources.bytes);
+  console.error(
+    `${id}: pollen sources ${sources.count} trees (${(sources.bytes.length / 1024 / 1024).toFixed(1)} MiB)`,
+  );
+  for (const slot of sources.slots) {
+    console.error(
+      `${id}:   slot ${slot.slot} ${slot.key} trees ${slot.count} emission ${slot.emission} mix ${slot.mix.toFixed(4)} typical ${slot.typical.join("/")}`,
+    );
+  }
+  return {
+    file,
+    count: sources.count,
+    bytes: sources.bytes.length,
+    sha256: sha256Of(sources.bytes),
+    slots: sources.slots,
+  };
+}
 
 async function treesStage(
   run: Run,
@@ -1204,7 +1247,7 @@ async function treesStage(
 ): Promise<TreesStage> {
   const CITY = run.city;
   console.error(`${CITY.id}: fetching trees`);
-  const { bytes, count, ...summary } = treeBlob(
+  const { bytes, count, pollen, ...summary } = treeBlob(
     CITY.id,
     await CITY.trees(run.paging),
     osmTrees,
@@ -1219,7 +1262,45 @@ async function treesStage(
     count,
     bytes,
   );
-  return { ...summary, file };
+  return { ...summary, file, pollen: await writePollen(CITY.id, pollen) };
+}
+
+// `--pollen-only`: the land and the inventory, then data/pollen/<id>.bin and the manifest's
+// `field.pollen`; every other file and manifest key is left as it is.
+async function fetchPollenOnly(run: Run): Promise<void> {
+  const started = performance.now();
+  const CITY = run.city;
+  console.error(`${CITY.id}: fetching the land polygons`);
+  const land = await CITY.land();
+  const context: LandContext = {
+    onLand: buildLandTest(land),
+    box: boxOf(land),
+  };
+  // OSM trees carry no genus, so the pollen file never holds one.
+  const { pollen } = treeBlob(
+    CITY.id,
+    await CITY.trees(run.paging),
+    [],
+    context,
+    CITY.crownAllometry,
+    CITY.medianDbhInches,
+  );
+  const summary = await writePollen(CITY.id, pollen);
+  const manifest = await readManifest();
+  const entry = manifest.cities.find((city) => city.id === CITY.id);
+  if (entry === undefined) {
+    throw new Error(
+      `${CITY.id} is not in the manifest: run build-tree-data:${CITY.id} first`,
+    );
+  }
+  // Colored against the wash the manifest already ships, not this run's recount.
+  entry.field.pollen = pollenLayer(
+    summary,
+    entry.field.genus.table.map(({ genus }) => genus),
+  );
+  await writeManifest(manifest);
+  const seconds = ((performance.now() - started) / 1000).toFixed(1);
+  console.error(`${CITY.id}: pollen sources in ${seconds}s`);
 }
 
 interface Streets {
@@ -1434,6 +1515,7 @@ async function fetchCity(run: Run): Promise<void> {
         otherCount: trees.otherCount,
       },
     },
+    pollen: trees.pollen,
     cityTrees: trees.cityTrees,
     sidewalks: streets.sidewalks,
   };
@@ -1458,6 +1540,8 @@ if (import.meta.main) {
       memory: { type: "string", default: "auto" },
       // RSS, peak RSS and heap after each stage.
       "log-memory": { type: "boolean", default: false },
+      // Only data/pollen/<id>.bin and the manifest's field.pollen.
+      "pollen-only": { type: "boolean", default: false },
     },
   });
   const known = Object.keys(CITIES).join(", ");
@@ -1473,10 +1557,15 @@ if (import.meta.main) {
   console.error(
     `${city.id}: memory budget ${(budget.bytes / 2 ** 30).toFixed(1)} GiB (${budget.why}): ${pageWorkers} Socrata page${pageWorkers === 1 ? "" : "s"} at once, stages ${overlapStages ? "overlapping" : "one at a time"}`,
   );
-  await fetchCity({
+  const run: Run = {
     city,
     paging: { concurrency: pageWorkers },
     overlap: overlapStages,
     logMemory: values["log-memory"],
-  });
+  };
+  if (values["pollen-only"]) {
+    await fetchPollenOnly(run);
+  } else {
+    await fetchCity(run);
+  }
 }

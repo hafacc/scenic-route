@@ -11,6 +11,7 @@ import {
   type StreetLayer,
   writeManifest,
 } from "./manifest";
+import { pollenLayer } from "./pollen-sources";
 import {
   distributionOf,
   INGEST_REPORT_PATH,
@@ -95,6 +96,10 @@ const field: FieldLayer = {
   coverSamples: sidecar.field.coverSamples,
   coverSeed: sidecar.field.coverSeed,
   genus: sidecar.field.genus,
+  pollen: pollenLayer(
+    sidecar.pollen,
+    sidecar.field.genus.table.map(({ genus }) => genus),
+  ),
   density: distributionOf(report.landDensity),
   updated,
   attribution: city.fieldAttribution,

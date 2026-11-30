@@ -9,6 +9,7 @@ import type {
   Percentile,
   SourceFile,
 } from "./manifest";
+import type { PollenSummary } from "./pollen-sources";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -114,6 +115,8 @@ export interface TreeDataSidecar {
     coverSeed: number;
     genus: GenusTable;
   };
+  // Colored by the manifest step, which knows the genus wash's table.
+  pollen: PollenSummary;
   // After the land clip.
   cityTrees: number;
   sidewalks: SourceFile;
