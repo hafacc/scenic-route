@@ -1469,8 +1469,8 @@ tiles being immutable upstream products in content-named cache entries. Measured
 reaches the shade pass in 0.7 s where a cold one took 278 s, and adding one source only the
 commercial pass reads reran that pass alone, leaving the 262 s of caster chunks untouched.
 
-A tile build is nine passes — chunks, commercial, caster-chunks, shade, elevation, canopy,
-genus-field, graph, and the chunks again — and three of the orderings between them are
+A tile build is ten passes — chunks, commercial, caster-chunks, shade, elevation, canopy,
+genus-field, pollen-field, graph, and the chunks again — and three of the orderings between them are
 load-bearing: the commercial signals are keyed on the segment order *inside* the chunks, the
 graph's commercial discount is baked from the lines that pass writes, and the chunks have to be cut
 a second time once the graph has said which walks its island drop stranded. `tiler build` runs all
@@ -1501,6 +1501,7 @@ serves and report success.
   "tiles": "public/tiles",                    // the shade, tree-shade, elevation and tree-cover pyramids write <name>/<city> under it
   "canopyTiles": "public/tiles/canopy",
   "genusFieldTiles": "public/tiles/genus-field",
+  "pollenFieldTiles": "public/tiles/pollen-field",
   "routing": "public/routing",                // <id>.bin, <id>.stranded.bin, <id>.canopy.bin, and the per-edge bake under shade/<id>
   "graphCache": ".build/graph-cache",         // the graph pass's own cache: <city>/<column>-<key>.bin
   "cities": [
@@ -1568,6 +1569,24 @@ pyramid and a per-edge shade bake only with both `shade` and a `buildings` sourc
 genus-field pyramids run when any manifest city carries that layer; and the second chunk pass runs
 only when some city has paths.
 
+### The pollen field (`pollen-field`, `bun run build-tiles:pollen`)
+
+`public/tiles/pollen-field/{layer}/{z}/{x}/{y}.webp`, layers 0–3, z9–z14, lossless, opaque alpha:
+slot `3·layer + channel` in R, G, B. Slots 0–10 hold each pollen slot's emission per m² of ground
+(`data/pollen/<id>.bin`'s emission spread evenly over each crown), slot 11 the canopy cover no
+known-genus crown explains (`max(0, canopy − named crowns)`); every plane is then convolved with
+the round near-tree core, `exp(−r / 17 m)` cut at 51 m and normalized, and zeroed over water. Byte =
+`round(255 · sqrt(min(1, value / FULL)))`, `FULL_DENSITY = 1.0` (slot 11's full scale is a cover of
+1); `crates/tiler/src/pollen_field.rs` and `src/pollen/scale.ts` hold the constant together. Only z14
+reads the trees and the canopy polygons; each coarser level averages its four children's linear
+values, decoded from disk. The pass is new code in new modules (`pollen_field.rs`, and
+`deposit.rs`, the splat and tree index it shares with the genus field). Moving that splat out of
+`genus_field.rs` into `deposit.rs` changes the genus field's code stamp, so the first deploy after
+it reruns `genus-field` too; no other pass's stamp moved. The pollen field's own stamp folds the
+pollen file, the land and the canopy. Its log prints the
+percentiles of each slot's nonzero z14 bytes and the share at 255; if more than 0.5% of a city's
+emitting pixels clipped, `FULL_DENSITY` would be doubled on both sides.
+
 ### Building one pass: `--only` and `--force`
 
 ```sh
@@ -1578,8 +1597,8 @@ bun run build-tiles:half -- --only graph:nyc --force
 ```
 
 `--only` names the passes this build may run, comma-separated, each optionally narrowed to one city
-as `<pass>:<city>`. The nine names are `chunks`, `commercial`, `caster-chunks`, `shade`,
-`elevation`, `canopy`, `genus-field`, `graph` and `chunks-stranded`; every one is stamped one city at
+as `<pass>:<city>`. The names are `chunks`, `commercial`, `caster-chunks`, `shade`,
+`elevation`, `canopy`, `genus-field`, `pollen-field`, `graph` and `chunks-stranded`; every one is stamped one city at
 a time, so any of them can be narrowed to a city, and a pass name or a city id nothing answers to is
 rejected rather than quietly ignored. `--force` runs the selected passes whether or not their stamps
 hold. With no `--only` that is all nine, which is a build from scratch.

@@ -20,6 +20,7 @@ const PUBLIC_DIR = join(ROOT, "public");
 const TILE_DIR = join(PUBLIC_DIR, "tiles");
 const CANOPY_TILE_DIR = join(TILE_DIR, "canopy");
 const GENUS_FIELD_TILE_DIR = join(TILE_DIR, "genus-field");
+const POLLEN_FIELD_TILE_DIR = join(TILE_DIR, "pollen-field");
 const CHUNK_DIR = join(PUBLIC_DIR, "streets");
 // Shadow casters the client sweeps itself past the baked pyramid's deepest level.
 const CASTER_DIR = join(PUBLIC_DIR, "casters");
@@ -77,6 +78,7 @@ interface Plan {
   tiles: string;
   canopyTiles: string;
   genusFieldTiles: string;
+  pollenFieldTiles: string;
   routing: string;
   graphCache: string;
   cities: PlanCity[];
@@ -183,6 +185,7 @@ async function writePlan(): Promise<void> {
     tiles: TILE_DIR,
     canopyTiles: CANOPY_TILE_DIR,
     genusFieldTiles: GENUS_FIELD_TILE_DIR,
+    pollenFieldTiles: POLLEN_FIELD_TILE_DIR,
     routing: ROUTING_DIR,
     graphCache: GRAPH_CACHE_DIR,
     cities: await Promise.all(cities.map(planCity)),

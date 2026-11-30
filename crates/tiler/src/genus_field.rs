@@ -7,7 +7,8 @@ use std::time::Instant;
 use rayon::prelude::*;
 
 use crate::Fallible;
-use crate::binfmt::{self, LAND_FORMAT, Trees};
+use crate::binfmt::{self, LAND_FORMAT};
+use crate::deposit::{TreeIndex, deposit_disc, deposit_point};
 use crate::geometry::{self, Projection};
 use crate::manifest::City;
 use crate::raster::{
@@ -23,9 +24,6 @@ const GENUS_BINS: usize = 12;
 /// Three genera per tile in RGB with opaque alpha, since browsers premultiply RGB on decode.
 const GENERA_PER_TILE: usize = 3;
 const LAYERS: usize = GENUS_BINS.div_ceil(GENERA_PER_TILE);
-
-// The meter-space bucket edge the tree index sorts into, so a box query scans one run per row.
-const BUCKET_METERS: f64 = 60.0;
 
 /// An opaque, tree-free pixel: RGB zero, alpha full.
 const OPAQUE_ZERO: [u8; 4] = [0, 0, 0, 255];
@@ -56,7 +54,7 @@ pub struct Args {
 
 /// One city's trees in meter space and the land the blur is clipped back to.
 struct Field {
-    trees: TreeIndex,
+    trees: TreeIndex<u8>,
     land: LandMask,
     projection: Projection,
     tree_count: usize,
@@ -92,48 +90,22 @@ fn read_field(city: &City, data: &Path) -> Fallible<Option<Field>> {
         LAND_FORMAT,
     )?;
     let projection = Projection::new(&city.bounds);
+    let tree_x: Vec<f64> = trees
+        .coords
+        .iter()
+        .map(|tree| projection.x(tree.lng))
+        .collect();
+    let tree_y: Vec<f64> = trees
+        .coords
+        .iter()
+        .map(|tree| projection.y(tree.lat))
+        .collect();
     Ok(Some(Field {
         tree_count: trees.coords.len(),
-        trees: TreeIndex::new(&trees, &projection),
+        trees: TreeIndex::new(&tree_x, &tree_y, &trees.crown_radii_m, &trees.genus_ids),
         land: rasterize_land(&land, &city.bounds, &projection),
         projection,
     }))
-}
-
-/// Adds `amount` at a fractional pixel position, split over its four nearest pixel centers.
-fn deposit_point(plane: &mut [f32], width: usize, x: f64, y: f64, amount: f64) {
-    let (fx, fy) = (x - 0.5, y - 0.5);
-    let (x0, y0) = (fx.floor(), fy.floor());
-    let (tx, ty) = (fx - x0, fy - y0);
-    for (dx, dy, weight) in [
-        (0, 0, (1.0 - tx) * (1.0 - ty)),
-        (1, 0, tx * (1.0 - ty)),
-        (0, 1, (1.0 - tx) * ty),
-        (1, 1, tx * ty),
-    ] {
-        let (px, py) = (x0 as i64 + dx, y0 as i64 + dy);
-        if px >= 0 && py >= 0 && (px as usize) < width && (py as usize) < width {
-            plane[py as usize * width + px as usize] += (amount * weight) as f32;
-        }
-    }
-}
-
-/// Adds an antialiased disc's per-pixel coverage.
-fn deposit_disc(plane: &mut [f32], width: usize, x: f64, y: f64, radius: f64) {
-    let x0 = (x - radius - 1.0).floor().max(0.0) as usize;
-    let x1 = (x + radius + 1.0).ceil().clamp(0.0, width as f64) as usize;
-    let y0 = (y - radius - 1.0).floor().max(0.0) as usize;
-    let y1 = (y + radius + 1.0).ceil().clamp(0.0, width as f64) as usize;
-    for iy in y0..y1 {
-        let dy = iy as f64 + 0.5 - y;
-        for ix in x0..x1 {
-            let dx = ix as f64 + 0.5 - x;
-            let coverage = (radius + 0.5 - dx.hypot(dy)).clamp(0.0, 1.0);
-            if coverage > 0.0 {
-                plane[iy * width + ix] += coverage as f32;
-            }
-        }
-    }
 }
 
 /// One city's blurred cover per genus over a tile, added into `cover` (`GENUS_BINS` planes).
@@ -181,7 +153,7 @@ fn accumulate(cover: &mut [f32], field: &Field, tile: &Tile) {
             if radius < POINT_CROWN_PX {
                 deposit_point(plane, padded, x, y, std::f64::consts::PI * radius * radius);
             } else {
-                deposit_disc(plane, padded, x, y, radius);
+                deposit_disc(plane, padded, x, y, radius, 1.0);
             }
             touched[genus] = true;
         },
@@ -355,167 +327,4 @@ pub fn run(args: &Args, city: &City) -> Fallible<()> {
         started.elapsed().as_secs_f64()
     );
     Ok(())
-}
-
-/// The trees in a CSR meter-space index; a row's buckets are contiguous, one run per row.
-struct TreeIndex {
-    xs: Vec<f64>,
-    ys: Vec<f64>,
-    crown_radii_m: Vec<f64>, // in bucket order alongside xs/ys
-    genus_ids: Vec<u8>,      // 0..GENUS_BINS, in the same bucket order
-    starts: Vec<u32>,
-    cols: usize,
-    rows: usize,
-    min_x: f64,
-    min_y: f64,
-    max_crown_m: f64, // the largest crown, so a query knows how far a dot can reach past the box
-}
-
-impl TreeIndex {
-    fn new(trees: &Trees, projection: &Projection) -> Self {
-        let tree_x: Vec<f64> = trees
-            .coords
-            .iter()
-            .map(|tree| projection.x(tree.lng))
-            .collect();
-        let tree_y: Vec<f64> = trees
-            .coords
-            .iter()
-            .map(|tree| projection.y(tree.lat))
-            .collect();
-        let max_crown_m = trees.crown_radii_m.iter().copied().fold(0.0, f64::max);
-        let min_x = tree_x.iter().copied().fold(f64::INFINITY, f64::min);
-        let min_y = tree_y.iter().copied().fold(f64::INFINITY, f64::min);
-        let max_x = tree_x.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let max_y = tree_y.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-
-        let cols = (((max_x - min_x) / BUCKET_METERS).floor() as usize + 1).max(1);
-        let rows = (((max_y - min_y) / BUCKET_METERS).floor() as usize + 1).max(1);
-        let mut starts = vec![0u32; cols * rows + 1];
-        let buckets: Vec<usize> = (0..trees.coords.len())
-            .map(|tree| {
-                let col = ((tree_x[tree] - min_x) / BUCKET_METERS).floor() as usize;
-                let row = ((tree_y[tree] - min_y) / BUCKET_METERS).floor() as usize;
-                row * cols + col
-            })
-            .collect();
-        for bucket in &buckets {
-            starts[bucket + 1] += 1;
-        }
-        for bucket in 0..cols * rows {
-            starts[bucket + 1] += starts[bucket];
-        }
-
-        let mut xs = vec![0.0; trees.coords.len()];
-        let mut ys = vec![0.0; trees.coords.len()];
-        let mut crown_radii_m = vec![0.0; trees.coords.len()];
-        let mut genus_ids = vec![0u8; trees.coords.len()];
-        let mut cursors = starts.clone();
-        for (tree, bucket) in buckets.iter().enumerate() {
-            let slot = cursors[*bucket] as usize;
-            cursors[*bucket] += 1;
-            xs[slot] = tree_x[tree];
-            ys[slot] = tree_y[tree];
-            crown_radii_m[slot] = trees.crown_radii_m[tree];
-            genus_ids[slot] = trees.genus_ids[tree];
-        }
-        Self {
-            xs,
-            ys,
-            crown_radii_m,
-            genus_ids,
-            starts,
-            cols,
-            rows,
-            min_x,
-            min_y,
-            max_crown_m,
-        }
-    }
-
-    fn max_crown_m(&self) -> f64 {
-        self.max_crown_m
-    }
-
-    /// Every tree within `reach` of the box, as (x, y, crown_radius_m, genus_id).
-    fn for_each_in_box(
-        &self,
-        min_x: f64,
-        min_y: f64,
-        max_x: f64,
-        max_y: f64,
-        reach: f64,
-        mut visit: impl FnMut(f64, f64, f64, u8),
-    ) {
-        let Some((low_col, high_col, low_row, high_row)) =
-            self.span(min_x, min_y, max_x, max_y, reach)
-        else {
-            return;
-        };
-        let (low_x, high_x, low_y, high_y) =
-            (min_x - reach, max_x + reach, min_y - reach, max_y + reach);
-        for row in low_row..=high_row {
-            let base = row * self.cols;
-            let from = self.starts[base + low_col] as usize;
-            let to = self.starts[base + high_col + 1] as usize;
-            for tree in from..to {
-                let x = self.xs[tree];
-                let y = self.ys[tree];
-                if x >= low_x && x <= high_x && y >= low_y && y <= high_y {
-                    visit(x, y, self.crown_radii_m[tree], self.genus_ids[tree]);
-                }
-            }
-        }
-    }
-
-    // The buckets a box grown by `radius` reaches, or None when it reaches none of them.
-    fn span(
-        &self,
-        min_x: f64,
-        min_y: f64,
-        max_x: f64,
-        max_y: f64,
-        radius: f64,
-    ) -> Option<(usize, usize, usize, usize)> {
-        let low_col = ((min_x - radius - self.min_x) / BUCKET_METERS)
-            .floor()
-            .max(0.0);
-        let high_col = ((max_x + radius - self.min_x) / BUCKET_METERS)
-            .floor()
-            .min((self.cols - 1) as f64);
-        let low_row = ((min_y - radius - self.min_y) / BUCKET_METERS)
-            .floor()
-            .max(0.0);
-        let high_row = ((max_y + radius - self.min_y) / BUCKET_METERS)
-            .floor()
-            .min((self.rows - 1) as f64);
-        if low_col > high_col || low_row > high_row {
-            None
-        } else {
-            Some((
-                low_col as usize,
-                high_col as usize,
-                low_row as usize,
-                high_row as usize,
-            ))
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{deposit_disc, deposit_point};
-
-    #[test]
-    fn a_crown_deposits_its_area_whether_a_point_or_a_disc() {
-        let width = 32;
-        let mut point = vec![0f32; width * width];
-        deposit_point(&mut point, width, 10.3, 12.8, 0.5);
-        assert!((point.iter().sum::<f32>() - 0.5).abs() < 1e-5);
-
-        let mut disc = vec![0f32; width * width];
-        deposit_disc(&mut disc, width, 16.0, 16.0, 5.0);
-        let area = std::f32::consts::PI * 25.0;
-        assert!((disc.iter().sum::<f32>() - area).abs() / area < 0.02);
-    }
 }
