@@ -5,11 +5,16 @@ import {
   FiMap,
   FiSearch,
   FiX,
-  GiArchBridge,
+  GatewayArch,
   GiSuspensionBridge,
   GiTorch,
 } from "../src/icons/glyphs";
 import type { IconData } from "../src/icons/types";
+import {
+  OVERLAYS,
+  type OverlayId,
+  overlayLabel,
+} from "../src/overlays/registry";
 import Icon from "./icon.svelte";
 import Sheet from "./sheet.svelte";
 import { SHEET_SCROLL } from "./sheet-shell";
@@ -26,7 +31,7 @@ const ROW_CURRENT = "bg-slate-100 dark:bg-slate-700/70";
 const CITY_ICONS: Record<string, IconData> = {
   nyc: GiTorch,
   sf: GiSuspensionBridge,
-  stl: GiArchBridge,
+  stl: GatewayArch,
 };
 
 interface CityDialogProps {
@@ -35,18 +40,11 @@ interface CityDialogProps {
   onClose: () => void;
 }
 
-const OVERLAY_LABELS: Record<string, string> = {
-  canopy: "Tree cover",
-  genus: "Species",
-  elevation: "Elevation",
-  landmarks: "Landmarks",
-  art: "Public art",
-  ferries: "Ferries",
-  highways: "Highways",
-  commercial: "Shops",
-  shade: "Shade",
-  scaffolding: "Scaffolding",
-};
+// The layers menu's own names, so the two lists agree.
+function labelFor(id: OverlayId, entry: City): string {
+  const overlay = OVERLAYS.find((candidate) => candidate.id === id);
+  return overlay ? overlayLabel(overlay, entry) : id;
+}
 
 // A plain substring, not fuzzy: on a list this short, fuzzy matches mostly surprise.
 function matches(city: City, query: string): boolean {
@@ -135,7 +133,7 @@ function choose(entry: City): void {
             <span
               class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400"
             >
-              {entry.overlays.map((id) => OVERLAY_LABELS[id] ?? id).join(" · ")}
+              {entry.overlays.map((id) => labelFor(id, entry)).join(" · ")}
             </span>
           </span>
           {#if entry.id === city.id}
