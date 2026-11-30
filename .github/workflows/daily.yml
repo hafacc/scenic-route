@@ -1,4 +1,4 @@
-name: sheds
+name: daily
 
 # The DOB feed regenerates ~09:47 ET, so 15:00 UTC is after it; a late run catches up the next day.
 # Schedules die after 60 days without a push, and this job's daily push to main keeps them alive.
@@ -42,14 +42,14 @@ on:
       - "src/tree-cover/manifest.json"
       - "data/transit/**"
       - "data/ferries/**"
-      - ".github/workflows/sheds.yml"
+      - ".github/workflows/daily.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: sheds
+  group: daily
   cancel-in-progress: false
 
 jobs:

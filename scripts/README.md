@@ -2760,7 +2760,7 @@ file's pointer text, which would break the client fetch — the same rule as `pu
   that actually ran that day. Walked front to back by record length; only a day before the standing
   record's first day is worth fetching it for.
 
-The daily job (`.github/workflows/sheds.yml`) re-reads both GTFS feeds and compares everything past
+The daily job (`.github/workflows/daily.yml`) re-reads both GTFS feeds and compares everything past
 the header. That part is a **pure function of the two zips** — lanes, services and exceptions are all
 sorted before they are written — so an unchanged feed produces identical bytes and the job's
 "nothing to commit" path fires. A change closes the standing record the day before, appends it to
@@ -3307,7 +3307,7 @@ prefix (5th Avenue, not 57th). `src/search/search-query.ts` holds it.
 `.github/workflows/search-data.yml` runs the three builders in order — `bun run update-addresses`,
 `bun run update-places`, `bun run update-search-index` — on the 5th of the month at 17:00 UTC, and
 pushes `public/addresses/` and `public/search/` to `main` as one ordinary commit, the way the daily
-sheds job pushes its own. `build.yml`'s push trigger ignores both paths, so that commit fires no
+job (`daily.yml`) pushes its own. `build.yml`'s push trigger ignores both paths, so that commit fires no
 lint+test run, and the push is never forced: a rejected one re-reads `main`, re-stages the same four
 files on the new tip and commits again. `data/places/` is not in it — that file is the intermediate
 the index is built from, gitignored and re-read rather than stored.
@@ -4590,7 +4590,7 @@ a reason to steer clear of it rather than to discount it.
 #### Keeping it current — the daily commit
 
 The DOB publishes a new snapshot every morning, so this is the one artifact rebuilt by a job rather
-than by a deploy. `.github/workflows/sheds.yml` runs `bun run update-sheds` at 15:00 UTC, which reads
+than by a deploy. `.github/workflows/daily.yml` runs `bun run update-sheds` at 15:00 UTC, which reads
 each shed city's committed `sheds.tsv` out of the checkout, advances it, and pushes one ordinary
 commit to `main` alongside the day's ferry and transit timetables. Those two steps and the commit run
 even when the shed step fails, so a bad day in the DOB feed costs the map a day of sheds and nothing
@@ -4704,7 +4704,7 @@ against.
 
 Afterwards, three things say it worked: `check-sheds` passing in the deploy's own log, scaffolding
 actually drawn on the deployed site (the client blanks silently, so this is the only visual check),
-and the next morning's `sheds.yml` run going green — `update-sheds` refuses a graph the file was not
+and the next morning's `daily.yml` run going green — `update-sheds` refuses a graph the file was not
 placed against rather than re-stamping its `keySpace`, so a red run the day after a refresh means the
 pairing, not the feed.
 
