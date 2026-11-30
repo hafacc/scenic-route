@@ -38,6 +38,7 @@ test("every route field survives a round trip", () => {
     highway: 0.05,
     commercial: 0.6,
     industrial: 0.35,
+    pollen: 0, // never in a link: only the Pollen lens sets it
     historic: 0.55,
     bridge: 0.65,
     shade: -0.85,

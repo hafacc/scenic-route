@@ -54,6 +54,8 @@ export type RouterRequest =
   | { type: "reset" }
   // The page's walk history for one city, or null once the reader opts out or forgets.
   | { type: "familiar"; cityId: string; field: FamiliarField | null }
+  // The pollen legend's switched-off trees, which every city's pollen charge leaves out.
+  | { type: "pollen"; off: string[] }
   | { type: "plan"; id: number; request: RouteRequest }
   | ({ type: "waypoints"; id: number } & WaypointRequest);
 

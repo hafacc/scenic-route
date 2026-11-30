@@ -16,7 +16,7 @@ const INTRO =
 const HOW_TO =
   "To use it, tap the layers button to toggle overlays like tree canopy or building shade, and drag the clock to see how shade shifts through the day. Open Directions to set a start and destination, then open the sliders to bias the route toward what you care about — the summary shows how much of each the route picks up. Drag either endpoint on the map to nudge the route, and drop it to lock the new point in.";
 const POLLEN =
-  "The tree pollen overlay is an estimate, not a pollen count. It spreads each inventoried tree's expected pollen over its crown and a few dozen meters around it, colored by the kind of tree, and turns each kind on as its usual flowering season comes round on the date you pick. Canopy the tree inventories don't name is counted as the city's average mix at half weight and drawn in sage. Tap a tree in its key to leave it out of the map.";
+  "The tree pollen overlay is an estimate, not a pollen count. It spreads each inventoried tree's expected pollen over its crown and a few dozen meters around it, colored by the kind of tree, and turns each kind on as its usual flowering season comes round on the date you pick. Canopy the tree inventories don't name is counted as the city's average mix at half weight and drawn in sage. Tap a tree in its key to leave it out of the map. The Pollen lens, offered while something is in flower, walks you around the trees still switched on.";
 const LENSES_INTRO =
   "A lens is a set of routing weights and the map layers that explain them. Each one also takes the same three switches: sun or shade, how many hills you will accept, and whether a ferry counts as walking.";
 const SOURCE = "Source code";
@@ -28,7 +28,7 @@ const meta = pageMetadata({
   title: "About Scenic Route",
   absoluteTitle: true,
   description:
-    "What Scenic Route optimizes for, its four walking lenses, where it works, and the open data behind every layer.",
+    "What Scenic Route optimizes for, its five walking lenses, where it works, and the open data behind every layer.",
 });
 
 // Not read off LENSES, which would pull the whole lens table into this page's bundle.
@@ -37,6 +37,7 @@ const LENS_COPY: Record<LensId, { name: string; color: string }> = {
   rain: { name: "Rain", color: "#0284c7" },
   historic: { name: "Historic", color: "#9c3a11" },
   streetlife: { name: "Street life", color: "#7e1f97" },
+  pollen: { name: "Pollen", color: "#b8860b" },
 };
 
 // Switcher order, as LENSES has it.
@@ -45,6 +46,7 @@ const LENS_ORDER: readonly LensId[] = [
   "rain",
   "historic",
   "streetlife",
+  "pollen",
 ];
 
 // A city with nothing to credit gets no heading.
@@ -113,7 +115,7 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
   </div>
 
   <section class="mt-10">
-    <h2 class="text-lg font-semibold tracking-tight">The four lenses</h2>
+    <h2 class="text-lg font-semibold tracking-tight">The five lenses</h2>
     <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
       {LENSES_INTRO}
     </p>

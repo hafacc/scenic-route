@@ -34,6 +34,7 @@ import {
   endpointsMoved,
 } from "../../src/lenses/selection";
 import type { OverlayId } from "../../src/overlays/registry";
+import { setPollenOff } from "../../src/pollen/filter";
 import { getResolvedDate } from "../../src/route-time/store";
 import type { PlannedRoute } from "../../src/routing/alternatives";
 import type { RouteWeights } from "../../src/routing/cost";
@@ -44,7 +45,11 @@ import {
   settings as storedSettings,
   updateSettings,
 } from "../../src/settings/store";
-import { decodeLenses, type PlaceUrlState } from "../../src/url-state";
+import {
+  decodeLenses,
+  decodeView,
+  type PlaceUrlState,
+} from "../../src/url-state";
 import GoogleMapsButton from "../google-maps-button.svelte";
 import MapShell from "../map-shell.svelte";
 import type { RouteLine } from "../map-types";
@@ -59,6 +64,7 @@ import LensesControls from "./lenses-controls.svelte";
 import LensesPanels from "./lenses-panels.svelte";
 import type { LensesState } from "./lenses-state";
 import type { CardView } from "./route-cards";
+import { useLensDay } from "./use-lens-day.svelte";
 
 // One shared array before a plan lands, so what derives from it keeps its identity.
 const NO_ROUTES: readonly PlannedRoute[] = [];
@@ -76,6 +82,7 @@ function summaryOf(result: RouteResult): CardSummary {
 }
 
 let lensId = $state.raw<LensId>(DEFAULT_LENS.id);
+const lensDay = useLensDay();
 let toggles = $state.raw<Toggles>(DEFAULT_TOGGLES);
 // By index; null is browsing them all.
 let alt = $state.raw<number | null>(null);
@@ -105,14 +112,18 @@ function recapture(): void {
 
 // Called inside the shell's own deriveds, which is what follows the lens, the switches and the city.
 function weights({ city, available }: RoutingContext): RouteWeights {
-  return effectiveWeights(lensForCity(city, lensId), toggles, available);
+  return effectiveWeights(
+    lensForCity(city, lensId, lensDay.current),
+    toggles,
+    available,
+  );
 }
 // Each switch replaces the lens's own set outright, so genus only ever shares the map with the extras.
 function activeOverlays({
   city,
   available,
 }: RoutingContext): ReadonlySet<OverlayId> {
-  const lens = lensForCity(city, lensId);
+  const lens = lensForCity(city, lensId, lensDay.current);
   return new Set<OverlayId>(
     shownLensOverlays(
       city,
@@ -124,7 +135,7 @@ function activeOverlays({
   );
 }
 function accent({ city }: RoutingContext): string {
-  return lensForCity(city, lensId).color;
+  return lensForCity(city, lensId, lensDay.current).color;
 }
 
 // Keyed on the resolved lens, not the stored id, which may name a lens this city doesn't show.
@@ -193,7 +204,7 @@ async function solve(request: SolveRequest): Promise<SolveReply | null> {
     landed: {
       id,
       graph: request.graph,
-      lens: lensForCity(request.city, asked),
+      lens: lensForCity(request.city, asked, lensDay.current),
       weights: request.weights,
       plan: swept,
     },
@@ -327,6 +338,11 @@ function handleLink(params: URLSearchParams): PlaceUrlState {
     alt: null,
     toggles: storedToggles,
   });
+  // Kept, as the explorer keeps a link's switches; the route this lens draws depends on them.
+  const { pollenOff } = decodeView(params);
+  if (pollenOff) {
+    setPollenOff(pollenOff);
+  }
   lensId = linked.lens;
   toggles = linked.toggles;
   alt = linked.alt;
@@ -406,14 +422,15 @@ function exportable(shell: ShellDeck): boolean {
 )}
   <LensLayers
     city={context.city}
-    overlays={lensForCity(context.city, lensId).overlays}
+    overlays={lensForCity(context.city, lensId, lensDay.current).overlays}
     extras={lensExtrasForCity(context.city, context.available.familiar)}
     hidden={hiddenIn(
       context.city,
-      lensForCity(context.city, lensId),
+      lensForCity(context.city, lensId, lensDay.current),
       context.available.familiar,
     )}
-    onToggle={(id) => handleToggleLayer(lensForCity(context.city, lensId), id)}
+    onToggle={(id) =>
+      handleToggleLayer(lensForCity(context.city, lensId, lensDay.current), id)}
     onToggleExtra={handleToggleExtra}
   />
 {/snippet}

@@ -28,26 +28,47 @@ function parse(value: unknown): PollenFeed | null {
     : null;
 }
 
-// Starts the city's one read; later calls do nothing.
+const reads = new Map<string, Promise<PollenFeed | null>>();
+
+// The city's read, shared by the map and the router; null when it can't be read, which is forgotten
+// so a later call reads again.
+export function fetchPollenFeed(city: string): Promise<PollenFeed | null> {
+  let read = reads.get(city);
+  if (read === undefined) {
+    const started: Promise<PollenFeed | null> = fetchFeed(`pollen/${city}.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (value: unknown) => parse(value),
+        () => null,
+      )
+      .then((feed) => {
+        if (feed === null && reads.get(city) === started) {
+          reads.delete(city);
+        }
+        return feed;
+      });
+    read = started;
+    reads.set(city, read);
+  }
+  return read;
+}
+
+// Starts the city's read; later calls do nothing until it fails.
 export function loadPollenFeed(city: string): void {
   if (feeds.has(city)) {
     return;
   }
   feeds.set(city, null);
-  fetchFeed(`pollen/${city}.json`)
-    .then((response) => (response.ok ? response.json() : null))
-    .then(
-      (value: unknown) => parse(value),
-      () => null,
-    )
-    .then((feed) => {
-      if (feed) {
-        feeds.set(city, feed);
-        for (const listener of listeners) {
-          listener();
-        }
+  fetchPollenFeed(city).then((feed) => {
+    if (feed) {
+      feeds.set(city, feed);
+      for (const listener of listeners) {
+        listener();
       }
-    });
+    } else {
+      feeds.delete(city);
+    }
+  });
 }
 
 // The city's feed, or null until it has been read or when it can't be.

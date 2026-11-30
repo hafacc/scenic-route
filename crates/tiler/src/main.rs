@@ -32,6 +32,7 @@ mod ingest;
 mod invariants;
 mod manifest;
 mod ndsm;
+mod pollen_edges;
 mod pollen_field;
 mod raster;
 mod relief;

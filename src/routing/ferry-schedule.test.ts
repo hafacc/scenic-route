@@ -23,6 +23,7 @@ const weights = (ferry: number): RouteWeights => ({
   hill: 0,
   commercial: 0,
   industrial: 0,
+  pollen: 0,
   historic: 0,
   bridge: 0,
   shade: 0,

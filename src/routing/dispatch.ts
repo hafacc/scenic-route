@@ -89,6 +89,9 @@ export function createDispatch(
       case "familiar":
         engine.setFamiliar(request.cityId, request.field);
         return;
+      case "pollen":
+        engine.setPollenOff(request.off);
+        return;
       case "drag:start":
         engine.dragStart(request.which);
         return;

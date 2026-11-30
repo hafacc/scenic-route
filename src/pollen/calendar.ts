@@ -117,3 +117,12 @@ export function slotColors(table: PollenTable): number[] {
   }
   return colors;
 }
+
+/** Whether any pollen source flowers on `day`, whatever the legend has switched off. */
+export function inFlower(
+  table: PollenTable,
+  seasonOf: (slot: PollenSlot) => Season,
+  day: number,
+): boolean {
+  return table.slots.some((slot) => bloomState(seasonOf(slot), day) > 0);
+}

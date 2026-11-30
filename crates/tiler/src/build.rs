@@ -15,7 +15,7 @@ use crate::dem::{Dem, MosaicTiles};
 use crate::manifest::{Bounds, City, Manifest};
 use crate::{
     Fallible, canopy, caster_chunks, chunks, commercial, elevation, genus_field, graph,
-    graph_cache, heights, pollen_field, raster, shade,
+    graph_cache, heights, pollen_edges, pollen_field, raster, shade,
 };
 
 /// The by-convention sources, `data/<kind>/<id>.bin`, kept out of the versioned manifest schema.
@@ -185,6 +185,17 @@ const POLLEN_FIELD_CODE: [&str; 6] = [
     "raster.rs",
 ];
 
+/// The pollen edges' modules: the transitive closure of pollen_edges.rs's imports.
+const POLLEN_EDGES_CODE: [&str; 7] = [
+    "pollen_edges.rs",
+    "binfmt.rs",
+    "deposit.rs",
+    "geometry.rs",
+    "manifest.rs",
+    "pollen_field.rs",
+    "raster.rs",
+];
+
 /// Modules no stamp hashes: this driver and the crate root, whose values reach stamps directly, and ingest/ndsm.
 // The driver's path plumbing is still unstamped: after editing where a pass reads or writes, use --force.
 #[cfg(test)]
@@ -198,7 +209,7 @@ const UNSTAMPED: [&str; 5] = [
 
 /// Every scope a stamp names with how many leading modules its pass calls into, for the closure tests.
 #[cfg(test)]
-const SCOPES: [(&[&str], usize); 10] = [
+const SCOPES: [(&[&str], usize); 11] = [
     (&SHADE_CODE, 1),
     (&GRAPH_CODE, 1),
     (&RELIEF_CODE, 2),
@@ -209,6 +220,7 @@ const SCOPES: [(&[&str], usize); 10] = [
     (&CANOPY_CODE, 1),
     (&GENUS_FIELD_CODE, 1),
     (&POLLEN_FIELD_CODE, 1),
+    (&POLLEN_EDGES_CODE, 1),
 ];
 
 /// Crate-root items a scope may name; each sets only speed or reporting, never a pass's output.
@@ -234,6 +246,24 @@ fn canopy_runs_file(plan: &Plan, city: &City) -> PathBuf {
 /// Where the graph pass writes the same cover as a low-zoom pyramid, beside the other per-city ones.
 fn cover_tiles_dir(plan: &Plan, city: &City) -> PathBuf {
     plan.tiles.join("tree-cover").join(&city.id)
+}
+
+/// Where the pollen edges write, one directory per city: `routing/pollen/<city>`.
+fn pollen_edges_root(plan: &Plan) -> PathBuf {
+    plan.routing.join("pollen")
+}
+
+/// One city's pollen-edges pass: its directory, stamped beside it, witnessed by its index.
+fn pollen_edges_pass(plan: &Plan, city: &City, stamp: String) -> Pass {
+    let root = pollen_edges_root(plan);
+    let directory = root.join(&city.id);
+    Pass {
+        stamp,
+        stamp_file: root.join(format!("{CITY_STAMP}{}", city.id)),
+        share: None,
+        witnesses: vec![directory.join("index.json")],
+        pieces: vec![directory],
+    }
 }
 
 /// One city's graph pass: what it clears before it reruns, and what must be there for its stamp to hold.
@@ -957,6 +987,7 @@ struct Stamps<'a> {
     canopy_code: String,
     genus_field_code: String,
     pollen_field_code: String,
+    pollen_edges_code: String,
     oids: HashMap<PathBuf, String>,
 }
 
@@ -973,6 +1004,7 @@ impl<'a> Stamps<'a> {
             canopy_code: plan.code_scope(&CANOPY_CODE)?,
             genus_field_code: plan.code_scope(&GENUS_FIELD_CODE)?,
             pollen_field_code: plan.code_scope(&POLLEN_FIELD_CODE)?,
+            pollen_edges_code: plan.code_scope(&POLLEN_EDGES_CODE)?,
             plan,
             oids: HashMap::new(),
         })
@@ -1172,6 +1204,15 @@ impl<'a> Stamps<'a> {
         Ok(hex(&digest.finalize()))
     }
 
+    /// The pollen edges read only the pollen field's tiles and the graph, through their stamps.
+    fn pollen_edges(&self, city: &City, pollen_field: &str, graph: &str) -> Fallible<String> {
+        let mut digest = self.scoped_to("pollen-edges", &self.pollen_edges_code, [city])?;
+        field(&mut digest, city.id.as_bytes());
+        field(&mut digest, pollen_field.as_bytes());
+        field(&mut digest, graph.as_bytes());
+        Ok(hex(&digest.finalize()))
+    }
+
     /// Pass 9's keys: the topology base, and one per attribute column that folds the base.
     fn graph_keys(
         &mut self,
@@ -1362,7 +1403,7 @@ impl<'a> Stamps<'a> {
     }
 }
 
-const STAGES: usize = 10;
+const STAGES: usize = 11;
 
 fn stage(number: usize, name: &str, started: &Instant) {
     crate::trim_heap();
@@ -1386,6 +1427,7 @@ enum PassName {
     GenusField,
     PollenField,
     Graph,
+    PollenEdges,
     ChunksStranded,
 }
 
@@ -1400,6 +1442,7 @@ impl PassName {
         PassName::GenusField,
         PassName::PollenField,
         PassName::Graph,
+        PassName::PollenEdges,
         PassName::ChunksStranded,
     ];
 
@@ -1414,6 +1457,7 @@ impl PassName {
             PassName::GenusField => "genus-field",
             PassName::PollenField => "pollen-field",
             PassName::Graph => "graph",
+            PassName::PollenEdges => "pollen-edges",
             PassName::ChunksStranded => "chunks-stranded",
         }
     }
@@ -1605,6 +1649,21 @@ fn handoffs(plan: &Plan, cities: &[(&City, &PlanCity)], selection: &Selection) -
         }
     }
     for (city, _) in cities {
+        let id = Some(city.id.as_str());
+        if selection.handoff(PassName::PollenEdges, PassName::Graph, id) {
+            wanted.push((
+                PassName::PollenEdges,
+                PassName::Graph,
+                plan.routing.join(format!("{}.bin", city.id)),
+            ));
+        }
+        if selection.handoff(PassName::PollenEdges, PassName::PollenField, id) {
+            wanted.push((
+                PassName::PollenEdges,
+                PassName::PollenField,
+                ledger_file(&plan.pollen_field_tiles, &city.id),
+            ));
+        }
         if selection.handoff(PassName::ChunksStranded, PassName::Graph, Some(&city.id)) {
             wanted.push((
                 PassName::ChunksStranded,
@@ -2150,8 +2209,44 @@ pub fn run(
         stranded.insert(&city.id, ways);
     }
 
+    stage(10, "pollen-edges", &started);
+    for (index, (city, _)) in cities.iter().enumerate() {
+        let pollen_field = upstream(
+            selection,
+            PassName::PollenField,
+            Some(&city.id),
+            &pollen_field_passes[index],
+        )?;
+        let graph = upstream(
+            selection,
+            PassName::Graph,
+            Some(&city.id),
+            &graph_passes[index],
+        )?;
+        let pass = pollen_edges_pass(
+            &plan,
+            city,
+            stamps.pollen_edges(city, &pollen_field, &graph)?,
+        );
+        let verdict = selection.verdict(PassName::PollenEdges, Some(&city.id), pass.is_fresh());
+        if verdict.runs() {
+            pass.restart()?;
+            pollen_edges::run(
+                &pollen_edges::Args {
+                    graph: plan.routing.join(format!("{}.bin", city.id)),
+                    tiles: plan.pollen_field_tiles.clone(),
+                    out: pollen_edges_root(&plan),
+                },
+                city,
+            )?;
+            pass.record()?;
+        } else {
+            verdict.announce(Some(&city.id));
+        }
+    }
+
     // Re-cut with the graph's stranded set; only the trailing bitmap changes.
-    stage(10, "chunks (stranded)", &started);
+    stage(11, "chunks (stranded)", &started);
     for (index, (city, _)) in cities.iter().enumerate() {
         // A city without paths has no stranded bits, so pass 1's bytes stand.
         if city.paths.is_none() {

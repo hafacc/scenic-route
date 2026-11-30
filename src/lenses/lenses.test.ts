@@ -4,6 +4,7 @@ import { SHED_COLOR, TREE_COVER_COLOR } from "../overlays/colors";
 import { isOverlayId } from "../overlays/registry";
 import type { RouteWeights } from "../routing/cost";
 import { FACTORS, type FactorKey } from "../routing/factors";
+import { GENUS_HEX } from "../tree-cover/genus";
 import { LENS_ICONS } from "./icons";
 import {
   ALL_FACTORS,
@@ -96,6 +97,13 @@ test("each lens spends what the table says it spends", () => {
     transit: 3,
   });
   expect(weights.rain).toEqual({ shelter: 1, bridge: 1 });
+  expect(weights.pollen).toEqual({
+    pollen: 5,
+    bridge: 1,
+    highway: 3,
+    industrial: 5,
+    transit: 3,
+  });
   expect(weights.historic).toEqual({
     landmark: 1,
     art: 0.9,
@@ -207,6 +215,7 @@ test("a graph with nothing baked answers only the factors every city bakes", () 
     ferry: false,
     transit: false,
     familiar: false,
+    pollen: false,
   });
   const loaded = graphFactors({
     maxLandmark: 0.4,
@@ -228,26 +237,68 @@ test("a graph with nothing baked answers only the factors every city bakes", () 
   expect(loaded.transit).toBe(true);
 });
 
+// Mid-May, when every city has trees in flower, and late August, when none does.
+const FLOWERING = new Date(2027, 4, 5);
+const BARE = new Date(2027, 7, 20);
+
 test("a city offers the lenses its layers can answer, with the layers it has", () => {
-  const nyc = lensesForCity(cityNamed("nyc"));
+  const nyc = lensesForCity(cityNamed("nyc"), FLOWERING);
   expect(nyc.map((lens) => lens.id)).toEqual(LENSES.map((lens) => lens.id));
 
   // No commercial or scaffolding data outside New York; Rain still routes on the canopy.
-  const bay = lensesForCity(cityNamed("sf"));
+  const bay = lensesForCity(cityNamed("sf"), FLOWERING);
   expect(bay.map((lens) => lens.id)).toEqual([
     "naturalist",
     "rain",
     "historic",
+    "pollen",
   ]);
   expect(bay[1].overlays).toEqual(["treecover"]);
-  const stl = lensesForCity(cityNamed("stl"));
+  const stl = lensesForCity(cityNamed("stl"), FLOWERING);
   expect(stl.map((lens) => lens.id)).toEqual([
     "naturalist",
     "rain",
     "historic",
+    "pollen",
   ]);
   expect(stl[2].overlays).toEqual(["historic", "landmarks", "art"]);
   expect(nyc[1].overlays).toEqual(["treecover", "scaffolding"]);
+});
+
+test("the Pollen lens shows only while something is in flower, and only where pollen is mapped", () => {
+  for (const id of ["nyc", "sf", "stl"]) {
+    const ids = (date: Date): string[] =>
+      lensesForCity(cityNamed(id), date).map((lens) => lens.id);
+    expect(ids(FLOWERING)).toContain("pollen");
+    expect(ids(BARE)).not.toContain("pollen");
+  }
+  const unmapped = {
+    ...cityNamed("nyc"),
+    overlays: cityNamed("nyc").overlays.filter(
+      (overlay) => overlay !== "pollen",
+    ),
+  } as City;
+  expect(
+    lensesForCity(unmapped, FLOWERING).map((lens) => lens.id),
+  ).not.toContain("pollen");
+  // A stored choice out of season falls back to the city's first lens.
+  expect(lensForCity(cityNamed("nyc"), "pollen", BARE).id).toBe("naturalist");
+});
+
+// The pollen layer is a key to which tree, so a route in one of its hues would read as a tree.
+test("no Pollen route color is near a genus hue", () => {
+  const channels = (hex: string): number[] =>
+    [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  const apart = (left: string, right: string): number =>
+    Math.hypot(
+      ...channels(left).map((value, at) => value - channels(right)[at]),
+    );
+  const pollen = LENSES.find((lens) => lens.id === "pollen");
+  for (const route of pollen?.palette ?? []) {
+    for (const genus of GENUS_HEX) {
+      expect(apart(route, genus), `${route} on ${genus}`).toBeGreaterThan(60);
+    }
+  }
 });
 
 test("every lens has a glyph to draw its chip with", () => {
@@ -298,14 +349,14 @@ test("the transit layers follow every lens's own, in each city that has them", (
 
 test("a lens draws its own layers until hidden, and the transit ones only once asked", () => {
   const nyc = cityNamed("nyc");
-  for (const lens of lensesForCity(nyc)) {
+  for (const lens of lensesForCity(nyc, FLOWERING)) {
     expect(shownLensOverlays(nyc, lens, [], [])).toEqual([...lens.overlays]);
     expect(shownLensOverlays(nyc, lens, [], ["subway"])).toEqual([
       ...lens.overlays,
       "subway",
     ]);
   }
-  const historic = lensForCity(nyc, "historic");
+  const historic = lensForCity(nyc, "historic", FLOWERING);
   expect(
     shownLensOverlays(nyc, historic, ["legacy"], ["subway", "ferries"]),
   ).toEqual(["historic", "landmarks", "art", "ferries", "subway"]);

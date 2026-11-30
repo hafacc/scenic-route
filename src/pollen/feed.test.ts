@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PollenSlot } from "./calendar";
-import { type PollenFeed, seasonsFor } from "./feed";
+import { fetchPollenFeed, type PollenFeed, seasonsFor } from "./feed";
 
 const OAK: PollenSlot = {
   slot: 7,
@@ -32,4 +32,23 @@ test("without a feed, or a key it lacks, the typical dates stand", () => {
   expect(seasonsFor(FEED, 2027)({ ...OAK, key: "Acer" })).toEqual([
     112, 130, 153,
   ]);
+});
+
+test("a failed read is forgotten, so the next call reads again", async () => {
+  const realFetch = globalThis.fetch;
+  let reads = 0;
+  globalThis.fetch = (async () => {
+    reads += 1;
+    return reads === 1
+      ? new Response(null, { status: 503 })
+      : Response.json(FEED);
+  }) as typeof fetch;
+  try {
+    expect(await fetchPollenFeed("nyc")).toBeNull();
+    expect(await fetchPollenFeed("nyc")).toEqual(FEED);
+    expect(await fetchPollenFeed("nyc")).toEqual(FEED);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  expect(reads).toBe(2);
 });

@@ -9,6 +9,7 @@ import {
   stopIndexOf,
   transitForward,
 } from "./graph";
+import { pollenAttrOf } from "./pollen";
 import { shedShade } from "./sheds";
 import {
   edgeGrade,
@@ -108,6 +109,9 @@ export const MAX_SHADE_WEIGHT = 1;
 export const DEFAULT_SHADE_WEIGHT = 0;
 export const MAX_SHELTER_WEIGHT = 1;
 export const DEFAULT_SHELTER_WEIGHT = 0;
+// Five like industrial, so the slider can walk a long way round a street of planes in flower.
+export const MAX_POLLEN_WEIGHT = 5;
+export const DEFAULT_POLLEN_WEIGHT = 0;
 // Signed like shade; FAMILIAR_REACH in ./familiar.ts keeps the multiplier between 0.5 and 1.5.
 export const MAX_FAMILIAR_WEIGHT = 1;
 export const DEFAULT_FAMILIAR_WEIGHT = 0;
@@ -159,6 +163,7 @@ export const PENALTY_KEYS = [
   "highway",
   "hill",
   "industrial",
+  "pollen",
   "transit",
 ] as const;
 
@@ -194,6 +199,8 @@ export interface RouteWeights {
   shade: number; // signed sun/shade preference in [-1, 1]; positive prefers sun, negative shade
   shelter: number; // preference for cover overhead in the rain: decks and canopy
   familiar: number; // signed in [-1, 1]; positive prefers streets this device saw you walk, negative new ones
+  // The day's tree pollen along the edge, from the trees the map's legend has switched on.
+  pollen: number;
   transit: number;
   allowFerries: boolean;
   // Not a reader's switch: the planner turns it off so a no-ride lens still offers the walk.
@@ -297,6 +304,8 @@ export function edgeMultiplier(
     1 - weights.shade * shadeAttrOf(graph, edge, elapsedSeconds, shaded);
   const shelter = 1 - weights.shelter * shelterAttrOf(graph, edge, shed);
   const familiar = 1 - weights.familiar * familiarAttrOf(graph, edge);
+  const pollen =
+    1 + weights.pollen * pollenAttrOf(graph.pollen, edge, elapsedSeconds);
   const scenic =
     tree *
     landmark *
@@ -309,7 +318,8 @@ export function edgeMultiplier(
     bridge *
     shade *
     shelter *
-    familiar;
+    familiar *
+    pollen;
   if (weights.allowSheds) {
     return scenic;
   } else {

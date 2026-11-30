@@ -1587,6 +1587,22 @@ pollen file, the land and the canopy. Its log prints the
 percentiles of each slot's nonzero z14 bytes and the share at 255; if more than 0.5% of a city's
 emitting pixels clipped, `FULL_DENSITY` would be doubled on both sides.
 
+### Pollen per edge (`pollen-edges`, also `bun run build-tiles:pollen`)
+
+`public/routing/pollen/<id>/index.json` (`{ version: 1, edgeCount, rows: 1, full, maxByte[12] }`)
+and one `<slot>.bin.gz` per slot that is nonzero anywhere: a 12-byte header (`PLNE`, `u16` version 1,
+`u8` slot, `u8` rows, `u32` edge count) then one byte per graph edge in the tiles' square-root code.
+`crates/tiler/src/pollen_edges.rs` reads `public/routing/<id>.bin` (GRPH v13) itself, without
+`graph.rs`, rebuilds each walking edge's polyline, samples it every 5 m with bilinear reads of the
+z14 pollen mosaic's linear values (one layer of three slots at a time) and stores the mean; rides,
+ferries and tunnels are 0. It fails if more than 0.1% of straight walking edges rebuild to a length
+off by over 2%; shaped edges are only logged, since a sidewalk's stored geometry is its street's line
+and about 4% of NYC's differ from the baked length (the client's decoder rebuilds the same). The
+pass writes plain `.bin`; `scripts/gzip-pollen-edges.ts` gzips them, and `build-tiles:pollen`,
+`dev` and `data-units` run it. Its stamp folds the `pollen-field` and `graph` stamps. The client
+(`src/routing/pollen.ts`) fetches only the slots in flower and switched on, sums them with the
+map's formula and charges `1 + w · min(1, total / 0.5)` per meter.
+
 ### Building one pass: `--only` and `--force`
 
 ```sh
@@ -1598,7 +1614,7 @@ bun run build-tiles:half -- --only graph:nyc --force
 
 `--only` names the passes this build may run, comma-separated, each optionally narrowed to one city
 as `<pass>:<city>`. The names are `chunks`, `commercial`, `caster-chunks`, `shade`,
-`elevation`, `canopy`, `genus-field`, `pollen-field`, `graph` and `chunks-stranded`; every one is stamped one city at
+`elevation`, `canopy`, `genus-field`, `pollen-field`, `graph`, `pollen-edges` and `chunks-stranded`; every one is stamped one city at
 a time, so any of them can be narrowed to a city, and a pass name or a city id nothing answers to is
 rejected rather than quietly ignored. `--force` runs the selected passes whether or not their stamps
 hold. With no `--only` that is all nine, which is a build from scratch.

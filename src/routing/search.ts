@@ -40,6 +40,7 @@ import {
   type TransitRoute,
 } from "./graph";
 import { NodeHeap } from "./node-heap";
+import { pollenAttrOf } from "./pollen";
 import { haversineMeters, type Snap } from "./snap";
 
 // The crossing wait is charged and a ferry boarded at this node.
@@ -93,6 +94,7 @@ export interface RouteFactors {
   bridge: number; // the share of the walk that crosses open water on a bridge deck
   shelter: number; // what is overhead in the rain: the decked share plus the crowns over the rest
   ferry: number; // the share of the trip spent on the boat itself, the pier wait excluded
+  pollen: number; // the walk's pollen charge, as the cost multiplier prices it
 }
 
 // Attribute-seconds as the cost multiplier prices them, where the chip reads otherwise or not at all.
@@ -383,6 +385,7 @@ function reconstruct(
     bridge: 0,
     shelter: 0,
     ferry: 0,
+    pollen: 0,
   };
   const priced: PricedSeconds = { shade: 0, hill: 0, familiar: 0 };
   for (const step of steps) {
@@ -455,6 +458,7 @@ function reconstruct(
       sums.industrial += (graph.edgeIndustrial[edge] / 255) * seconds;
       sums.historic += (graph.edgeHistoric[edge] / 255) * seconds;
       sums.bridge += (graph.edgeBridge[edge] / 255) * seconds;
+      sums.pollen += pollenAttrOf(graph.pollen, edge, elapsedSeconds) * seconds;
       familiarSeconds += ((graph.familiar?.edges[edge] ?? 0) / 255) * seconds;
       const shed = edgeShed(graph, edge);
       shedSeconds += shed * seconds;
@@ -504,6 +508,7 @@ function reconstruct(
       bridge: share(factorSeconds.bridge),
       shelter: share(factorSeconds.shelter),
       ferry: share(factorSeconds.ferry),
+      pollen: share(factorSeconds.pollen),
     },
     familiar: share(familiarSeconds),
     sheds: share(shedSeconds),

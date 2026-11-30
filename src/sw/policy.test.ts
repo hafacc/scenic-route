@@ -273,6 +273,8 @@ test("one city's graph and one shade bin are units apart from the rest", () => {
   expect(unitOf("tiles/pollen-field/2/14/4825/6162.webp")).toBe(
     "tiles/pollen-field/2",
   );
+  expect(unitOf("routing/pollen/nyc/7.bin.gz")).toBe("routing/pollen/nyc");
+  expect(unitOf("routing/pollen/nyc/index.json")).toBe("routing/pollen/nyc");
 });
 
 const UNITS = {

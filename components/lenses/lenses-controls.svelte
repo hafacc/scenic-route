@@ -8,12 +8,15 @@ import {
   type Toggles,
 } from "../../src/lenses/lenses";
 import { EXPLORER_PAGE } from "../../src/pages";
+import { loadPollenFeed } from "../../src/pollen/feed";
+import { getPollenOff } from "../../src/pollen/filter";
 import { encodeLenses, encodeView, shareUrl } from "../../src/url-state";
 import ShellToolbar from "../shell-toolbar.svelte";
 import type { ShellDeck } from "../shell-types";
 import UrlSync from "../url-sync.svelte";
 import LensBar from "./lens-bar.svelte";
 import { expand, type LensesState } from "./lenses-state";
+import { useLensDay } from "./use-lens-day.svelte";
 
 interface Props {
   shell: ShellDeck;
@@ -26,8 +29,13 @@ const FLOATING_BAR =
 const { shell, deck }: Props = $props();
 
 const city = $derived(shell.city);
-const lenses = $derived(lensesForCity(city));
-const lens = $derived(lensForCity(city, deck.lensId));
+const lensDay = useLensDay();
+// Read here so a seasonal lens follows this year's dates, not only the typical ones.
+$effect(() => {
+  loadPollenFeed(city.id);
+});
+const lenses = $derived(lensesForCity(city, lensDay.current));
+const lens = $derived(lensForCity(city, deck.lensId, lensDay.current));
 
 const color = $derived(lens.color);
 // Both are restored on unmount, so Explorer and the installed app keep the app's green.
@@ -98,8 +106,12 @@ function composeShareUrl(): string {
   const params = encode();
   const camera = shell.camera();
   if (camera) {
-    // The layers are the lens's, so the link names the lens rather than listing them.
-    for (const [key, value] of encodeView(camera, [], city.id)) {
+    // The layers are the lens's, so the link names the lens rather than listing them; a lens
+    // that routes on pollen carries the trees switched off, which change its route.
+    const pollen = lens.weights.pollen !== undefined ? ["pollen"] : [];
+    for (const [key, value] of encodeView(camera, pollen, city.id, [
+      ...getPollenOff(),
+    ])) {
       if (key !== "layers") {
         params.append(key, value);
       }

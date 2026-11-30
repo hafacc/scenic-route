@@ -3,6 +3,7 @@ import { pollenRenderer } from "../tiles/pollen";
 import {
   bloomState,
   dayOfYear,
+  inFlower,
   type PollenSlot,
   type PollenTable,
   phase,
@@ -140,4 +141,10 @@ test("every city's manifest table is in flowering order with eleven slots", () =
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ]);
   }
+});
+
+test("a day is in flower while any source is, switched off or not", () => {
+  expect(inFlower(TABLE, typical, 98)).toBe(true);
+  expect(inFlower(TABLE, typical, 210)).toBe(true);
+  expect(inFlower(TABLE, typical, 300)).toBe(false);
 });

@@ -72,6 +72,7 @@ const weights = (hill: number): RouteWeights =>
     hill,
     commercial: 0,
     industrial: 0,
+    pollen: 0,
     historic: 0,
     bridge: 0,
     shade: 0,

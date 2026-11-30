@@ -367,6 +367,7 @@ const NO_FACTORS: RouteFactors = {
   bridge: 0,
   shelter: 0,
   ferry: 0,
+  pollen: 0,
 };
 
 const priced = (
