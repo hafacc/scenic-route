@@ -4,6 +4,7 @@ import {
   FULL_DENSITY,
   LAYERS,
 } from "../pollen/scale";
+import { tailWeight } from "../pollen/wind";
 import { GENUS_COLORS } from "../tree-cover/genus";
 import { assemble, type Cut, cutFor } from "./magnify";
 import type { PollenParams, TileCoords } from "./protocol";
@@ -16,6 +17,11 @@ const TILE_SIZE = 256;
 // The opacity a full-strength pixel reaches, above the canopy ramp's so the hues carry.
 const LIGHT_ALPHA = 0.85;
 const DARK_ALPHA = 0.8;
+// The tail reaches 300 m upwind; under z12 that is a few pixels and it is skipped.
+const TAIL_METERS = 300;
+const TAIL_MIN_ZOOM = 12;
+const MAX_MARGIN = 48;
+const EARTH_CIRCUMFERENCE = 40075016.686;
 const SAMPLERS = ["data0", "data1", "data2", "data3"] as const;
 
 // Linear light, so the shader's blend of two hues doesn't darken between them.
@@ -46,6 +52,8 @@ uniform vec4 levels[3]; // per slot: state × on, slot 11 its weighted mix
 uniform vec3 slotPalette[12]; // linear light
 uniform bool dark;
 uniform float maxAlpha;
+uniform vec2 upwind; // source pixels per meter toward where the wind comes from; x east, y down
+uniform float tail; // the speed weight, 0 for no tail
 out vec4 color;
 
 const float FULL_DENSITY = ${FULL_DENSITY.toFixed(4)};
@@ -59,6 +67,25 @@ const float DEEP_DARK = 1.15;
 
 bool has(int unit) { return (present & (1u << uint(unit))) != 0u; }
 
+// Eight taps upwind (m), each weighted exp(-d / 100 m) times its spacing in units of that 100 m.
+const float TAP_METERS[8] = float[8](15.0, 35.0, 60.0, 90.0, 125.0, 165.0, 215.0, 270.0);
+const float TAP_SPACING[8] = float[8](17.5, 22.5, 27.5, 32.5, 37.5, 45.0, 52.5, 42.5);
+const float DECAY_METERS = 100.0;
+// The plume widens about 20 degrees either side.
+const float FAN_COS = 0.9396926;
+const float FAN_SIN = 0.3420201;
+
+// Each slot's linear value, before its full scale, at a point of the patch.
+mat3x4 linear(vec2 uv) {
+  vec3 s0 = has(0) ? texture(data0, uv).rgb : vec3(0.0);
+  vec3 s1 = has(1) ? texture(data1, uv).rgb : vec3(0.0);
+  vec3 s2 = has(2) ? texture(data2, uv).rgb : vec3(0.0);
+  vec3 s3 = has(3) ? texture(data3, uv).rgb : vec3(0.0);
+  // Matrices, not float[12]: ANGLE fills a local array with a bare float[12](...), which Mali rejects.
+  mat3x4 root = mat3x4(vec4(s0, s1.r), vec4(s1.gb, s2.rg), vec4(s2.b, s3));
+  return matrixCompMult(root, root); // baked square-rooted
+}
+
 vec3 shade(vec3 hue, float level) {
   vec3 sparse = mix(hue, vec3(dark ? 0.12 : 1.0), PALE);
   vec3 dense = hue * (dark ? DEEP_DARK : DEEP_LIGHT);
@@ -68,18 +95,29 @@ vec3 shade(vec3 hue, float level) {
 void main() {
   vec2 at = vec2(gl_FragCoord.x, float(size) - gl_FragCoord.y) / ratio;
   vec2 uv = (margin + at / sourceScale) / patchSize;
-  vec3 s0 = has(0) ? texture(data0, uv).rgb : vec3(0.0);
-  vec3 s1 = has(1) ? texture(data1, uv).rgb : vec3(0.0);
-  vec3 s2 = has(2) ? texture(data2, uv).rgb : vec3(0.0);
-  vec3 s3 = has(3) ? texture(data3, uv).rgb : vec3(0.0);
-  // Matrices, not float[12]: ANGLE fills a local array with a bare float[12](...), which Mali rejects.
-  mat3x4 root = mat3x4(vec4(s0, s1.r), vec4(s1.gb, s2.rg), vec4(s2.b, s3));
+  mat3x4 value = linear(uv);
+  if (tail > 0.0) {
+    vec2 left = mat2(FAN_COS, FAN_SIN, -FAN_SIN, FAN_COS) * upwind;
+    vec2 right = mat2(FAN_COS, -FAN_SIN, FAN_SIN, FAN_COS) * upwind;
+    mat3x4 gathered = mat3x4(0.0);
+    float carried = 0.0;
+    for (int tap = 0; tap < 8; tap++) {
+      float meters = TAP_METERS[tap];
+      float weight = exp(-meters / DECAY_METERS) * TAP_SPACING[tap] / DECAY_METERS;
+      float reach = meters / patchSize;
+      mat3x4 fan = linear(uv + upwind * reach) + linear(uv + left * reach) +
+        linear(uv + right * reach);
+      gathered += fan * (weight / 3.0);
+      carried += weight;
+    }
+    // What the wind carries in, it carries away: the core gives up the share its taps gather.
+    value = value * (1.0 - carried * tail) + gathered * tail;
+  }
   mat3x4 level = mat3x4(0.0);
   float total = 0.0;
   for (int id = 0; id < 12; id++) {
     float full = id == 11 ? FULL_COVER : FULL_DENSITY;
-    float value = root[id / 4][id % 4];
-    level[id / 4][id % 4] = value * value * full * levels[id / 4][id % 4]; // baked square-rooted
+    level[id / 4][id % 4] = value[id / 4][id % 4] * full * levels[id / 4][id % 4];
     total += level[id / 4][id % 4];
   }
   if (total <= 0.0) {
@@ -113,6 +151,8 @@ const UNIFORMS = [
   "slotPalette",
   "dark",
   "maxAlpha",
+  "upwind",
+  "tail",
 ] as const;
 
 // Thrown for the layers menu to report, and logged, since a tile error reaches no console.
@@ -231,7 +271,12 @@ class Painter {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, patch);
   }
 
-  paint(cut: Cut, ratio: number, params: PollenParams): void {
+  paint(
+    cut: Cut,
+    pixelsPerMeter: number,
+    ratio: number,
+    params: PollenParams,
+  ): void {
     const { gl, size, uniforms } = this;
     gl.useProgram(this.program);
     gl.uniform1ui(uniforms.present, this.present);
@@ -250,6 +295,15 @@ class Painter {
       uniforms.maxAlpha,
       themeName() === "dark" ? DARK_ALPHA : LIGHT_ALPHA,
     );
+    const { wind } = params;
+    const weight = wind && cut.margin > 0 ? tailWeight(wind.speed) : 0;
+    const bearing = ((wind?.fromDeg ?? 0) * Math.PI) / 180;
+    gl.uniform2f(
+      uniforms.upwind,
+      Math.sin(bearing) * pixelsPerMeter,
+      -Math.cos(bearing) * pixelsPerMeter,
+    );
+    gl.uniform1f(uniforms.tail, weight);
     gl.viewport(0, 0, size, size);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -272,7 +326,30 @@ function painterFor(size: number): Painter {
 
 interface Sources {
   cut: Cut;
+  pixelsPerMeter: number; // source pixels per meter on the ground at the tile
   patches: (OffscreenCanvas | null)[]; // by packed layer
+}
+
+// Source pixels per meter at the tile's middle latitude, in the zoom its source tiles are cut from.
+function sourcePixelsPerMeter(
+  maxNativeZoom: number,
+  coords: TileCoords,
+): number {
+  const sourceZoom = Math.min(coords.z, maxNativeZoom);
+  const rows = 2 ** coords.z;
+  const latitude = Math.atan(
+    Math.sinh(Math.PI * (1 - (2 * (coords.y + 0.5)) / rows)),
+  );
+  const metersPerPixel =
+    (EARTH_CIRCUMFERENCE * Math.cos(latitude)) / (TILE_SIZE * 2 ** sourceZoom);
+  return 1 / metersPerPixel;
+}
+
+// The tail's reach in source pixels from z12 up, whatever the hour's wind, so a new hour only repaints.
+function tailMargin(coords: TileCoords, pixelsPerMeter: number): number {
+  return coords.z < TAIL_MIN_ZOOM
+    ? 0
+    : Math.min(MAX_MARGIN, Math.ceil(TAIL_METERS * pixelsPerMeter));
 }
 
 // Only the layers holding a slot in flower; none at all draws nothing and fetches nothing.
@@ -283,7 +360,8 @@ async function load(
   if (layers.length === 0) {
     return null;
   }
-  const cut = cutFor(maxNativeZoom, coords, 0);
+  const pixelsPerMeter = sourcePixelsPerMeter(maxNativeZoom, coords);
+  const cut = cutFor(maxNativeZoom, coords, tailMargin(coords, pixelsPerMeter));
   const patches: (OffscreenCanvas | null)[] = Array.from(
     { length: LAYERS },
     () => null,
@@ -301,7 +379,9 @@ async function load(
       patches[layer] = patch;
     }),
   );
-  return patches.some((patch) => patch !== null) ? { cut, patches } : null;
+  return patches.some((patch) => patch !== null)
+    ? { cut, pixelsPerMeter, patches }
+    : null;
 }
 
 export const pollenRenderer: TileRenderer<PollenParams, Sources | null> = {
@@ -318,7 +398,7 @@ export const pollenRenderer: TileRenderer<PollenParams, Sources | null> = {
         painted.upload(unit, patch);
       }
     }
-    painted.paint(sources.cut, ratio, params);
+    painted.paint(sources.cut, sources.pixelsPerMeter, ratio, params);
     // A context lost mid-tile makes `paint` a silent no-op, and Leaflet never re-requests a drawn tile.
     if (painted.lost) {
       throw new Error("pollen shader: the graphics context was lost mid-tile");

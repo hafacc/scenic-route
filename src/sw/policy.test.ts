@@ -12,6 +12,8 @@ import {
   outdated,
   pageFor,
   staleFeeds,
+  storedIsFresh,
+  WEATHER_FRESH_MS,
 } from "./policy";
 
 // Paths are filed relative to the worker's scope, which in production is the origin root.
@@ -216,6 +218,42 @@ test("a basemap tile somewhere else is not cached at all", () => {
   }
 });
 
+test("the wind forecast is kept with the routing data, under its URL without a query", () => {
+  expect(
+    fileRequest("https://api.weather.gov/gridpoints/OKX/33,35?x=1", SCOPE),
+  ).toEqual({
+    path: "gridpoints/OKX/33,35",
+    store: "routing",
+    fresh: false,
+    cacheKey: "https://api.weather.gov/gridpoints/OKX/33,35",
+    freshForMs: WEATHER_FRESH_MS,
+  });
+  expect(
+    fileRequest("https://api.weather.gov/points/40.7306,-73.9866", SCOPE)
+      ?.store,
+  ).toBe("routing");
+});
+
+test("any other third-party host is left alone", () => {
+  for (const url of [
+    "https://example.com/forecast.json",
+    "https://api.weather.gov.example.com/gridpoints/OKX/33,35",
+  ]) {
+    expect(fileRequest(url, SCOPE, CITIES, DATA)).toBeNull();
+  }
+});
+
+test("a stored forecast answers alone only within the hour", () => {
+  const now = 10 * WEATHER_FRESH_MS;
+  expect(storedIsFresh(now - 59 * 60 * 1000, now, WEATHER_FRESH_MS)).toBe(true);
+  expect(storedIsFresh(now - WEATHER_FRESH_MS, now, WEATHER_FRESH_MS)).toBe(
+    false,
+  );
+  expect(storedIsFresh(null, now, WEATHER_FRESH_MS)).toBe(false);
+  // A clock set back can't make a copy fresh for longer than an hour.
+  expect(storedIsFresh(now + 1000, now, WEATHER_FRESH_MS)).toBe(false);
+});
+
 test("a low-zoom tile that merely covers a city is kept", () => {
   expect(coversACity("tiles/v4/0/0/0.mvt", CITIES)).toBe(true);
   expect(coversACity("tiles/v4/4/4/6.mvt", CITIES)).toBe(true); // eastern US
@@ -309,6 +347,7 @@ test("feeds, the pointer, the basemap and the worker's markers outlive a deploy"
     at("2222", "search/nyc.bin.gz"),
     `${DATA}live/feeds.json`,
     "https://api.protomaps.com/tiles/v4/15/9649/12315.mvt",
+    "https://api.weather.gov/gridpoints/OKX/33,35",
     `${SCOPE}__sw/shade-season/nyc`,
   ]) {
     expect(outdated(url, SCOPE, DATA, {})).toBe(false);
@@ -624,4 +663,35 @@ test("a store that cannot be read does not cost the network's answer", async () 
     keep,
   );
   expect(await served.text()).toBe("new");
+});
+
+test("a 404 passes through over the stored copy only when the caller asks", async () => {
+  const gone = async () => new Response(null, { status: 404 });
+  const failing = async (): Promise<Response> => {
+    throw new TypeError("offline");
+  };
+  const masked = scriptCache(new Response("old"));
+  expect(
+    await (
+      await freshThenStored(SCRIPT, gone, masked.cache, masked.keep)
+    ).text(),
+  ).toBe("old");
+  const passed = scriptCache(new Response("old"));
+  const served = await freshThenStored(
+    SCRIPT,
+    gone,
+    passed.cache,
+    passed.keep,
+    { goneWins: true },
+  );
+  expect(served.status).toBe(404);
+  const offline = scriptCache(new Response("old"));
+  const fallback = await freshThenStored(
+    SCRIPT,
+    failing,
+    offline.cache,
+    offline.keep,
+    { goneWins: true },
+  );
+  expect(await fallback.text()).toBe("old");
 });

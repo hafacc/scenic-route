@@ -47,6 +47,13 @@ export function coversACity(
   );
 }
 
+// The wind forecast the pollen layer reads; kept so the tail still draws offline.
+const WEATHER_HOST = "api.weather.gov";
+/** A stored forecast younger than this answers without asking the network. */
+export const WEATHER_FRESH_MS = 60 * 60 * 1000;
+/** The header a stored forecast carries its storing time in. */
+export const STORED_AT = "x-scenic-stored-at";
+
 // Read once into memory, so their read times never move and LRU would evict them first.
 const KEPT_DIRS = [
   "routing/",
@@ -83,6 +90,8 @@ export interface Filed {
   cacheKey?: string;
   // The unit hash a data URL names.
   hash?: string;
+  // A stored copy younger than this many milliseconds answers alone; older, the network goes first.
+  freshForMs?: number;
 }
 
 // The pointer the feeds are found through, under the data root.
@@ -128,6 +137,16 @@ export function fileRequest(
           cacheKey: `${target.origin}/${path}`,
         }
       : null;
+  }
+  if (target.host === WEATHER_HOST) {
+    const path = target.pathname.replace(/^\//, "");
+    return {
+      path,
+      store: "routing",
+      fresh: false,
+      cacheKey: `${target.origin}/${path}`,
+      freshForMs: WEATHER_FRESH_MS,
+    };
   }
   const data = dataKey(url, dataRoot);
   if (data) {
@@ -189,8 +208,12 @@ export function outdated(
     );
   }
   const target = new URL(url);
-  // The size cap ages basemap tiles out; no deploy changes them.
-  if (isPointer(target, dataRoot) || target.host === BASEMAP_HOST) {
+  // The size cap ages basemap tiles and forecasts out; no deploy changes them.
+  if (
+    isPointer(target, dataRoot) ||
+    target.host === BASEMAP_HOST ||
+    target.host === WEATHER_HOST
+  ) {
     return false;
   }
   const root = new URL(scope);
@@ -225,6 +248,17 @@ export function staleFeeds(
   });
 }
 
+/** Whether a copy stored at `storedAt` (ms, or null when unknown) may answer without the network. */
+export function storedIsFresh(
+  storedAt: number | null,
+  nowMs: number,
+  freshForMs: number,
+): boolean {
+  return (
+    storedAt !== null && nowMs - storedAt >= 0 && nowMs - storedAt < freshForMs
+  );
+}
+
 // Past half the cache, deleting it whole beats a delete per entry.
 export function dropsMost(doomed: number, total: number): boolean {
   return doomed > 0 && doomed * 2 > total;
@@ -248,6 +282,8 @@ export const NETWORK_WAIT_MS = 3000;
 
 interface FreshOptions {
   limitMs?: number;
+  // A 404 reaches the page rather than the stored copy, for a caller that looks the URL up again.
+  goneWins?: boolean;
 }
 
 // Network first, keeping a copy; the copy answers offline, on a stalled network, or once a deploy has taken the hashed file away.
@@ -256,7 +292,7 @@ export async function freshThenStored(
   load: (request: Request) => Promise<Response>,
   cache: ScriptCache,
   keep: (stored: Promise<void>) => void,
-  { limitMs = NETWORK_WAIT_MS }: FreshOptions = {},
+  { limitMs = NETWORK_WAIT_MS, goneWins = false }: FreshOptions = {},
 ): Promise<Response> {
   // Settled either way, so a rejection during the cache lookup is not unhandled.
   const network = load(request).then(
@@ -279,7 +315,7 @@ export async function freshThenStored(
     keep(cache.put(request, response.clone()));
     return response;
   }
-  if (stored) {
+  if (stored && !(goneWins && response?.status === 404)) {
     return stored;
   } else if (response) {
     return response;
