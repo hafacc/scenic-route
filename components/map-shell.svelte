@@ -15,8 +15,7 @@ import {
   createPin,
   deletePin,
   flushPendingFeedback,
-  refreshClaims,
-  signOutUser,
+  signOutNonAdmin,
   updatePin,
   watchAuth,
   watchPins,
@@ -72,10 +71,6 @@ import {
   setSearchCenter,
   warmNameIndex,
 } from "../src/search/name-search";
-import {
-  startSettingsSync,
-  stopSettingsSync,
-} from "../src/settings/sync-session";
 import { sharedDestinationText, withoutShareParams } from "../src/share-target";
 import {
   type Camera,
@@ -130,7 +125,6 @@ import type {
   ShellDeck,
   SolveReply,
 } from "./shell-types";
-import SignInDialog from "./sign-in-dialog.svelte";
 import { useHashFlag, useHashSection } from "./use-hash-flag.svelte";
 import { useStandalone } from "./use-install.svelte";
 import { useSettings } from "./use-settings.svelte";
@@ -172,12 +166,10 @@ let userLocation = $state.raw<{
   lng: number;
 } | null>(null);
 let logging = $state.raw<boolean>(false);
-let refreshing = $state.raw<boolean>(false);
 let following = $state.raw<boolean>(true);
 // Follows the map center, so panning to another city switches to it.
 let city = $state.raw<City>(DEFAULT_CITY);
 provideCity(() => city);
-let signingIn = $state.raw<boolean>(false);
 const about = useHashFlag("about");
 const settings = useHashSection("settings");
 let locationError = $state.raw<"denied" | "unavailable" | null>(null);
@@ -295,8 +287,17 @@ onMount(() => {
   flushPendingFeedback().catch(() => {});
 });
 
+// Sessions left from when anyone could sign in to sync settings; only admins keep one now.
+let sessionChecked = false;
+
 onMount(() =>
   watchAuth((info) => {
+    if (!sessionChecked) {
+      sessionChecked = true;
+      if (info && !info.admin) {
+        signOutNonAdmin().catch(() => {});
+      }
+    }
     // onIdTokenChanged re-fires each refresh; keep the old ref when uid and admin match.
     if (!info) {
       if (auth.kind !== "signedOut") {
@@ -311,17 +312,6 @@ onMount(() =>
     }
   }),
 );
-
-// Keyed on the uid, not the auth object, which is replaced on every token refresh.
-const uid = $derived(auth.kind === "signedIn" ? auth.info.user.uid : null);
-$effect(() => {
-  if (uid === null) {
-    stopSettingsSync();
-  } else {
-    startSettingsSync(uid);
-    return stopSettingsSync;
-  }
-});
 
 // iOS copies cookies from Safari only at install, so the installed app has its own permissions.
 const locationHint = $derived(
@@ -344,6 +334,7 @@ function failLocation(error: GeolocationPositionError): void {
   }
 }
 
+const uid = $derived(auth.kind === "signedIn" ? auth.info.user.uid : null);
 const isAdmin = $derived(auth.kind === "signedIn" && auth.info.admin);
 
 $effect(() => {
@@ -361,6 +352,11 @@ $effect(() => {
   return () => {
     unsubscribe();
     pins = [];
+    // Signed out elsewhere, so an open pin editor and its draft pin can't be saved any more.
+    if (editing !== null) {
+      editing = null;
+      target = null;
+    }
   };
 });
 
@@ -1221,29 +1217,6 @@ async function handleDelete(): Promise<void> {
   }
 }
 
-function handleSignIn(): void {
-  signingIn = true;
-}
-
-function handleCloseSignIn(): void {
-  signingIn = false;
-}
-
-async function handleSignOut(): Promise<void> {
-  await signOutUser();
-  editing = null;
-  target = null;
-}
-
-async function handleRefreshClaims(): Promise<void> {
-  refreshing = true;
-  try {
-    await refreshClaims();
-  } finally {
-    refreshing = false;
-  }
-}
-
 const draft = $derived(editing?.mode === "create" ? editing.draft : null);
 
 // A failed load just omits the POI names.
@@ -1370,12 +1343,6 @@ const shell: ShellDeck = {
   get pinCount() {
     return pins.length;
   },
-  get refreshingClaims() {
-    return refreshing;
-  },
-  onSignIn: handleSignIn,
-  onSignOut: handleSignOut,
-  onRefreshClaims: handleRefreshClaims,
   onAbout: () => about.set(true),
   onSelectCity: handleSelectCity,
   onLogHere: handleLogHere,
@@ -1392,9 +1359,6 @@ const shell: ShellDeck = {
     return settings.section;
   },
   onSettings: settings.set,
-  get syncingAs() {
-    return auth.kind === "signedIn" ? auth.info.user.email : null;
-  },
   camera,
   get hashApplied() {
     return hashApplied;
@@ -1600,9 +1564,6 @@ const keysClass = $derived(
       onDelete={editing.mode === "edit" ? handleDelete : undefined}
       onCancel={handleCancel}
     />
-  {/if}
-  {#if signingIn}
-    <SignInDialog onClose={handleCloseSignIn} />
   {/if}
   {#if about.open}
     <AboutDialog onClose={() => about.set(false)} />

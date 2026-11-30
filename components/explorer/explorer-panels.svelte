@@ -128,7 +128,6 @@ const summary = $derived(
     {weights}
     {onWeight}
     {onGate}
-    syncingAs={shell.syncingAs}
     section={shell.settingsSection}
     onClose={() => shell.onSettings(null)}
   />

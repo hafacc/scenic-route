@@ -19,6 +19,7 @@
     "pull-deployed": "bun run scripts/deployed.ts",
     "start": "vite preview",
     "set-admin": "bun run scripts/set-admin.ts",
+    "delete-synced-settings": "bun run scripts/delete-synced-settings.ts",
     "key-probe": "cargo run --bin tiler -- key-probe --report .build/key-probe.json",
     "graph-inputs": "bun run scripts/write-plan.ts --key-space && cargo run --bin tiler -- graph-inputs --plan .build/key-space-plan.json --report .build/graph-inputs.json",
     "tree-data-finish": "cargo run --release --bin tiler -- ingest --params .build/ingest.json --report .build/ingest-report.json && bun run scripts/tree-data-manifest.ts",

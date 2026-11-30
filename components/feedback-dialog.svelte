@@ -13,7 +13,7 @@ interface FeedbackDialogProps {
   onClose: () => void;
 }
 
-// A draft is not a preference, so it stays on this device rather than in the synced settings.
+// A draft is not a preference, so it is kept apart from the settings.
 const DRAFT_KEY = "scenic-route:feedback-draft";
 
 // Counted like the security rule: Firestore's string size() is UTF-8 bytes, not UTF-16 units.

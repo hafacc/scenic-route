@@ -15,8 +15,9 @@ ferries — and away from highways.
 - **Drag** either endpoint on the map to nudge the route, and drop it to lock
   the new point in.
 
-Signing in as an admin adds Firebase-backed pins — drop them at your location
-and attach freeform notes.
+Admins sign in at the unlinked `/admin` page, which adds Firebase-backed pins —
+drop them at your location and attach freeform notes — and the feedback inbox.
+Settings stay on the device; there is no account for anyone else.
 
 ## Development
 
@@ -32,3 +33,7 @@ bun run export   # static export to ./out; `bun start` serves it with public/ on
 Configuration is hard-coded in `src/firebase.ts` (no env files). See
 [`firestore.rules`](./firestore.rules) for the security rules to deploy
 alongside the database. Setup instructions live in the project notes.
+
+Settings once synced to a `settings` collection for anyone signed in. Nothing
+reads it now; `bun run delete-synced-settings` deletes it (needs
+`./service-account.json`, like `bun run set-admin`). It has not been run.

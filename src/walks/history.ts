@@ -1,4 +1,4 @@
-// This device only: nothing here is synced, uploaded or put in a link (see src/settings/sync.ts).
+// This device only: nothing here is uploaded or put in a link.
 
 import {
   decayedWeight,

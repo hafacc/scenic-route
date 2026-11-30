@@ -27,13 +27,9 @@ const {
   auth={shell.auth}
   pinCount={shell.pinCount}
   city={shell.city}
-  refreshingClaims={shell.refreshingClaims}
   {otherPage}
   {clock}
   {controls}
-  onSignIn={shell.onSignIn}
-  onSignOut={shell.onSignOut}
-  onRefreshClaims={shell.onRefreshClaims}
   onAbout={shell.onAbout}
   onSettings={(section) => shell.onSettings(section ?? "")}
   onLogHere={shell.onLogHere}

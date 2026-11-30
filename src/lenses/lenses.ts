@@ -48,14 +48,6 @@ export interface Toggles {
   familiar: "familiar" | "new" | "neutral";
 }
 
-// Every switch, so a new one is synced and stamped by construction.
-export const TOGGLE_KEYS: readonly (keyof Toggles)[] = [
-  "sun",
-  "hills",
-  "ferries",
-  "familiar",
-];
-
 export const SUN_VALUES: readonly Toggles["sun"][] = [
   "sun",
   "shade",

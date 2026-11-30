@@ -5,9 +5,7 @@ import {
   mergeOrder,
   orderedOverlays,
   type Settings,
-  settings,
   settingsFrom,
-  updateSettings,
 } from "./store";
 
 const registry = ["canopy", "shade", "historic", "genus"] as OverlayId[];
@@ -204,24 +202,18 @@ test("a lens this build does not offer opens the default one", () => {
   expect(stored(undefined)).toBe(DEFAULT_LENS.id);
 });
 
-// Documents saved before the rename say `mode` and `modeLayers`, in the fields and the stamps.
+// Documents saved before the rename say `mode` and `modeLayers`.
 test("a choice stored under the old `mode` names is kept", () => {
   const { settings } = settingsFrom(
     {
       weights: {},
       mode: "rain",
       modeLayers: { historic: ["legacy"] },
-      updatedAt: { mode: 100, "modeLayers.historic": 200, coverage: 300 },
     } as unknown as Partial<Settings>,
     () => null,
   );
   expect(settings.lens).toBe("rain");
   expect(settings.lensLayers).toEqual({ historic: ["legacy"] });
-  expect(settings.updatedAt).toEqual({
-    lens: 100,
-    "lensLayers.historic": 200,
-    coverage: 300,
-  });
   expect("mode" in settings).toBe(false);
   expect("modeLayers" in settings).toBe(false);
 });
@@ -234,13 +226,11 @@ test("the current names win over the old ones beside them", () => {
       lens: "historic",
       modeLayers: { rain: ["canopy"] },
       lensLayers: { historic: ["legacy"] },
-      updatedAt: { mode: 100, lens: 400 },
     } as unknown as Partial<Settings>,
     () => null,
   );
   expect(settings.lens).toBe("historic");
   expect(settings.lensLayers).toEqual({ historic: ["legacy"] });
-  expect(settings.updatedAt).toEqual({ lens: 400 });
 });
 
 test("a switch a newer build wrote costs its own position, not the other two", () => {
@@ -279,23 +269,6 @@ test("a layer list drops an overlay and a lens this build cannot name", () => {
     () => null,
   );
   expect(settings.lensLayers).toEqual({ historic: ["legacy"] });
-});
-
-test("a lens's layer list is stamped on its own, not with the other lenses'", () => {
-  updateSettings({ lensLayers: { historic: ["legacy"] } }, 2345);
-  const { updatedAt } = settings();
-  expect(updatedAt["lensLayers.historic"]).toBe(2345);
-  expect(updatedAt["lensLayers.naturalist"]).toBeUndefined();
-  expect(updatedAt.lensLayers).toBeUndefined();
-});
-
-test("a switch is stamped on its own, not with the other two", () => {
-  const before = settings().toggles;
-  updateSettings({ toggles: { ...before, ferries: !before.ferries } }, 1234);
-  const { updatedAt } = settings();
-  expect(updatedAt["toggles.ferries"]).toBe(1234);
-  expect(updatedAt["toggles.sun"]).toBeUndefined();
-  expect(updatedAt.toggles).toBeUndefined();
 });
 
 test("a weight with no legacy key of its own still survives the document", () => {

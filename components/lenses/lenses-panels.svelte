@@ -101,7 +101,6 @@ const errorMessage = $derived(
 {#if shell.settingsSection !== null}
   <SettingsDialog
     sections={["walks", "offline"]}
-    syncingAs={shell.syncingAs}
     section={shell.settingsSection}
     onClose={() => shell.onSettings(null)}
   />
