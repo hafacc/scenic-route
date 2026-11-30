@@ -72,9 +72,25 @@ const newScratch = (): { xs: Float64Array; ys: Float64Array } => ({
 interface EdgeIndex {
   boxes: Int32Array;
   grid: BoxGrid;
+  // The most cells past its first that any box reaches east and north.
+  spanColumns: number;
+  spanRows: number;
 }
 
-const NO_INDEX: EdgeIndex = { boxes: new Int32Array(0), grid: EMPTY_GRID };
+const NO_INDEX: EdgeIndex = {
+  boxes: new Int32Array(0),
+  grid: EMPTY_GRID,
+  spanColumns: 0,
+  spanRows: 0,
+};
+
+// The cell holding a box's south-west corner, the one cell whose strokes draw it.
+function ownerCell(boxes: Int32Array, grid: BoxGrid, record: number): number {
+  const { cellSize, originX, originY, columns } = grid;
+  const column = Math.floor((boxes[record * 4] - originX) / cellSize);
+  const row = Math.floor((boxes[record * 4 + 1] - originY) / cellSize);
+  return row * columns + column;
+}
 
 async function indexEdges(
   graph: RoutingGraph,
@@ -108,14 +124,35 @@ async function indexEdges(
     boxes[record * 4 + 3] = north;
   }
   const cellSize = CELL_DEGREES / graph.scale;
-  return { boxes, grid: await buildGridPaused(boxes, cellSize, pause) };
+  const grid = await buildGridPaused(boxes, cellSize, pause);
+  let spanColumns = 0;
+  let spanRows = 0;
+  for (let record = 0; record < count; record++) {
+    const cells = (from: number, to: number): number =>
+      Math.floor(to / cellSize) - Math.floor(from / cellSize);
+    spanColumns = Math.max(
+      spanColumns,
+      cells(
+        boxes[record * 4] - grid.originX,
+        boxes[record * 4 + 2] - grid.originX,
+      ),
+    );
+    spanRows = Math.max(
+      spanRows,
+      cells(
+        boxes[record * 4 + 1] - grid.originY,
+        boxes[record * 4 + 3] - grid.originY,
+      ),
+    );
+  }
+  return { boxes, grid, spanColumns, spanRows };
 }
 
 // A stretch is a share of its edge's length as the tiler measured it: east-west scaled by the cosine of the graph's origin latitude.
 function cellStrokes(
   graph: RoutingGraph,
   runs: CanopyRuns,
-  { grid }: EdgeIndex,
+  { boxes, grid }: EdgeIndex,
   cell: number,
   scratch: { xs: Float64Array; ys: Float64Array },
 ): PathStrokes {
@@ -125,6 +162,10 @@ function cellStrokes(
   const eastScale = Math.cos((graph.originLat * Math.PI) / 180);
   for (let at = grid.starts[cell]; at < grid.starts[cell + 1]; at++) {
     const record = grid.boxes[at];
+    // Cut once, so an edge in two cells is not drawn twice.
+    if (ownerCell(boxes, grid, record) !== cell) {
+      continue;
+    }
     const stretches = edgeStretches(edgeRuns(runs, record));
     if (stretches.length === 0) {
       continue;
@@ -216,12 +257,13 @@ export async function canopyStrokes(
   const index = sameGraph(graph, runs)
     ? await indexEdges(graph, runs, pause)
     : NO_INDEX;
-  const { grid } = index;
+  const { grid, spanColumns, spanRows } = index;
   const scratch = newScratch();
   // Insertion order is recency: a cell read again is moved to the back.
   const cells = new Map<number, PathStrokes>();
 
-  // The tile's window in quantized units, grown by the line's half width, as a range of cells.
+  // The tile's window in quantized units, grown by the line's half width, as a range of cells; reaching
+  // back west and south by the widest box, since an edge is drawn from the cell of its south-west corner.
   const reach = (
     coords: TileCoords,
     width: number,
@@ -245,9 +287,9 @@ export async function canopyStrokes(
       Math.floor((quantized(lng, graph.originLng) - originX) / cellSize);
     const row = (lat: number): number =>
       Math.floor((quantized(lat, graph.originLat) - originY) / cellSize);
-    const fromX = Math.max(0, column(northWest.lng - margin));
+    const fromX = Math.max(0, column(northWest.lng - margin) - spanColumns);
     const toX = Math.min(columns - 1, column(southEast.lng + margin));
-    const fromY = Math.max(0, row(southEast.lat - margin));
+    const fromY = Math.max(0, row(southEast.lat - margin) - spanRows);
     const toY = Math.min(rows - 1, row(northWest.lat + margin));
     for (let cellY = fromY; cellY <= toY; cellY++) {
       for (let cellX = fromX; cellX <= toX; cellX++) {

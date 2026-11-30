@@ -4237,10 +4237,11 @@ holds the graph there; in the Bay Area nothing does until a route is asked for, 
 is what first loads and decodes that 13 MB graph on the main thread. It does not build the city: `src/tiles/canopy-strokes.ts` boxes each covered edge in the
 graph's own quantized units (no projection, 8,192 edges between pauses), bins the boxes on
 a ~500 m grid, and cuts a cell's stretches into strokes the first time a tile reaches it, keeping the
-1,024 cells read most recently. Cutting is held to a few milliseconds a frame
-(`src/tiles/stroke-grid.ts`), and the strokes themselves are painted in the tile worker like the
-sheds' — painting them on the main thread doubled the median frame of a phone-sized pan here, and
-in the worker the pan costs what it did before the layer existed.
+1,024 cells read most recently; an edge is cut from the one cell holding its box's south-west corner,
+since the lines are translucent and an edge cut from two cells would draw twice as dark. Cutting and
+tracing are held to a few milliseconds a frame (`src/tiles/stroke-grid.ts`), which then encodes the
+lines of one z12 vector tile for MapLibre to draw at every deeper zoom (about 40 ms of cutting over
+several frames and a 10 ms encode for a Midtown tile on an M2).
 
 ### `public/tiles/tree-cover/<city>/{z}/{x}/{y}.webp` — the tree cover from a distance (derived, gitignored)
 
@@ -4541,9 +4542,8 @@ node when the same shed has exactly one other end facing it within 6 m, which cl
 frontage rule leaves at a wrapped corner without moving a span (DESIGN.md, "Shelter is drawn on the
 path"). Chains are packed per day into `PathStrokes` (`src/tiles/path-strokes.ts`) — float32 offsets
 from one origin, with the same grid index the decks use. The main thread, which holds the graph,
-only cuts: `src/tiles/stroke-grid.ts` flattens the lines reaching a tile into that tile's own pixels
-and hands them with the tile's canvas to the tile worker, which strokes them as one opaque path
-(`src/tiles/strokes.ts`), so the raster never costs the page a frame. Below z14 the width stops
+turns the day's chains into one GeoJSON source (`strokesGeoJson`, about 6 ms for a day's 10,000
+lines and round ends), which MapLibre's own worker tiles, so a day change is one `setData`. Below z14 the width stops
 following the curve and holds the ground it covers at z14 instead, halving with each level out, and
 below z11 the layer is not drawn: a borough's sheds at a fixed pixel width are a solid block. The date comes from the
 route-time store, which is why the date picker reaches back to the file's first day, 2026-03-02.

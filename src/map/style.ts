@@ -11,8 +11,8 @@ import {
 } from "../basemap/layer";
 import { BASEMAP_SOURCE, basemapLayers } from "../basemap/rules";
 import type { ThemeName } from "../theme/palette";
+import { STROKE_MIN_ZOOM } from "../tiles/path-strokes";
 import { GLYPHS_URL, tileTemplate } from "../tiles/source";
-import { STROKE_MIN_ZOOM } from "../tiles/tree-cover";
 import { historicLayers, industrialLayer } from "./areas";
 import { ferryLayer, highwayLayers } from "./lines";
 import { POINT_OVERLAYS, pointDotLayer, pointNameLayer } from "./points";
@@ -22,7 +22,29 @@ import {
   stationMarkerLayers,
   stationNameLayers,
 } from "./stations";
+import {
+  STREET_SCORE_LEVEL,
+  STREET_SCORE_SOURCE,
+  streetScoreLayer,
+} from "./street-score";
+import {
+  imageOut,
+  SHEDS_SOURCE,
+  STROKES_LEVEL,
+  shedLayers,
+  TREE_COVER_SOURCE,
+  treeCoverLayer,
+  WALKS_SOURCE,
+  walkLayers,
+} from "./strokes";
 import { SUBWAY_LINES, subwayLineLayer } from "./subway-lines";
+import {
+  DOTS_FADE_ZOOMS,
+  DOTS_ZOOM,
+  TREE_DOTS_LEVEL,
+  TREE_DOTS_SOURCE,
+  treeDotsLayer,
+} from "./tree-dots";
 import { glZoom } from "./zoom";
 
 // The whole map as one style: basemap ground, every overlay (hidden until turned on), then names.
@@ -32,10 +54,7 @@ export const MAX_TILE_ZOOM = 20;
 
 // The pyramids' coarsest baked level: further out a wash is not drawn.
 const PYRAMID_MIN_ZOOM = 9;
-// Raster sources pick their level by rounding, so a pyramid hands over to strokes half a level early.
-const STROKE_HANDOFF_ZOOM = STROKE_MIN_ZOOM - 0.5;
-// From here the live tree dots join the genus wash, which steps back a little behind them.
-const DOTS_ZOOM = 15;
+// The genus wash steps back this far behind the tree dots as they fade in.
 const WASH_UNDER_DOTS = 0.85;
 
 /** How long shade takes to cross-fade from one sun position to the next. */
@@ -64,40 +83,61 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
   {
     source: "genus",
     sourceMinZoom: PYRAMID_MIN_ZOOM,
-    opacity: ["step", ["zoom"], 1, glZoom(DOTS_ZOOM), WASH_UNDER_DOTS],
+    opacity: [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      glZoom(DOTS_ZOOM),
+      1,
+      glZoom(DOTS_ZOOM + DOTS_FADE_ZOOMS),
+      WASH_UNDER_DOTS,
+    ],
   },
   { source: "pollen", sourceMinZoom: PYRAMID_MIN_ZOOM },
-  { source: "street-score", minZoom: 13 },
-  { source: "tree-dots", minZoom: DOTS_ZOOM },
   { source: "shade-a", minZoom: 10, opacity: 0, fadeMs: SHADE_FADE_MS },
   { source: "shade-b", minZoom: 10, opacity: 0, fadeMs: SHADE_FADE_MS },
   { source: "commercial", minZoom: 10 },
   {
     source: "tree-cover-pyramid",
     sourceMinZoom: PYRAMID_MIN_ZOOM,
-    maxZoom: STROKE_HANDOFF_ZOOM,
+    maxZoom: STROKE_MIN_ZOOM,
+    opacity: imageOut(1),
   },
-  {
-    source: "tree-cover",
-    minZoom: STROKE_HANDOFF_ZOOM,
-    sourceMinZoom: STROKE_MIN_ZOOM,
-  },
-  { source: "sheds", minZoom: 11 },
   {
     source: "walks-heat",
     sourceMinZoom: PYRAMID_MIN_ZOOM,
-    maxZoom: STROKE_HANDOFF_ZOOM,
+    maxZoom: STROKE_MIN_ZOOM,
+    opacity: imageOut(1),
   },
-  ...[0, 1, 2].map((band) => ({
-    source: `walks-${band}`,
-    minZoom: STROKE_HANDOFF_ZOOM,
-    sourceMinZoom: STROKE_MIN_ZOOM,
-  })),
 ];
 
-// The areas sit just above the tree dots, under shade and every finer layer.
-const AREAS_ABOVE =
-  IMAGE_OVERLAYS.findIndex(({ source }) => source === "tree-dots") + 1;
+// Street score, the tree dots and then the areas sit above the washes, under shade and every finer layer.
+const WASHES_BELOW =
+  IMAGE_OVERLAYS.findIndex(({ source }) => source === "pollen") + 1;
+
+// Tree cover, sheds and walks sit above shade and commercial, in that order, each image under its lines.
+const TREE_COVER_BELOW = IMAGE_OVERLAYS.findIndex(
+  ({ source }) => source === "tree-cover-pyramid",
+);
+
+function overlayNamed(source: string): ImageOverlay {
+  return IMAGE_OVERLAYS.find(
+    (overlay) => overlay.source === source,
+  ) as ImageOverlay;
+}
+
+/** A `scenic://` vector source made on the device at one tile level, which MapLibre redraws deeper. */
+function vectorTileSource(
+  sourceId: string,
+  level: number,
+): SourceSpecification {
+  return {
+    type: "vector",
+    tiles: [tileTemplate(sourceId)],
+    minzoom: level,
+    maxzoom: level,
+  };
+}
 
 function imageSource({
   source,
@@ -159,9 +199,21 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
   for (const overlay of IMAGE_OVERLAYS) {
     sources[overlay.source] = imageSource(overlay);
   }
+  sources[STREET_SCORE_SOURCE] = vectorTileSource(
+    STREET_SCORE_SOURCE,
+    STREET_SCORE_LEVEL,
+  );
+  sources[TREE_DOTS_SOURCE] = vectorTileSource(
+    TREE_DOTS_SOURCE,
+    TREE_DOTS_LEVEL,
+  );
+  for (const id of [TREE_COVER_SOURCE, WALKS_SOURCE]) {
+    sources[id] = vectorTileSource(id, STROKES_LEVEL);
+  }
   for (const id of [
     "historic",
     "highways",
+    SHEDS_SOURCE,
     ...POINT_OVERLAYS.map((overlay) => overlay.id),
     STATION_SOURCE,
     ROUTE_SOURCE,
@@ -186,10 +238,17 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     sources,
     layers: [
       ...basemap.filter((layer) => !isNameLayer(layer)),
-      ...IMAGE_OVERLAYS.slice(0, AREAS_ABOVE).map(imageLayer),
+      ...IMAGE_OVERLAYS.slice(0, WASHES_BELOW).map(imageLayer),
+      streetScoreLayer(theme),
+      treeDotsLayer(),
       ...historicLayers(theme),
       industrialLayer(theme),
-      ...IMAGE_OVERLAYS.slice(AREAS_ABOVE).map(imageLayer),
+      ...IMAGE_OVERLAYS.slice(WASHES_BELOW, TREE_COVER_BELOW).map(imageLayer),
+      imageLayer(overlayNamed("tree-cover-pyramid")),
+      treeCoverLayer(theme),
+      ...shedLayers(theme),
+      imageLayer(overlayNamed("walks-heat")),
+      ...walkLayers(theme),
       ferryLayer(theme),
       ...highwayLayers(theme),
       subwayLineLayer(theme),

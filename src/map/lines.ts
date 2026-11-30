@@ -1,5 +1,5 @@
 import type { Feature, FeatureCollection, LineString } from "geojson";
-import type { ExpressionSpecification, LayerSpecification } from "maplibre-gl";
+import type { LayerSpecification } from "maplibre-gl";
 import { fetchData } from "../data/url";
 import { FERRY_COLOR, HIGHWAY_COLOR } from "../overlays/colors";
 import type { ThemeName } from "../theme/palette";
@@ -20,7 +20,7 @@ import {
   laneOffset,
   ribbonSense,
 } from "./lanes";
-import { glZoom } from "./zoom";
+import { EQUATOR_METERS_PER_PX, glZoom, groundWidth } from "./zoom";
 
 // Ferry crossings in lanes and highway nuisance lines, each one GeoJSON source of lines.
 
@@ -30,8 +30,6 @@ export type LineOverlayId = "ferries" | "highways";
 // Shown from this tile zoom, as the worker images were.
 const LINES_MIN_ZOOM = 10;
 const LINE_WIDTH_PX = 2;
-// Web Mercator ground resolution of a 256 px tile at z0 on the equator.
-const EQUATOR_METERS_PER_PX = 156_543.033_92;
 
 // Per HWAY class byte, a rough carriageway width in meters, so the line covers the road it marks.
 const CLASS_WIDTH_M = [25, 20, 16, 13, 10, 8];
@@ -322,29 +320,6 @@ export function highwayFeatures({
     }
   }
   return { type: "FeatureCollection", features };
-}
-
-/**
- * A width in meters as px: base-2 between whole tile zooms, floored at `floorPx` at each one.
- *
- * `widthAtZ0` is the feature's px at tile zoom 0, so the px at tile zoom z is it times 2^z.
- */
-export function groundWidth(
-  widthAtZ0: ExpressionSpecification,
-  floorPx: number,
-  fromZoom: number,
-  toZoom: number,
-): ExpressionSpecification {
-  const stops: unknown[] = [];
-  for (let zoom = fromZoom; zoom <= toZoom; zoom++) {
-    stops.push(glZoom(zoom), ["max", floorPx, ["*", widthAtZ0, 2 ** zoom]]);
-  }
-  return [
-    "interpolate",
-    ["exponential", 2],
-    ["zoom"],
-    ...stops,
-  ] as ExpressionSpecification;
 }
 
 /** The ferry lanes' line layer. */

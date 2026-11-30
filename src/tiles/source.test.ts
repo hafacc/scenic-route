@@ -13,6 +13,24 @@ test("a tile URL names its source and coordinates", () => {
   });
 });
 
+test("a vector source drawn again asks for the same tile under a new URL", () => {
+  const url = tileTemplate("walks", 3)
+    .replace("{z}", "12")
+    .replace("{x}", "1206")
+    .replace("{y}", "1539");
+  expect(url).not.toBe(
+    tileTemplate("walks")
+      .replace("{z}", "12")
+      .replace("{x}", "1206")
+      .replace("{y}", "1539"),
+  );
+  expect(parseScenicUrl(url)).toEqual({
+    kind: "tile",
+    sourceId: "walks",
+    coords: { x: 1206, y: 1539, z: 12 },
+  });
+});
+
 test("a glyph URL keeps its font stack and range", () => {
   const url = GLYPHS_URL.replace("{fontstack}", "Noto Sans Regular").replace(
     "{range}",

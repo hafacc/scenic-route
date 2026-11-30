@@ -19,8 +19,6 @@ export interface CommercialParams {
 export interface TreeDotsParams {
   kind: "tree-dots";
   file: string;
-  // the legend's selection, snapshotted at request
-  enabled: number[];
 }
 
 export interface GenusParams {
@@ -72,15 +70,6 @@ export interface ShadeParams {
   sunAzimuth: number;
 }
 
-// Cut on the main thread, which holds the routing graph the lines run along (./path-strokes).
-export interface StrokesParams {
-  kind: "strokes";
-  color: Record<ThemeName, string>;
-  width: number; // px
-  lines: Float32Array;
-  ends: Float32Array;
-}
-
 // The tiler's low-zoom pyramid of the tree cover (./tree-cover): cover in alpha, tinted here.
 export interface TreeCoverParams {
   kind: "tree-cover";
@@ -89,16 +78,18 @@ export interface TreeCoverParams {
   color: Record<ThemeName, string>;
 }
 
+/** The kinds the worker answers with an encoded vector tile rather than an image. */
+export type VectorTileParams = StreetScoreParams | TreeDotsParams;
+
+/** What the worker draws or encodes one tile from. */
 export type TileParams =
-  | StreetScoreParams
+  | VectorTileParams
   | CommercialParams
-  | TreeDotsParams
   | GenusParams
   | PollenParams
   | CanopyParams
   | ElevationParams
   | ShadeParams
-  | StrokesParams
   | TreeCoverParams;
 
 export interface DrawMessage {
@@ -143,9 +134,11 @@ export type ToWorker =
   | ShedDecksMessage
   | ThemeMessage;
 
+/** The worker's answer for one tile: an image, vector tile bytes or an error. */
 export interface DoneMessage {
   type: "done";
   tileKey: number;
   bitmap?: ImageBitmap; // the drawn tile, transferred; absent on an error
+  bytes?: ArrayBuffer; // an encoded vector tile instead, transferred
   error?: string;
 }
