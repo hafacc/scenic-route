@@ -8,6 +8,7 @@
         "@protomaps/basemaps": "^5.7.2",
         "firebase": "^13.1.0",
         "maplibre-gl": "^6.20.0",
+        "polygon-clipping": "^0.15.7",
         "suncalc": "^2.1.1",
       },
       "devDependencies": {
@@ -27,7 +28,6 @@
         "lerc": "^4.2.0",
         "lightningcss": "^1.33.0",
         "p-retry": "^8.0.1",
-        "polygon-clipping": "^0.15.7",
         "svelte": "^5.57.1",
         "svelte-check": "^4.7.7",
         "tailwindcss": "^4.3.3",
@@ -711,7 +711,7 @@
 
     "source-map-js": ["source-map-js@1.2.1", "", {}, "sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA=="],
 
-    "splaytree": ["splaytree@3.2.3", "", {}, "sha512-7OXrNWzy6CK+r7Ch9OLPBDTKfB6XlWHjX4P0RU5B3IgFuWPeYN0XtRtlexGRjgbQxpfaUve6jTAwBGWuGntz/w=="],
+    "splaytree": ["splaytree@3.2.4", "", {}, "sha512-8Fy9uIWy1HeLj+z3P9miHqxFjKGP5UFWgoaS9SsXv3Eto6MQWU7iReJX4asWCITAUMe0RQMh9irmksob+nTskw=="],
 
     "stream-events": ["stream-events@1.0.5", "", { "dependencies": { "stubs": "^3.0.0" } }, "sha512-E1GUzBSgvct8Jsb3v2X15pjzN1tYebtbLaMg+eBOUOAxgbLoSbT2NS91ckc5lJD1KfLjId+jXJRgo0qnV5Nerg=="],
 

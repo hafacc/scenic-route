@@ -16,16 +16,6 @@ export interface CommercialParams {
   kind: "commercial";
 }
 
-export interface IndustrialParams {
-  kind: "industrial";
-  url: string;
-}
-
-export interface HistoricParams {
-  kind: "historic";
-  url: string;
-}
-
 export interface TreeDotsParams {
   kind: "tree-dots";
   file: string;
@@ -102,8 +92,6 @@ export interface TreeCoverParams {
 export type TileParams =
   | StreetScoreParams
   | CommercialParams
-  | IndustrialParams
-  | HistoricParams
   | TreeDotsParams
   | GenusParams
   | PollenParams

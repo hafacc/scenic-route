@@ -1977,7 +1977,7 @@ kernel does the smoothing.
 
 The **`LAND` polygon layout** exactly, under its own magic: the same 40-byte header, then `count`
 even-odd polygons of varint-delta rings, and nothing after them. Written by the shared
-`encodePolygons`, read by `src/tiles/industrial.ts`.
+`encodePolygons`, read by `src/map/areas.ts`.
 
 A lot whose footprint is a multi-part MultiPolygon expands to several polygon records, as `BLDG`
 splits a multi-part building. Lots are clipped to the coastline by whether **any vertex** is on land

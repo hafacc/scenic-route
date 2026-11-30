@@ -2,8 +2,6 @@ import { canopyRenderer } from "./canopy";
 import { commercialRenderer } from "./commercial";
 import { elevationRenderer } from "./elevation";
 import { genusRenderer } from "./genus";
-import { historicRenderer } from "./historic";
-import { industrialRenderer } from "./industrial";
 import { pollenRenderer } from "./pollen";
 import type { DoneMessage, DrawMessage, ToWorker } from "./protocol";
 import type { TileRenderer } from "./renderer";
@@ -67,10 +65,6 @@ function rasterize(
       return run(streetScoreRenderer, params, message, current);
     case "commercial":
       return run(commercialRenderer, params, message, current);
-    case "industrial":
-      return run(industrialRenderer, params, message, current);
-    case "historic":
-      return run(historicRenderer, params, message, current);
     case "tree-dots":
       return run(treeDotsRenderer, params, message, current);
     case "canopy":
