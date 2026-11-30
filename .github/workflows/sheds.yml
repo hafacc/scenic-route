@@ -13,6 +13,12 @@ on:
       # The two scripts and everything they import, transitively.
       - "scripts/ferry-schedule.ts"
       - "scripts/transit-schedule.ts"
+      - "scripts/pollen.ts"
+      - "scripts/pollen-calendar.ts"
+      - "scripts/pollen-normals.json"
+      - "scripts/pollen-normals.ts"
+      - "scripts/pollen-rules.ts"
+      - "scripts/pollen-weather.ts"
       - "scripts/alameda.ts"
       - "scripts/arcgis.ts"
       - "scripts/cache.ts"
@@ -32,6 +38,8 @@ on:
       - "scripts/subway-format.ts"
       - "scripts/transit.ts"
       - "src/tiles/varint.ts"
+      # Read, not imported: scripts/pollen.ts takes its cities and trees from it.
+      - "src/tree-cover/manifest.json"
       - "data/transit/**"
       - "data/ferries/**"
       - ".github/workflows/sheds.yml"
@@ -73,27 +81,33 @@ jobs:
       - run: bun run update-transit-schedule
         if: ${{ !cancelled() }}
 
+      # Writes only public/pollen/; a failed weather read keeps yesterday's file and exits 0.
+      - run: bun run update-pollen
+        if: ${{ !cancelled() }}
+
       # Never track these in LFS: git deltas them to a few KB a day, LFS would store every copy.
       # No --force-with-lease: its lease is this checkout's fetch, which is the push it would clobber.
       - name: commit the artifacts
         if: ${{ !cancelled() }}
         run: |
           staged="$(mktemp -d)"
-          mkdir -p "$staged/sheds" "$staged/ferry-schedule" "$staged/transit-schedule"
+          mkdir -p "$staged/sheds" "$staged/ferry-schedule" "$staged/transit-schedule" "$staged/pollen"
           # Per city, and the shed file alone: inputs.json is build-sheds' to write, never this job's.
           (cd public && cp --parents sheds/*/sheds.tsv "$staged/")
           cp public/ferry-schedule/*.bin "$staged/ferry-schedule/"
           cp public/transit-schedule/*.bin "$staged/transit-schedule/"
+          cp public/pollen/*.json "$staged/pollen/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
             git fetch --depth=1 origin main
             git reset --quiet --hard FETCH_HEAD
-            mkdir -p public/sheds public/ferry-schedule public/transit-schedule
+            mkdir -p public/sheds public/ferry-schedule public/transit-schedule public/pollen
             (root="$PWD" && cd "$staged" && cp --parents sheds/*/sheds.tsv "$root/public/")
             cp "$staged"/ferry-schedule/*.bin public/ferry-schedule/
             cp "$staged"/transit-schedule/*.bin public/transit-schedule/
-            git add public/sheds public/ferry-schedule public/transit-schedule
+            cp "$staged"/pollen/*.json public/pollen/
+            git add public/sheds public/ferry-schedule public/transit-schedule public/pollen
             if git diff --quiet --cached; then
               echo "the artifact is unchanged; nothing to commit"
               exit 0
@@ -107,7 +121,7 @@ jobs:
           exit 1
 
       # Into the bucket too, for shells that read the feed pointer; unchanged files upload nothing.
-      - run: bun run publish-feeds sheds ferry-schedule transit-schedule
+      - run: bun run publish-feeds sheds ferry-schedule transit-schedule pollen
         if: ${{ !cancelled() }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}

@@ -6,8 +6,13 @@ import {
   pollenLevels,
   pollenTable,
   slotColors,
-  typicalSeason,
 } from "../src/pollen/calendar";
+import {
+  getPollenFeed,
+  loadPollenFeed,
+  seasonsFor,
+  subscribePollenFeed,
+} from "../src/pollen/feed";
 import { getPollenOff, subscribePollenFilter } from "../src/pollen/filter";
 import {
   getResolvedDay,
@@ -43,11 +48,13 @@ $effect(() => {
     return;
   }
   const colors = slotColors(table);
+  loadPollenFeed(id);
   const paramsNow = (): PollenParams => {
+    const date = parseDay(getResolvedDay());
     const { levels, layers } = pollenLevels(
       table,
-      typicalSeason,
-      dayOfYear(parseDay(getResolvedDay())),
+      seasonsFor(getPollenFeed(id), date.getFullYear()),
+      dayOfYear(date),
       getPollenOff(),
     );
     return {
@@ -72,7 +79,7 @@ $effect(() => {
   const detach = watchLayerStatus(layer, "pollen");
   layer.addTo(map);
 
-  // The clock ticks every minute; only a new day or toggle changes what is drawn.
+  // The clock ticks every minute; only a new day, toggle or feed changes what is drawn.
   let drawn = JSON.stringify(paramsNow());
   const repaint = (): void => {
     const next = JSON.stringify(paramsNow());
@@ -83,10 +90,12 @@ $effect(() => {
   };
   const unsubscribeTime = subscribeRouteTime(repaint);
   const unsubscribeFilter = subscribePollenFilter(repaint);
+  const unsubscribeFeed = subscribePollenFeed(repaint);
 
   return () => {
     unsubscribeTime();
     unsubscribeFilter();
+    unsubscribeFeed();
     detach();
     layer.remove();
   };

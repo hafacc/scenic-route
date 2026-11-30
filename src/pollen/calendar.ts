@@ -109,11 +109,6 @@ export function pollenLevels(
   return { states, levels, layers };
 }
 
-// The typical season a manifest slot carries.
-export function typicalSeason(slot: PollenSlot): Season {
-  return slot.typical;
-}
-
 // Each slot's genus palette index, slot 11 the unnamed canopy's sage.
 export function slotColors(table: PollenTable): number[] {
   const colors = Array.from({ length: SLOTS }, () => UNNAMED_COLOR);

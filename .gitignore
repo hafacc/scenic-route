@@ -35,7 +35,7 @@
 /public/landuse/
 /public/industrial/
 /public/historic/
-# Not public/sheds/, ferry-schedule/ or transit-schedule/: a daily job commits them and the client reads them off `main` (raw.githubusercontent.com); never LFS-track them (data/README.md).
+# Not public/sheds/, ferry-schedule/, transit-schedule/ or pollen/: a daily job commits them and the client reads them off `main` (raw.githubusercontent.com); never LFS-track them (data/README.md).
 # public/ferries/ above is different: the deploy's own drawn ferry lines.
 # Nor public/icons/ or public/sw.js: hand-made static assets.
 

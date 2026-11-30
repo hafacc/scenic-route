@@ -4,8 +4,13 @@ import {
   type Phase,
   phase,
   pollenTable,
-  typicalSeason,
 } from "../src/pollen/calendar";
+import {
+  getPollenFeed,
+  loadPollenFeed,
+  seasonsFor,
+  subscribePollenFeed,
+} from "../src/pollen/feed";
 import {
   getPollenOff,
   setAllPollen,
@@ -35,18 +40,30 @@ const active = useCity();
 const table = $derived(pollenTable(active().id));
 const off = fromStore(subscribePollenFilter, getPollenOff);
 const day = fromStore(subscribeRouteTime, getResolvedDay);
+// A revision count, since the feed itself is read per city below.
+let feedRevision = $state(0);
+
+$effect(() => {
+  loadPollenFeed(active().id);
+  return subscribePollenFeed(() => {
+    feedRevision += 1;
+  });
+});
 
 const rows = $derived.by((): Row[] => {
   if (!table) {
     return [];
   }
-  const today = dayOfYear(parseDay(day.current));
+  const date = parseDay(day.current);
+  const today = dayOfYear(date);
+  void feedRevision;
+  const seasonOf = seasonsFor(getPollenFeed(active().id), date.getFullYear());
   const all = table.slots.map((slot) => ({
     key: slot.key,
     common: slot.slot === OTHER_SLOT ? "Other" : slot.common,
     color: slot.color,
     slot: slot.slot,
-    phase: phase(typicalSeason(slot), today),
+    phase: phase(seasonOf(slot), today),
   }));
   const named = all.filter((row) => row.slot !== OTHER_SLOT);
   return [

@@ -3,17 +3,18 @@ import { pollenRenderer } from "../tiles/pollen";
 import {
   bloomState,
   dayOfYear,
+  type PollenSlot,
   type PollenTable,
   phase,
   pollenLevels,
   pollenTable,
   type Season,
   slotColors,
-  typicalSeason,
 } from "./calendar";
 import { UNNAMED_COLOR, UNNAMED_SLOT } from "./scale";
 
 const SEASON: Season = [100, 120, 150];
+const typical = (slot: PollenSlot): Season => slot.typical;
 
 test("the state is 0 at the ends and outside, 1 at the peak", () => {
   expect(bloomState(SEASON, 90)).toBe(0);
@@ -84,7 +85,7 @@ const TABLE: PollenTable = {
 };
 
 test("a date with two tiles in flower asks for those two and the unnamed canopy's", () => {
-  const { levels, layers } = pollenLevels(TABLE, typicalSeason, 98, new Set());
+  const { levels, layers } = pollenLevels(TABLE, typical, 98, new Set());
   expect(levels[0]).toBeGreaterThan(0);
   expect(levels[4]).toBeGreaterThan(0);
   expect(levels[10]).toBe(0);
@@ -97,7 +98,7 @@ test("a date with two tiles in flower asks for those two and the unnamed canopy'
 test("a switched-off tree leaves the levels, the unnamed mix and its tile", () => {
   const { levels, states, layers } = pollenLevels(
     TABLE,
-    typicalSeason,
+    typical,
     98,
     new Set(["Quercus", "unnamed"]),
   );
@@ -108,7 +109,7 @@ test("a switched-off tree leaves the levels, the unnamed mix and its tile", () =
 });
 
 test("out of season nothing is asked for and the renderer fetches nothing", async () => {
-  const { levels, layers } = pollenLevels(TABLE, typicalSeason, 300, new Set());
+  const { levels, layers } = pollenLevels(TABLE, typical, 300, new Set());
   expect(levels.every((level) => level === 0)).toBe(true);
   expect(layers).toEqual([]);
   const loaded = await pollenRenderer.load(
