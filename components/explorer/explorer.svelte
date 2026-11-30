@@ -5,6 +5,7 @@ import {
   type OverlayId,
   offeredOverlays,
 } from "../../src/overlays/registry";
+import { setPollenOff } from "../../src/pollen/filter";
 import {
   DEFAULT_ART_WEIGHT,
   DEFAULT_BRIDGE_WEIGHT,
@@ -172,7 +173,11 @@ function handleLink(params: URLSearchParams): PlaceUrlState {
   };
   const route = decodeRoute(params, stored);
   weights = route.weights;
-  const linked = decodeView(params).overlays;
+  const view = decodeView(params);
+  if (view.pollenOff) {
+    setPollenOff(view.pollenOff);
+  }
+  const linked = view.overlays;
   if (linked) {
     // Unknown ids (e.g. a stale "trees") are dropped, and exclusivity applies as in the toggle.
     const shown = new Set(applyExclusivity(linked.filter(isOverlayId)));

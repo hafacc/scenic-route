@@ -1,0 +1,94 @@
+<script lang="ts">
+import L from "leaflet";
+import { watchLayerStatus } from "../src/overlays/status";
+import {
+  dayOfYear,
+  pollenLevels,
+  pollenTable,
+  slotColors,
+  typicalSeason,
+} from "../src/pollen/calendar";
+import { getPollenOff, subscribePollenFilter } from "../src/pollen/filter";
+import {
+  getResolvedDay,
+  parseDay,
+  subscribeRouteTime,
+} from "../src/route-time/store";
+import WorkerTileLayer from "../src/tiles/layer";
+import type { PollenParams } from "../src/tiles/protocol";
+import { KEEP_BUFFER } from "../src/tiles/raster";
+import manifest from "../src/tree-cover/manifest.json";
+import { useCity } from "./city-context";
+import { getMap } from "./map-context";
+
+// The pollen layer, drawn by the tile worker (src/tiles/pollen.ts) from the day's flowering.
+
+// Relative to the page, which sits at the site root.
+const TILE_URL = "tiles/pollen-field/{layer}/{z}/{x}/{y}.webp";
+const MIN_NATIVE_ZOOM = 9;
+const MAX_NATIVE_ZOOM = 14;
+const MAX_ZOOM = 20;
+// Where the genus wash sits; the two never show together.
+const Z_INDEX = 2;
+
+const map = getMap();
+const current = useCity();
+const cityId = $derived(current().id);
+
+$effect(() => {
+  const id = cityId;
+  const city = manifest.cities.find((entry) => entry.id === id);
+  const table = pollenTable(id);
+  if (!city || !table) {
+    return;
+  }
+  const colors = slotColors(table);
+  const paramsNow = (): PollenParams => {
+    const { levels, layers } = pollenLevels(
+      table,
+      typicalSeason,
+      dayOfYear(parseDay(getResolvedDay())),
+      getPollenOff(),
+    );
+    return {
+      kind: "pollen",
+      url: TILE_URL,
+      maxNativeZoom: MAX_NATIVE_ZOOM,
+      levels,
+      colors,
+      layers,
+    };
+  };
+  const { south, west, north, east } = city.bounds;
+  const layer = new WorkerTileLayer(paramsNow, {
+    bounds: L.latLngBounds([south, west], [north, east]),
+    // No maxNativeZoom, or Leaflet stretches tiles instead of the worker magnifying them.
+    minNativeZoom: MIN_NATIVE_ZOOM,
+    maxZoom: MAX_ZOOM,
+    zIndex: Z_INDEX,
+    keepBuffer: KEEP_BUFFER,
+  });
+  // Attached before the layer goes on the map, or the first load cycle's `loading` is missed.
+  const detach = watchLayerStatus(layer, "pollen");
+  layer.addTo(map);
+
+  // The clock ticks every minute; only a new day or toggle changes what is drawn.
+  let drawn = JSON.stringify(paramsNow());
+  const repaint = (): void => {
+    const next = JSON.stringify(paramsNow());
+    if (next !== drawn) {
+      drawn = next;
+      layer.repaint();
+    }
+  };
+  const unsubscribeTime = subscribeRouteTime(repaint);
+  const unsubscribeFilter = subscribePollenFilter(repaint);
+
+  return () => {
+    unsubscribeTime();
+    unsubscribeFilter();
+    detach();
+    layer.remove();
+  };
+});
+</script>

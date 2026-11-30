@@ -13,6 +13,7 @@ const ROOT = join(import.meta.dirname, "..", "..");
 const SOURCE_DIR: Record<OverlayId, string | null> = {
   canopy: "canopy",
   genus: "trees",
+  pollen: "pollen",
   landmarks: "landmarks",
   art: "art",
   ferries: "ferries",

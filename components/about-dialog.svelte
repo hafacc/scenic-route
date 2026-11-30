@@ -19,6 +19,8 @@ import { SHEET_SCROLL } from "./sheet-shell";
 const WALK_ACROSS = "Scenic Route finds nicer ways to walk across ";
 const USE_DIRECTIONS =
   ". Use Directions to plan a path — weighting it toward tree cover, sun or shade, shelter from the rain, landmarks, public art, historic districts, nice commercial streets and ferries, and away from highways, industrial areas and scaffolding — or switch between the map overlays to explore what's around you. Which of those a region offers depends on what its cities publish; the sliders say so when one is missing.";
+const POLLEN =
+  "The tree pollen overlay is an estimate, not a pollen count. It spreads each inventoried tree's expected pollen over its crown and a few dozen meters around it, colored by the kind of tree, and turns each kind on as its usual flowering season comes round on the date you pick. Canopy the tree inventories don't name is counted as the city's average mix at half weight and drawn in sage. Tap a tree in its key to leave it out of the map.";
 const MORE = "More about Scenic Route";
 const SOURCE = "Source code";
 const HOW_TO =
@@ -73,6 +75,9 @@ const dataHeading = $derived(`${active().name} data`);
       </p>
       <p>
         {HOW_TO}
+      </p>
+      <p>
+        {POLLEN}
       </p>
     </div>
 

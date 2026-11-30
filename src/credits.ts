@@ -9,6 +9,11 @@ export interface DataSource {
 export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
   nyc: [
     {
+      label: "Tree pollen",
+      detail:
+        "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+    },
+    {
       label: "Tree canopy",
       detail: "2017 LiDAR tree canopy · NYC OTI / NYC Parks",
     },
@@ -63,6 +68,11 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
     },
   ],
   sf: [
+    {
+      label: "Tree pollen",
+      detail:
+        "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+    },
     {
       label: "Tree canopy",
       detail:
@@ -134,6 +144,11 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
   ],
   // The city, the county, Olivette, the Garden and Tower Grove Park state no license, so naming them is a courtesy.
   stl: [
+    {
+      label: "Tree pollen",
+      detail:
+        "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+    },
     {
       label: "Tree canopy",
       detail: "Meter-scale urban land cover for St. Louis · US EPA EnviroAtlas",

@@ -15,6 +15,8 @@ const INTRO =
   "Scenic Route finds nicer ways to walk across New York City, the San Francisco Bay Area and St. Louis. Use Directions to plan a path — weighting it toward tree cover, sun or shade, shelter from the rain, landmarks, public art, historic districts, nice commercial streets and ferries, and away from highways, industrial areas and scaffolding — or switch between the map overlays to explore what's around you. Which of those a region offers depends on what its cities publish; the sliders say so when one is missing.";
 const HOW_TO =
   "To use it, tap the layers button to toggle overlays like tree canopy or building shade, and drag the clock to see how shade shifts through the day. Open Directions to set a start and destination, then open the sliders to bias the route toward what you care about — the summary shows how much of each the route picks up. Drag either endpoint on the map to nudge the route, and drop it to lock the new point in.";
+const POLLEN =
+  "The tree pollen overlay is an estimate, not a pollen count. It spreads each inventoried tree's expected pollen over its crown and a few dozen meters around it, colored by the kind of tree, and turns each kind on as its usual flowering season comes round on the date you pick. Canopy the tree inventories don't name is counted as the city's average mix at half weight and drawn in sage. Tap a tree in its key to leave it out of the map.";
 const LENSES_INTRO =
   "A lens is a set of routing weights and the map layers that explain them. Each one also takes the same three switches: sun or shade, how many hills you will accept, and whether a ferry counts as walking.";
 const SOURCE = "Source code";
@@ -104,6 +106,9 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
     </p>
     <p>
       {HOW_TO}
+    </p>
+    <p>
+      {POLLEN}
     </p>
   </div>
 
