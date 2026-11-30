@@ -1,9 +1,9 @@
 # The committed sources
 
-Build *inputs*, not build output: `scripts/tree-data-fetch.ts` writes them from the upstream
+Build *inputs*, not build output: `web/scripts/tree-data-fetch.ts` writes them from the upstream
 sources, and `scripts/build-tiles` renders them into the tiles and chunks the client actually
 fetches. None of these files is ever served to a browser. Layouts are documented in
-`scripts/README.md`.
+`web/scripts/README.md`.
 
 | file | what | source |
 | --- | --- | --- |
@@ -38,8 +38,8 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 All of these are tracked in **Git LFS** (see `.gitattributes`).
 
 The sidewalk-shed artifact is **not** here and nothing under `data/` feeds it: it is derived output,
-committed at `public/sheds/`, written by `bun run build-sheds` and rewritten daily by the job
-(`scripts/README.md` documents it). It is committed *outside* this directory on purpose. **Nothing
+committed at `web/public/sheds/`, written by `bun run build-sheds` and rewritten daily by the job
+(`web/scripts/README.md` documents it). It is committed *outside* this directory on purpose. **Nothing
 shed-related is in LFS and none of it may ever be** — LFS keeps every rewrite whole, so a megabyte a
 day costs ~400 MB of quota a year, and the client fetches these off `main` through
 `raw.githubusercontent.com`, which serves an LFS file's *pointer text* rather than its bytes — and
@@ -102,7 +102,7 @@ neither OSM's ODbL nor any restriction.
 
 `trees/berkeley-trees.json.gz` is not an artifact but a **frozen source**: a copy of Berkeley's
 `Trees_Test` ArcGIS layer, 46,732 rows of longitude, latitude, species and trunk diameter, taken
-because the layer is an unmaintained staging table nobody should build on. `scripts/README.md`
+because the layer is an unmaintained staging table nobody should build on. `web/scripts/README.md`
 explains it; `bun run scripts/east-bay-trees.ts --snapshot` rewrites it. It is deliberately **not**
 in LFS — it is under a megabyte and written once.
 

@@ -19,6 +19,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       # No LFS, to spare the account's bandwidth; the LFS blobs it needs come off the site instead.
       - uses: actions/checkout@v7
@@ -31,7 +34,7 @@ jobs:
       # is not deployed yet keeps its index as it is.
       - run: bun run pull-deployed
 
-      # Not the pin in scripts/places.ts: Overture's bucket keeps only its last two releases.
+      # Not the pin in web/scripts/places.ts: Overture's bucket keeps only its last two releases.
       - name: the newest Overture release
         run: |
           listing="https://overturemaps-us-west-2.s3.amazonaws.com/?list-type=2&delimiter=/&prefix=release/"
@@ -46,7 +49,7 @@ jobs:
           echo "reading Overture $release"
           echo "OVERTURE_RELEASE=$release" >> "$GITHUB_ENV"
 
-      # Never restore .cache/ in this job: it never expires, so it would pin every month's data.
+      # Never restore web/.cache/ in this job: it never expires, so it would pin every month's data.
       - run: bun run update-addresses
 
       - run: bun run update-places

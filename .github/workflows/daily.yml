@@ -10,36 +10,49 @@ on:
   push:
     branches: [main]
     paths:
-      # The two scripts and everything they import, transitively.
-      - "scripts/ferry-schedule.ts"
-      - "scripts/transit-schedule.ts"
-      - "scripts/pollen.ts"
-      - "scripts/pollen-calendar.ts"
-      - "scripts/pollen-normals.json"
-      - "scripts/pollen-normals.ts"
-      - "scripts/pollen-rules.ts"
-      - "scripts/pollen-weather.ts"
-      - "scripts/alameda.ts"
-      - "scripts/arcgis.ts"
-      - "scripts/cache.ts"
-      - "scripts/csv.ts"
-      - "scripts/ferries.ts"
-      - "scripts/geometry.ts"
-      - "scripts/gtfs.ts"
-      - "scripts/http.ts"
-      - "scripts/land-filter.ts"
-      - "scripts/land.ts"
-      - "scripts/manifest.ts"
-      - "scripts/overpass.ts"
-      - "scripts/schedule-record.ts"
-      - "scripts/sf.ts"
-      - "scripts/socrata.ts"
-      - "scripts/streets.ts"
-      - "scripts/subway-format.ts"
-      - "scripts/transit.ts"
-      - "src/tiles/varint.ts"
-      # Read, not imported: scripts/pollen.ts takes its cities and trees from it.
-      - "src/tree-cover/manifest.json"
+      # The three scripts and everything they import, transitively.
+      - "web/scripts/alameda.ts"
+      - "web/scripts/alcc.ts"
+      - "web/scripts/arcgis.ts"
+      - "web/scripts/cache.ts"
+      - "web/scripts/canopy-raster.ts"
+      - "web/scripts/csv.ts"
+      - "web/scripts/ferries.ts"
+      - "web/scripts/ferry-schedule.ts"
+      - "web/scripts/geometry.ts"
+      - "web/scripts/gtfs.ts"
+      - "web/scripts/http.ts"
+      - "web/scripts/land-filter.ts"
+      - "web/scripts/land.ts"
+      - "web/scripts/manifest.ts"
+      - "web/scripts/overpass.ts"
+      - "web/scripts/packed-polygons.ts"
+      - "web/scripts/paths.ts"
+      - "web/scripts/planar.ts"
+      - "web/scripts/pollen-calendar.ts"
+      - "web/scripts/pollen-normals.ts"
+      - "web/scripts/pollen-rules.ts"
+      - "web/scripts/pollen-weather.ts"
+      - "web/scripts/pollen.ts"
+      - "web/scripts/schedule-record.ts"
+      - "web/scripts/sf.ts"
+      - "web/scripts/sidewalks.ts"
+      - "web/scripts/socrata.ts"
+      - "web/scripts/stl-genus.ts"
+      - "web/scripts/stl.ts"
+      - "web/scripts/streets.ts"
+      - "web/scripts/subway-format.ts"
+      - "web/scripts/transit-schedule.ts"
+      - "web/scripts/transit.ts"
+      - "web/scripts/tree-table.ts"
+      - "web/src/subway/format.ts"
+      - "web/src/tiles/mercator.ts"
+      - "web/src/tiles/polylines.ts"
+      - "web/src/tiles/varint.ts"
+      # Read, not imported: web/scripts/pollen.ts takes its heat normals from the first and its
+      # cities and trees from the second.
+      - "web/scripts/pollen-normals.json"
+      - "web/src/tree-cover/manifest.json"
       - "data/transit/**"
       - "data/ferries/**"
       - ".github/workflows/daily.yml"
@@ -55,6 +68,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       # No LFS: it would spend the account's bandwidth, and `raw` serves an LFS file as its pointer.
       - uses: actions/checkout@v7
@@ -72,16 +88,16 @@ jobs:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
           SOCRATA_VERBOSE: "1"
 
-      # Writes only public/ferry-schedule/; the LFS zips under data/ferries/ must never be written here.
+      # Writes only web/public/ferry-schedule/; the LFS zips under data/ferries/ must never be written here.
       # This and the steps after it run even when sheds fail, so a shed failure costs no timetable.
       - run: bun run update-ferry-schedule
         if: ${{ !cancelled() }}
 
-      # Writes only public/transit-schedule/; data/transit/ is a graph input rebuilt by hand.
+      # Writes only web/public/transit-schedule/; data/transit/ is a graph input rebuilt by hand.
       - run: bun run update-transit-schedule
         if: ${{ !cancelled() }}
 
-      # Writes only public/pollen/; a failed weather read keeps yesterday's file and exits 0.
+      # Writes only web/public/pollen/; a failed weather read keeps yesterday's file and exits 0.
       - run: bun run update-pollen
         if: ${{ !cancelled() }}
 

@@ -277,12 +277,15 @@ enum Command {
         report: PathBuf,
     },
     /// Run the graph pipeline over the committed fixture and report the durable key hash.
+    ///
+    /// The fixture defaults are the source checkout's, fixed when the binary is built, so run it
+    /// with `cargo run` from the checkout whose fixture it should read.
     KeyProbe {
-        #[arg(long, default_value = "crates/tiler/fixtures/key-probe/streets.bin")]
+        #[arg(long, default_value = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/key-probe/streets.bin"))]
         streets: PathBuf,
-        #[arg(long, default_value = "crates/tiler/fixtures/key-probe/paths.bin")]
+        #[arg(long, default_value = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/key-probe/paths.bin"))]
         paths: PathBuf,
-        #[arg(long, default_value = "crates/tiler/fixtures/key-probe/sidewalks.bin")]
+        #[arg(long, default_value = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/key-probe/sidewalks.bin"))]
         sidewalks: PathBuf,
         /// The graph the probe has to write somewhere and nothing reads.
         #[arg(long, default_value_os_t = std::env::temp_dir().join("scenic-route-key-probe.bin"))]

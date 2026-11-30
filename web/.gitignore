@@ -1,0 +1,62 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# testing
+/coverage
+
+# sveltekit
+/.svelte-kit/
+/out/
+
+# map overlays, rendered from data/streets/*.bin by `bun run build-tiles`
+/public/tiles/
+/public/streets/
+/public/casters/
+/public/commercial/
+/public/commercial-lines/
+/public/shade/
+/public/routing/
+/public/trees/
+/public/landmarks/
+/public/art/
+/public/legacy/
+/public/ferries/
+/public/subway/
+/public/highways/
+/public/dining/
+/public/openstreets/
+/public/landuse/
+/public/industrial/
+/public/historic/
+# Not public/sheds/, ferry-schedule/, transit-schedule/ or pollen/: a daily job commits them; never LFS-track them (data/README.md).
+# public/ferries/ above is different: the deploy's own drawn ferry lines.
+
+# raw source reads cached by `bun run build-tree-data`; --refresh to go back to the network
+/.cache/
+
+# glue between the steps of `bun run build-tiles`, which can't name a machine temp dir
+/.build/
+
+# production
+/build
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# firebase-admin service account key (used by scripts/set-admin.ts)
+service-account.json
+
+# firebase CLI config (kept local; not part of the repo)
+.firebaserc
+firebase.json
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo

@@ -22,18 +22,19 @@ Settings stay on the device; there is no account for anyone else.
 ## Development
 
 ```sh
+cd web
 bun install
 bun run dev      # http://localhost:5173
 bun run lint     # svelte-check + biome
-bun run export   # static export to ./out; `bun start` serves it with public/ on :4173
+bun run export   # static export to web/out; `bun start` serves it with web/public/ on :4173
 ```
 
 ## Firebase
 
-Configuration is hard-coded in `src/firebase.ts` (no env files). See
-[`firestore.rules`](./firestore.rules) for the security rules to deploy
+Configuration is hard-coded in `web/src/firebase.ts` (no env files). See
+[`web/firestore.rules`](./web/firestore.rules) for the security rules to deploy
 alongside the database. Setup instructions live in the project notes.
 
 Settings once synced to a `settings` collection for anyone signed in. Nothing
 reads it now; `bun run delete-synced-settings` deletes it (needs
-`./service-account.json`, like `bun run set-admin`). It has not been run.
+`web/service-account.json`, like `bun run set-admin`). It has not been run.
