@@ -13,7 +13,13 @@ import { BASEMAP_SOURCE, basemapLayers } from "../basemap/rules";
 import type { ThemeName } from "../theme/palette";
 import { GLYPHS_URL, tileTemplate } from "../tiles/source";
 import { STROKE_MIN_ZOOM } from "../tiles/tree-cover";
+import { POINT_OVERLAYS, pointDotLayer, pointNameLayer } from "./points";
 import { ROUTE_SOURCE, routeLayers } from "./route";
+import {
+  STATION_SOURCE,
+  stationMarkerLayers,
+  stationNameLayers,
+} from "./stations";
 import { glZoom } from "./zoom";
 
 // The whole map as one style: basemap ground, every overlay (hidden until turned on), then names.
@@ -89,9 +95,6 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
   { source: "ferries", minZoom: 10 },
   { source: "highways", minZoom: 10 },
   { source: "subway", minZoom: 10 },
-  { source: "legacy", minZoom: 11 },
-  { source: "landmarks", minZoom: 11 },
-  { source: "art", minZoom: 11 },
 ];
 
 function imageSource({
@@ -136,9 +139,10 @@ function isNameLayer(layer: LayerSpecification): boolean {
 /**
  * The map's style for one theme.
  *
- * Basemap ground first, then every overlay image in pane order, then the route, then the basemap's
- * names, so neither a wash nor the route hides a street name. Overlays start hidden. The two themes differ in paint values only,
- * so a flip is applied with `setPaintProperty` rather than a new style.
+ * Basemap ground first, then every overlay in stacking order, then the route, then the basemap's names,
+ * so neither a wash nor the route hides a street name, then the overlays' names. Overlays start
+ * hidden. The two themes differ in paint values only, so a flip is applied with `setPaintProperty`
+ * rather than a new style.
  */
 export function mapStyle(theme: ThemeName): StyleSpecification {
   const basemap = basemapLayers(FLAVORS[theme]);
@@ -153,10 +157,16 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
   for (const overlay of IMAGE_OVERLAYS) {
     sources[overlay.source] = imageSource(overlay);
   }
-  sources[ROUTE_SOURCE] = {
-    type: "geojson",
-    data: { type: "FeatureCollection", features: [] },
-  };
+  for (const id of [
+    ...POINT_OVERLAYS.map((overlay) => overlay.id),
+    STATION_SOURCE,
+    ROUTE_SOURCE,
+  ]) {
+    sources[id] = {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    };
+  }
   return {
     version: 8,
     glyphs: GLYPHS_URL,
@@ -164,8 +174,12 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     layers: [
       ...basemap.filter((layer) => !isNameLayer(layer)),
       ...IMAGE_OVERLAYS.map(imageLayer),
+      ...stationMarkerLayers(theme),
+      ...POINT_OVERLAYS.map((overlay) => pointDotLayer(overlay, theme)),
       ...routeLayers(),
       ...basemap.filter(isNameLayer),
+      ...POINT_OVERLAYS.map((overlay) => pointNameLayer(overlay, theme)),
+      ...stationNameLayers(theme),
     ],
   };
 }

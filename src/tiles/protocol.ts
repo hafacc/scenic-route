@@ -38,15 +38,6 @@ export interface SubwayParams {
   url: string;
 }
 
-export interface PoiParams {
-  kind: "poi";
-  url: string;
-  magic: string;
-  color: Record<ThemeName, string>; // dot fill
-  labelColor?: Record<ThemeName, string>; // label fill when the dot's is too faint for text, else `color`
-  labelAnchor: "top" | "bottom";
-}
-
 export interface TreeDotsParams {
   kind: "tree-dots";
   file: string;
@@ -127,7 +118,6 @@ export type TileParams =
   | IndustrialParams
   | HistoricParams
   | SubwayParams
-  | PoiParams
   | TreeDotsParams
   | GenusParams
   | PollenParams
