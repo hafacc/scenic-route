@@ -4,7 +4,6 @@ import { elevationRenderer } from "./elevation";
 import { genusRenderer } from "./genus";
 import { historicRenderer } from "./historic";
 import { industrialRenderer } from "./industrial";
-import { linesRenderer } from "./lines";
 import { pollenRenderer } from "./pollen";
 import type { DoneMessage, DrawMessage, ToWorker } from "./protocol";
 import type { TileRenderer } from "./renderer";
@@ -12,7 +11,6 @@ import { repeatable } from "./repaint";
 import { shadeRenderer, warm as warmShade } from "./shade";
 import { streetScoreRenderer } from "./street-score";
 import { strokesRenderer } from "./strokes";
-import { subwayRenderer } from "./subway";
 import { setShedDecks } from "./sweep";
 import { setWorkerTheme } from "./theme";
 import { TileQueue } from "./tile-queue";
@@ -69,14 +67,10 @@ function rasterize(
       return run(streetScoreRenderer, params, message, current);
     case "commercial":
       return run(commercialRenderer, params, message, current);
-    case "lines":
-      return run(linesRenderer, params, message, current);
     case "industrial":
       return run(industrialRenderer, params, message, current);
     case "historic":
       return run(historicRenderer, params, message, current);
-    case "subway":
-      return run(subwayRenderer, params, message, current);
     case "tree-dots":
       return run(treeDotsRenderer, params, message, current);
     case "canopy":

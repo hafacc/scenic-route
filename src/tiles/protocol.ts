@@ -16,13 +16,6 @@ export interface CommercialParams {
   kind: "commercial";
 }
 
-export interface LinesParams {
-  kind: "lines";
-  url: string;
-  format: "hway" | "ferr";
-  color: Record<ThemeName, string>; // stroke
-}
-
 export interface IndustrialParams {
   kind: "industrial";
   url: string;
@@ -30,11 +23,6 @@ export interface IndustrialParams {
 
 export interface HistoricParams {
   kind: "historic";
-  url: string;
-}
-
-export interface SubwayParams {
-  kind: "subway";
   url: string;
 }
 
@@ -114,10 +102,8 @@ export interface TreeCoverParams {
 export type TileParams =
   | StreetScoreParams
   | CommercialParams
-  | LinesParams
   | IndustrialParams
   | HistoricParams
-  | SubwayParams
   | TreeDotsParams
   | GenusParams
   | PollenParams

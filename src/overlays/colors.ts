@@ -78,7 +78,7 @@ export const SHED_COLOR: Record<ThemeName, string> = {
   dark: "#fb923c", // orange-400
 };
 
-// Routes draw in the agency's colors (src/tiles/subway.ts); this is the feed's A/C/E blue.
+/** The subway overlay's legend color: the feed's A/C/E blue; routes draw in the agency's colors (src/map/subway-lines.ts). */
 export const SUBWAY_COLOR: Record<ThemeName, string> = {
   light: "#0062cf",
   dark: "#4d94ff",
