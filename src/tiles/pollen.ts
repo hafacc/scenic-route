@@ -4,6 +4,7 @@ import {
   FULL_DENSITY,
   LAYERS,
 } from "../pollen/scale";
+import { CARRIED, FAN_DEGREES, TAP_METERS, TAP_WEIGHTS } from "../pollen/tail";
 import { tailWeight } from "../pollen/wind";
 import { GENUS_COLORS } from "../tree-cover/genus";
 import { assemble, type Cut, cutFor } from "./magnify";
@@ -23,6 +24,11 @@ const TAIL_MIN_ZOOM = 12;
 const MAX_MARGIN = 48;
 const EARTH_CIRCUMFERENCE = 40075016.686;
 const SAMPLERS = ["data0", "data1", "data2", "data3"] as const;
+
+// GLSL float literals, which need a decimal point.
+function glslList(values: readonly number[]): string {
+  return values.map((value) => value.toFixed(7)).join(", ");
+}
 
 // Linear light, so the shader's blend of two hues doesn't darken between them.
 const LINEAR_PALETTE: readonly (readonly [number, number, number])[] =
@@ -67,13 +73,12 @@ const float DEEP_DARK = 1.15;
 
 bool has(int unit) { return (present & (1u << uint(unit))) != 0u; }
 
-// Eight taps upwind (m), each weighted exp(-d / 100 m) times its spacing in units of that 100 m.
-const float TAP_METERS[8] = float[8](15.0, 35.0, 60.0, 90.0, 125.0, 165.0, 215.0, 270.0);
-const float TAP_SPACING[8] = float[8](17.5, 22.5, 27.5, 32.5, 37.5, 45.0, 52.5, 42.5);
-const float DECAY_METERS = 100.0;
-// The plume widens about 20 degrees either side.
-const float FAN_COS = 0.9396926;
-const float FAN_SIN = 0.3420201;
+// The taps upwind and their weights (src/pollen/tail.ts).
+const float TAP_METERS[${TAP_METERS.length}] = float[${TAP_METERS.length}](${glslList(TAP_METERS)});
+const float TAP_WEIGHTS[${TAP_WEIGHTS.length}] = float[${TAP_WEIGHTS.length}](${glslList(TAP_WEIGHTS)});
+const float CARRIED = ${CARRIED.toFixed(7)};
+const float FAN_COS = ${Math.cos((FAN_DEGREES * Math.PI) / 180).toFixed(7)};
+const float FAN_SIN = ${Math.sin((FAN_DEGREES * Math.PI) / 180).toFixed(7)};
 
 // Each slot's linear value, before its full scale, at a point of the patch.
 mat3x4 linear(vec2 uv) {
@@ -100,18 +105,15 @@ void main() {
     vec2 left = mat2(FAN_COS, FAN_SIN, -FAN_SIN, FAN_COS) * upwind;
     vec2 right = mat2(FAN_COS, -FAN_SIN, FAN_SIN, FAN_COS) * upwind;
     mat3x4 gathered = mat3x4(0.0);
-    float carried = 0.0;
-    for (int tap = 0; tap < 8; tap++) {
-      float meters = TAP_METERS[tap];
-      float weight = exp(-meters / DECAY_METERS) * TAP_SPACING[tap] / DECAY_METERS;
-      float reach = meters / patchSize;
+    for (int tap = 0; tap < ${TAP_METERS.length}; tap++) {
+      float weight = TAP_WEIGHTS[tap];
+      float reach = TAP_METERS[tap] / patchSize;
       mat3x4 fan = linear(uv + upwind * reach) + linear(uv + left * reach) +
         linear(uv + right * reach);
       gathered += fan * (weight / 3.0);
-      carried += weight;
     }
     // What the wind carries in, it carries away: the core gives up the share its taps gather.
-    value = value * (1.0 - carried * tail) + gathered * tail;
+    value = value * (1.0 - CARRIED * tail) + gathered * tail;
   }
   mat3x4 level = mat3x4(0.0);
   float total = 0.0;

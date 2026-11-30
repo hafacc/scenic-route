@@ -6,6 +6,8 @@ import { DISCOUNT_KEYS, discountMax, type RouteWeights } from "./cost";
 import type { FactorKey } from "./factors";
 import type { FamiliarField } from "./familiar";
 import type { RoutingGraph } from "./graph";
+import type { PollenWind } from "./pollen";
+import { PlaneCache, type WindKeep } from "./pollen-wind";
 import { type CachedRoute, RouteCache } from "./route-cache";
 import {
   findRoute,
@@ -32,6 +34,7 @@ export function graphFactorMax(
 
 // See `reuseFor`.
 const NETWORK_RADIUS_MULTIPLE = 3;
+const HOUR_MS = 60 * 60 * 1000;
 
 export class RoutingEngine {
   // Kept per city: switching back must not re-decode 600k edges.
@@ -50,6 +53,10 @@ export class RoutingEngine {
   private dragWhich: "start" | "dest" = "dest";
   private dragSolver: RouteSolver | null = null;
   private pollenOff: ReadonlySet<string> = new Set();
+  /** The last wind plan's near set and rows, reused by the next minute's plan of the same walk. */
+  windKeep: WindKeep | null = null;
+  /** Decoded pollen-field tiles kept between wind plans. */
+  readonly windPlanes = new PlaneCache();
 
   load(cityId: string, graph: RoutingGraph): void {
     if (!this.graphs.has(cityId)) {
@@ -76,6 +83,44 @@ export class RoutingEngine {
     this.built.clear();
     this.cache = this.newCache();
     this.dragSolver = null;
+  }
+
+  /** Puts wind rows on the prepared city's pollen field, or takes them off with null. */
+  setPollenWind(wind: PollenWind | null): void {
+    // As `setFamiliar`: every cached route priced the field without these rows.
+    const field = this.prepared?.pollen;
+    if (field && field.wind !== wind) {
+      field.wind = wind;
+      this.built.clear();
+      this.cache = this.newCache();
+      this.dragSolver = null;
+    }
+  }
+
+  /**
+   * Keeps the last wind plan's rows for a drag or pins only on a walk sharing an end with it, in
+   * the same city, departure hour and day's field, counting the hours from this clock; otherwise
+   * drops them.
+   */
+  windFor(cityId: string, clock: RouteClock, ends: readonly number[]): void {
+    const keep = this.windKeep;
+    if (keep === null) {
+      this.setPollenWind(null);
+    } else if (
+      keep.cityId === cityId &&
+      keep.field === this.prepared?.pollen &&
+      Math.floor(keep.wind.departMs / HOUR_MS) ===
+        Math.floor(clock.dateMs / HOUR_MS) &&
+      ends.some((edge) => keep.ends.includes(edge))
+    ) {
+      if (keep.wind.departMs !== clock.dateMs) {
+        keep.wind = { ...keep.wind, departMs: clock.dateMs };
+        this.setPollenWind(keep.wind);
+      }
+    } else {
+      this.windKeep = null;
+      this.setPollenWind(null);
+    }
   }
 
   async prepare(

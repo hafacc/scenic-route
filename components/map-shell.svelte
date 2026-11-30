@@ -39,6 +39,12 @@ import { hasShelter } from "../src/overlays/shelter";
 import type { Pin } from "../src/pin";
 import { getPollenOff, subscribePollenFilter } from "../src/pollen/filter";
 import {
+  nearestPoint,
+  routeWinds,
+  subscribeWind,
+  type WindPoint,
+} from "../src/pollen/wind";
+import {
   getResolvedDate,
   setCustomDay,
   setCustomHour,
@@ -245,6 +251,10 @@ let dragWhich = $state.raw<"start" | "dest">("dest");
 let dragging = $state.raw<boolean>(false);
 // Bumped on drop to rerun the exact recompute, since a start drop leaves the endpoints unchanged.
 let routeRefreshNonce = $state.raw<number>(0);
+// The winds the last pollen-pricing route asked with, so a forecast landing re-plans only on a change.
+let routedWinds = "";
+// The point those winds are read at, nearest the route's snapped start; null when it priced no pollen.
+let routedWindPoint: WindPoint | null = null;
 // Tells a drop (lands silently) from a fresh target (shows the loading spinner).
 let lastAppliedNonce = 0;
 // The start the drawn route was asked from, which trails the one asked for after a swap.
@@ -387,15 +397,32 @@ function trackFix(position: GeolocationPosition): void {
   );
 }
 
-// The legend's switches drive the router's pollen charge too; a route that pays it is asked again.
+// The legend's switches drive the router's pollen charge too; a route that pays it is asked again,
+// as it is when a wind forecast lands.
 onMount(() => {
   setRouterPollenOff(getPollenOff());
-  return subscribePollenFilter(() => {
+  const stopFilter = subscribePollenFilter(() => {
     setRouterPollenOff(getPollenOff());
     if (weights.pollen > 0) {
       routeRefreshNonce += 1;
     }
   });
+  // Most notices are other points' forecasts or the map's own point moving; only a change in the
+  // winds this route reads asks again.
+  const stopWind = subscribeWind(() => {
+    const point = routedWindPoint;
+    if (weights.pollen > 0 && point) {
+      const winds = JSON.stringify(routeWinds(point, routeClock.dateMs));
+      if (winds !== routedWinds) {
+        routedWinds = winds;
+        routeRefreshNonce += 1;
+      }
+    }
+  });
+  return () => {
+    stopFilter();
+    stopWind();
+  };
 });
 
 let walksChanged = $state.raw<number>(0);
@@ -677,6 +704,17 @@ $effect(() => {
               message: messageFor(pair.reason, routeCity, offending),
             };
             return;
+          }
+          if (cost.pollen > 0) {
+            routedWindPoint = nearestPoint(
+              pair.start.point.lat,
+              pair.start.point.lng,
+            );
+            routedWinds = JSON.stringify(
+              routeWinds(routedWindPoint, clock.dateMs),
+            );
+          } else {
+            routedWindPoint = null;
           }
           const which = dragWhich;
           // Mid-drag the worker reuses a per-gesture solver for an approximate route.

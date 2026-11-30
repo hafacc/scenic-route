@@ -1,12 +1,15 @@
 // Serial, since a search reads fields a rebuild replaces; superseded requests are answered `stale` unrun.
 
 import { setFeedMap } from "../data/feeds";
-import { planRoutes } from "./alternatives";
+import { fetchData } from "../data/url";
+import { type Plan, planRoutes } from "./alternatives";
 import { minMultiplier } from "./cost";
 import { graphFactorMax, type RoutingEngine } from "./engine";
 import { MAX_WAYPOINTS } from "./google-maps";
 import { decodeCityGraph } from "./graph";
-import type { RouterRequest, RouterResponse } from "./protocol";
+import { fetchFieldTile, planWithWind, windApplies } from "./pollen-wind";
+import type { PlanReply, RouterRequest, RouterResponse } from "./protocol";
+import type { RouteResult } from "./search";
 import { planWaypoints } from "./waypoints";
 
 export interface Dispatch {
@@ -99,42 +102,77 @@ export function createDispatch(
         engine.dragEnd();
         return;
       case "plan": {
-        const { cityId, clock, start, dest, weights } = request.request;
+        const { cityId, clock, start, dest, weights, wind } = request.request;
         try {
           await engine.prepare(cityId, clock, weights);
-          // The context fetches above are the one place a newer plan can overtake this one.
+          // One place a newer plan can overtake this one; the sweep and the wind's steps look again.
           if (planOvertaken()) {
             post({ type: "stale", id: request.id });
             return;
           }
           let previewed = false;
           let breathed = performance.now();
-          const plan = await planRoutes({
-            weights,
-            search: (candidate) => engine.search(start, dest, candidate),
-            minMultiplier: (candidate) =>
-              minMultiplier(engine.graph, candidate),
-            factorMax: graphFactorMax(engine.graph),
-            onCandidate: (result) => {
-              if (!previewed) {
-                previewed = true;
-                post({ type: "preview", id: request.id, result });
-              }
-            },
-            superseded: async () => {
-              if (performance.now() - breathed < BREATH_MILLIS) {
-                return false;
-              }
-              await breathe();
-              breathed = performance.now();
-              return planOvertaken();
-            },
-          });
-          if (plan.superseded) {
+          const preview = (result: RouteResult): void => {
+            if (!previewed) {
+              previewed = true;
+              post({ type: "preview", id: request.id, result });
+            }
+          };
+          const plan = (): Promise<Plan> =>
+            planRoutes({
+              weights,
+              search: (candidate) => engine.search(start, dest, candidate),
+              minMultiplier: (candidate) =>
+                minMultiplier(engine.graph, candidate),
+              factorMax: graphFactorMax(engine.graph),
+              onCandidate: preview,
+              superseded: async () => {
+                if (performance.now() - breathed < BREATH_MILLIS) {
+                  return false;
+                }
+                await breathe();
+                breathed = performance.now();
+                return planOvertaken();
+              },
+            });
+          const field = engine.graph.pollen;
+          let reply: PlanReply;
+          if (field !== null && windApplies(field, weights, wind)) {
+            const leaned = await planWithWind({
+              graph: engine.graph,
+              field,
+              cityId,
+              start,
+              dest,
+              weights,
+              departMs: clock.dateMs,
+              winds: wind ?? [],
+              load: (layer, tileX, tileY) =>
+                fetchFieldTile(fetchData, layer, tileX, tileY),
+              planes: engine.windPlanes,
+              kept: engine.windKeep,
+              search: (candidate) => engine.search(start, dest, candidate),
+              plan,
+              install: (rows) => engine.setPollenWind(rows),
+              preview,
+              superseded: async () => {
+                await breathe();
+                breathed = performance.now();
+                return planOvertaken();
+              },
+            });
+            engine.windKeep = leaned.keep;
+            reply = { ...leaned.plan, wind: leaned.stats };
+          } else {
+            engine.windKeep = null;
+            engine.setPollenWind(null);
+            reply = await plan();
+          }
+          if (reply.superseded) {
             post({ type: "stale", id: request.id });
             return;
           }
-          post({ type: "done", id: request.id, plan });
+          post({ type: "done", id: request.id, plan: reply });
         } catch (error) {
           post({ type: "error", id: request.id, message: describe(error) });
         }
@@ -144,6 +182,10 @@ export function createDispatch(
         const { cityId, clock, weights, steps } = request;
         try {
           await engine.prepare(cityId, clock, weights);
+          engine.windFor(cityId, clock, [
+            steps[0]?.edge ?? -1,
+            steps.at(-1)?.edge ?? -1,
+          ]);
           // The context fetches above are the one place a newer set of pins can overtake this one.
           if (queue.some((queued) => coalesced(queued) === "waypoints")) {
             post({ type: "stale", id: request.id });
@@ -175,6 +217,11 @@ export function createDispatch(
           if (queue.some((queued) => coalesced(queued) === "route")) {
             post({ type: "stale", id: request.id });
             return;
+          }
+          if (request.type === "drag:move") {
+            engine.windFor(request.cityId, request.clock, [
+              request.anchor.edge,
+            ]);
           }
           const { result, changed } =
             request.type === "route"

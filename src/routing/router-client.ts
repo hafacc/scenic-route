@@ -2,11 +2,11 @@
 
 import { feedMap } from "../data/feeds";
 import { hasUnitMap } from "../data/url";
-import type { Plan } from "./alternatives";
 import type { FamiliarField } from "./familiar";
 import { graphBuffer, type RoutingGraph } from "./graph";
 import type {
   DragRequest,
+  PlanReply,
   RouteRequest,
   RouterRequest,
   RouterResponse,
@@ -36,7 +36,7 @@ interface LoadSettle {
 
 interface PlanSettle {
   kind: "plan";
-  resolve: (plan: Plan | null) => void;
+  resolve: (plan: PlanReply | null) => void;
   reject: (error: Error) => void;
   onPreview: (result: RouteResult) => void;
 }
@@ -179,12 +179,12 @@ export class RouterClient {
   plan(
     request: RouteRequest,
     onPreview: (result: RouteResult) => void,
-  ): Promise<Plan | null> {
+  ): Promise<PlanReply | null> {
     if (this.dead) {
       return Promise.reject(this.dead);
     }
     const id = this.nextId++;
-    return new Promise<Plan | null>((resolve, reject) => {
+    return new Promise<PlanReply | null>((resolve, reject) => {
       this.pending.set(id, { kind: "plan", resolve, reject, onPreview });
       this.post({ type: "plan", id, request });
     });

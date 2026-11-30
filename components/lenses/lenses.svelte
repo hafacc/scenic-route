@@ -35,6 +35,7 @@ import {
 } from "../../src/lenses/selection";
 import type { OverlayId } from "../../src/overlays/registry";
 import { setPollenOff } from "../../src/pollen/filter";
+import { nearestPoint, requestWind, routeWinds } from "../../src/pollen/wind";
 import { getResolvedDate } from "../../src/route-time/store";
 import type { PlannedRoute } from "../../src/routing/alternatives";
 import type { RouteWeights } from "../../src/routing/cost";
@@ -175,6 +176,16 @@ async function solve(request: SolveRequest): Promise<SolveReply | null> {
   dispatch({ kind: "started", id, graph: request.graph });
   const started = performance.now();
   let swept: Awaited<ReturnType<ReturnType<typeof routerClient>["plan"]>>;
+  // A lens pricing pollen leans it with the wind at the start; a forecast that lands later asks again.
+  let wind: ReturnType<typeof routeWinds> | undefined;
+  if (request.weights.pollen > 0) {
+    const point = nearestPoint(
+      request.start.point.lat,
+      request.start.point.lng,
+    );
+    requestWind(point);
+    wind = routeWinds(point, request.clock.dateMs);
+  }
   try {
     swept = await routerClient().plan(
       {
@@ -183,6 +194,7 @@ async function solve(request: SolveRequest): Promise<SolveReply | null> {
         start: request.start,
         dest: request.dest,
         weights: request.weights,
+        wind,
       },
       (result) => dispatch({ kind: "preview", id, result }),
     );
@@ -196,8 +208,11 @@ async function solve(request: SolveRequest): Promise<SolveReply | null> {
     return null;
   }
   const count = swept.routes.length;
+  const leaned = swept.wind
+    ? `; wind: ${swept.wind.nearEdges} near edges, ${swept.wind.tilesFetched} tiles fetched, ${Math.round(swept.wind.windMs)} ms on windy values, ${swept.wind.plans} plans`
+    : "";
   console.info(
-    `plan: ${count} routes from ${swept.searches} searches in ${Math.round(performance.now() - started)} ms`,
+    `plan: ${count} routes from ${swept.searches} searches in ${Math.round(performance.now() - started)} ms${leaned}`,
   );
   dispatch({
     kind: "landed",

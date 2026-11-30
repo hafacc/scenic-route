@@ -25,12 +25,30 @@ export interface PollenIndex {
   maxByte: number[];
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Rows leaned by the hour's wind near a route, and which row each hour of the walk reads. */
+export interface PollenWind {
+  /** One full row per distinct wind, the core with the near edges recomputed. */
+  rows: Uint8Array[];
+  /** Per hour from the departure's: a row index, or -1 for the core. */
+  hourRow: readonly number[];
+  /** The departure instant the hours count from. */
+  departMs: number;
+}
+
 /** One day's pollen charge per edge. */
 export class PollenField {
-  /** The greatest attribute any edge carries. */
+  /** The greatest attribute any edge carries on the core row. */
   readonly maxAttr: number;
+  /** The rows the wind leans near the last planned route, or null for the core alone. */
+  wind: PollenWind | null = null;
 
-  constructor(private readonly row: Uint8Array) {
+  constructor(
+    readonly row: Uint8Array,
+    readonly levels: readonly number[] = [],
+    readonly layers: readonly number[] = [],
+  ) {
     let max = 0;
     for (const byte of row) {
       max = byte > max ? byte : max;
@@ -38,9 +56,23 @@ export class PollenField {
     this.maxAttr = max / 255;
   }
 
-  /** The edge's attribute in [0, 1]; the walk's clock is unused until rows carry wind. */
-  attrAt(edge: number, _elapsedSeconds: number): number {
-    return this.row[edge] / 255;
+  /** The edge's attribute in [0, 1] for the hour the walk reaches it. */
+  attrAt(edge: number, elapsedSeconds: number): number {
+    const wind = this.wind;
+    if (wind === null) {
+      return this.row[edge] / 255;
+    } else {
+      const hour = Math.min(
+        wind.hourRow.length - 1,
+        Math.max(
+          0,
+          Math.floor((wind.departMs + elapsedSeconds * 1000) / HOUR_MS) -
+            Math.floor(wind.departMs / HOUR_MS),
+        ),
+      );
+      const index = wind.hourRow[hour];
+      return (index < 0 ? this.row : wind.rows[index])[edge] / 255;
+    }
   }
 }
 
@@ -61,6 +93,7 @@ export function compositePollen(
   rows: ReadonlyMap<number, Uint8Array>,
   levels: readonly number[],
   edgeCount: number,
+  layers: readonly number[] = [],
 ): PollenField {
   const totals = new Float32Array(edgeCount);
   for (const [slot, row] of rows) {
@@ -80,7 +113,7 @@ export function compositePollen(
   for (let edge = 0; edge < edgeCount; edge++) {
     row[edge] = Math.round(255 * Math.min(1, totals[edge] / DISPLAY_FULL));
   }
-  return new PollenField(row);
+  return new PollenField(row, levels, layers);
 }
 
 /** One slot file's row after its header, checked against the graph's edge count. */
@@ -172,19 +205,23 @@ export async function pollenLevelsOn(
   cityId: string,
   date: Date,
   off: ReadonlySet<string>,
-): Promise<{ table: PollenTable; levels: number[] } | null> {
+): Promise<{
+  table: PollenTable;
+  levels: number[];
+  layers: number[];
+} | null> {
   const table = pollenTable(cityId);
   if (table === null) {
     return null;
   } else {
     const feed = await fetchPollenFeed(cityId);
-    const { levels } = pollenLevels(
+    const { levels, layers } = pollenLevels(
       table,
       seasonsFor(feed, date.getFullYear()),
       dayOfYear(date),
       off,
     );
-    return { table, levels };
+    return { table, levels, layers };
   }
 }
 
@@ -221,6 +258,7 @@ export async function computePollenField(
       new Map(slots.map((slot, at) => [slot, rows[at]])),
       day.levels,
       edgeCount,
+      day.layers,
     );
   }
 }
