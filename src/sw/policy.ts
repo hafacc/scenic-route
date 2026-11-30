@@ -70,7 +70,7 @@ const SHELL_FILES = [
   ...APP_PAGES.flatMap((page) => [page.path, page.file]),
   ...SHELL_EXTRAS,
 ];
-const SHELL_DIRS = ["_app/", "icons/", "licenses/"];
+const SHELL_DIRS = ["_app/", "icons/", "licenses/", "fonts/"];
 
 // Everything unknown, 404 included, gets the root document, which is the app's not-found page.
 export function pageFor(path: string): string {

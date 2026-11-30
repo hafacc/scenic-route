@@ -1,4 +1,3 @@
-import type L from "leaflet";
 import type { OverlayId } from "./registry";
 
 // Renderers turn a 404 into an empty tile, so an error means unreachable rather than empty.
@@ -114,30 +113,19 @@ export function unreachableLayers(): ReadonlySet<OverlayId> {
   return unreachable;
 }
 
-// Judged once per Leaflet `loading`/`load` cycle, so one failing tile doesn't flap the badge.
-export function watchLayerStatus(
-  layer: L.GridLayer,
-  overlay: OverlayId,
-): () => void {
+/** A badge for one map source: `report` its verdict after each burst of tiles; `detach` clears it. */
+export function watchSourceStatus(overlay: OverlayId): {
+  report: (reachable: boolean) => void;
+  detach: () => void;
+} {
   const token = Symbol(overlay);
-  let errors = 0;
-  const started = (): void => {
-    errors = 0;
-  };
-  const failed = (): void => {
-    errors += 1;
-  };
-  const finished = (): void => {
-    reportLayerStatus(overlay, token, errors === 0);
-  };
-  layer.on("loading", started);
-  layer.on("tileerror", failed);
-  layer.on("load", finished);
-  return () => {
-    layer.off("loading", started);
-    layer.off("tileerror", failed);
-    layer.off("load", finished);
+  return {
+    report: (reachable) => {
+      reportLayerStatus(overlay, token, reachable);
+    },
     // Removal isn't evidence about reachability.
-    reportLayerStatus(overlay, token, true);
+    detach: () => {
+      reportLayerStatus(overlay, token, true);
+    },
   };
 }

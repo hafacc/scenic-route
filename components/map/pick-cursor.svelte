@@ -5,7 +5,7 @@ interface Props {
   picking: boolean;
 }
 
-// Leaflet owns the container's class list, so the crosshair is toggled on it directly.
+// The map owns its container's class list, so the crosshair is toggled on it directly.
 const { picking }: Props = $props();
 const map = getMap();
 

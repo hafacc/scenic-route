@@ -37,6 +37,8 @@ test("the exported app goes in the shell store", () => {
     "_app/immutable/workers/worker-7kq3ldz9.js",
     "icons/icon-512.png",
     "licenses/Apache-2.0.txt",
+    // The map's glyphs, so names draw offline; a space in the font's folder arrives encoded.
+    "fonts/Noto%20Sans%20Regular/0-255.pbf",
   ]) {
     expect(fileRequest(`${SCOPE}${path}`, SCOPE)).toEqual({
       path,

@@ -91,7 +91,7 @@ Muni's map or wordmark — so the trademark clause bites on how the overlay is *
 on the ingest.
 
 The rendered map is a different matter. Tiles and street chunks are *Produced Works*, which ODbL
-covers with attribution alone — which the app gives, in the Leaflet attribution control.
+covers with attribution alone — which the app gives, in the map's attribution control.
 
 The **ferry** sources are not from OSM. The **Staten Island Ferry** feed is NYC DOT's, published on
 NYC Open Data terms (Local Law 11 of 2012, no usage restriction). The **NYC Ferry** feed (operated

@@ -1,268 +1,81 @@
 <script module lang="ts">
-import L from "leaflet";
+import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
+import { LngLatBounds } from "maplibre-gl";
 import { onMount, untrack } from "svelte";
 import { CROSS_CITY_METERS } from "../src/cities";
-import { FERRY_COLOR } from "../src/overlays/colors";
+import {
+  ROUTE_COLOR,
+  ROUTE_HIT_LAYER,
+  ROUTE_SOURCE,
+  type RouteBand,
+  type RouteHit,
+  routeFeatures,
+} from "../src/map/route";
 import { lineColor } from "../src/overlays/line-colors";
 import type { RoutingGraph } from "../src/routing/graph";
-import {
-  buildDrawing,
-  type DrawStep,
-  type RouteDrawing,
-} from "../src/routing/route-drawing";
+import { buildDrawing, type RouteDrawing } from "../src/routing/route-drawing";
 import type { RouteResult } from "../src/routing/search";
 import { haversineMeters } from "../src/routing/snap";
 import type { Subway } from "../src/subway/format";
 import { loadSubwayTracks } from "../src/subway/tracks";
-import { currentTheme } from "../src/theme/current";
-import CanvasGrid from "../src/tiles/canvas-grid";
-import { KEEP_BUFFER, tileRatio } from "../src/tiles/raster";
-import { repeatable } from "../src/tiles/repaint";
 import { useCity } from "./city-context";
-import Marker from "./leaflet/marker.svelte";
-import Polyline from "./leaflet/polyline.svelte";
+import Marker from "./map/marker.svelte";
 import { getMap } from "./map-context";
-import { destIcon, startIcon } from "./map-icons";
+import { destIcon, type MarkerIcon, startIcon } from "./map-icons";
 import type { RouteLine } from "./map-types";
 import { useMapTheme } from "./use-map-theme.svelte";
 
-const TILE_SIZE = 256;
-const PANE_NAME = "route";
-const PANE_Z_INDEX = 450; // above tiles (~200), below markers (~600)
-const MIN_ZOOM = 3;
-const MAX_ZOOM = 20;
-
-// px from the viewport edge; Leaflet auto-pans the map to hold a dragged endpoint there.
+// px from the viewport edge; the map pans to hold a dragged endpoint there.
 const DRAG_AUTOPAN_PADDING: [number, number] = [80, 80];
-
-// A neutral slate core in a white casing reads over any overlay.
-const WIDTH_AT_Z16 = 4.5;
-const WIDTH_PER_ZOOM = 1.3;
-const MIN_WIDTH = 2.5;
-const CASING_EXTRA = 3; // white halo, ~1.5 px each side
-
-const ROUTE_COLOR = "#334155"; // slate-700
-const CASING_COLOR = "#ffffff";
-const CONNECTOR_COLOR = "#94a3b8"; // slate-400
 const CONNECTOR_MIN_METERS = 15;
-const CONNECTOR_STYLE: L.PathOptions = {
-  color: CONNECTOR_COLOR,
-  weight: 2,
-  dashArray: "4 5",
-};
-// A change inside a complex: a thinner dashed line in the route's color, never the street walk's.
-const TRANSFER_WIDTH = 0.6;
-const TRANSFER_DASH = 2;
 // A full-strength badge over a faint line would read as highlighted.
-const ALT_WIDTH = 0.7;
 const ALT_ALPHA = 0.35;
-// A stroke has to be painted to receive a tap, hence the near-zero opacity.
-const TAP_WIDTH = 18;
-const TAP_OPACITY = 0.01;
-const TAP_VERTICES = 400;
+// px around the route when it is framed: sides, then top and bottom.
+const FRAME_PADDING = { left: 64, right: 64, top: 96, bottom: 96 };
 
-interface DrawBand {
-  steps: DrawStep[];
-  color: string;
-  width: number; // multiple of the zoom-derived width
-  alpha: number;
-}
-
-class RouteGrid extends CanvasGrid {
-  private bands: DrawBand[] = [];
-
-  setBands(bands: DrawBand[]): void {
-    this.bands = bands;
-    this.redraw();
-  }
-
-  createTile(coords: L.Coords): HTMLCanvasElement {
-    const tile = document.createElement("canvas");
-    const ratio = tileRatio();
-    tile.width = TILE_SIZE * ratio;
-    tile.height = TILE_SIZE * ratio;
-    const context = tile.getContext("2d");
-    if (context && this.bands.length > 0) {
-      this.watch(
-        tile,
-        repeatable(context, ratio, (target) => {
-          this.draw(target, coords);
-        }),
-      );
-    }
-    return tile;
-  }
-
-  // All casings first, then the colored lines, so round joins meet seamlessly.
-  private draw(context: CanvasRenderingContext2D, coords: L.Coords): void {
-    const map = this._map;
-    const originX = coords.x * TILE_SIZE;
-    const originY = coords.y * TILE_SIZE;
-    const base = Math.max(
-      MIN_WIDTH,
-      WIDTH_AT_Z16 * WIDTH_PER_ZOOM ** (coords.z - 16),
-    );
-    let longest = 0;
-    for (const band of this.bands) {
-      for (const step of band.steps) {
-        longest = Math.max(longest, step.lngs.length);
-      }
-    }
-    const xs = new Float64Array(longest);
-    const ys = new Float64Array(longest);
-
-    for (const band of this.bands) {
-      const width = base * band.width;
-      const walkPath = new Path2D();
-      const ferryPath = new Path2D();
-      const transferPath = new Path2D();
-      // One path per line ridden, each cased and stroked whole so its joins meet.
-      const ridePaths = new Map<string, Path2D>();
-      for (const step of band.steps) {
-        const count = step.lngs.length;
-        const margin = width;
-        let low = Number.POSITIVE_INFINITY;
-        let left = Number.POSITIVE_INFINITY;
-        let high = Number.NEGATIVE_INFINITY;
-        let right = Number.NEGATIVE_INFINITY;
-        for (let vertex = 0; vertex < count; vertex++) {
-          const point = map.project(
-            L.latLng(step.lats[vertex], step.lngs[vertex]),
-            coords.z,
-          );
-          xs[vertex] = point.x - originX;
-          ys[vertex] = point.y - originY;
-          left = Math.min(left, xs[vertex]);
-          right = Math.max(right, xs[vertex]);
-          low = Math.min(low, ys[vertex]);
-          high = Math.max(high, ys[vertex]);
-        }
-        const overlaps =
-          right >= -margin &&
-          left <= TILE_SIZE + margin &&
-          high >= -margin &&
-          low <= TILE_SIZE + margin;
-        if (!overlaps) {
-          continue;
-        }
-        let path: Path2D;
-        if (step.mode === "walk") {
-          path = walkPath;
-        } else if (step.mode === "ferry") {
-          path = ferryPath;
-        } else if (step.mode === "transfer") {
-          path = transferPath;
-        } else {
-          const existing = ridePaths.get(step.mode.color);
-          path = existing ?? new Path2D();
-          ridePaths.set(step.mode.color, path);
-        }
-        path.moveTo(xs[0], ys[0]);
-        for (let vertex = 1; vertex < count; vertex++) {
-          path.lineTo(xs[vertex], ys[vertex]);
-        }
-      }
-
-      context.globalAlpha = band.alpha;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.lineWidth = width + CASING_EXTRA;
-      context.strokeStyle = CASING_COLOR;
-      context.stroke(walkPath);
-      context.stroke(ferryPath);
-      for (const path of ridePaths.values()) {
-        context.stroke(path);
-      }
-      context.lineWidth = width;
-      context.strokeStyle = band.color;
-      context.stroke(walkPath);
-      context.strokeStyle = FERRY_COLOR[currentTheme()];
-      context.stroke(ferryPath);
-      for (const [color, path] of ridePaths) {
-        context.strokeStyle = lineColor(color, currentTheme());
-        context.stroke(path);
-      }
-      const dash = width * TRANSFER_WIDTH * TRANSFER_DASH;
-      context.setLineDash([dash, dash]);
-      context.lineWidth = width * TRANSFER_WIDTH + CASING_EXTRA;
-      context.strokeStyle = CASING_COLOR;
-      context.stroke(transferPath);
-      context.lineWidth = width * TRANSFER_WIDTH;
-      context.strokeStyle = band.color;
-      context.stroke(transferPath);
-      context.setLineDash([]);
-      context.globalAlpha = 1;
-    }
-  }
-}
-
-// Thinned to a few hundred vertices, since this is hit-testing, not drawing.
-function tapPositions(result: RouteResult): [number, number][] {
-  const { lats, lngs } = result.path;
-  const stride = Math.max(1, Math.ceil(lats.length / TAP_VERTICES));
-  const positions: [number, number][] = [];
-  for (let vertex = 0; vertex < lats.length; vertex += stride) {
-    positions.push([lats[vertex], lngs[vertex]]);
-  }
-  const last = lats.length - 1;
-  if (last >= 0) {
-    positions.push([lats[last], lngs[last]]);
-  }
-  return positions;
-}
-
-interface RouteMark {
-  positions: [number, number][];
-  icon: L.DivIcon;
-  color: string;
-  label: string;
-  dimmed: boolean;
-  selected: boolean;
-}
-
-function badgeIcon(line: RouteLine): L.DivIcon {
+function badgeIcon(line: RouteLine): MarkerIcon {
   const opacity = line.selected && !line.dimmed ? 1 : ALT_ALPHA;
-  return L.divIcon({
+  return {
     className: "",
     html: `<span class="scenic-route-badge" style="background:${line.color};opacity:${opacity}">${line.label}</span>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-  });
+    size: [22, 22],
+    anchor: [11, 11],
+  };
 }
 
 // Minted per color, not per stop: a trip calls at two or three and they all look the same.
-const stationIcons = new Map<string, L.DivIcon>();
-function stationIcon(color: string): L.DivIcon {
+const stationIcons = new Map<string, MarkerIcon>();
+function stationIcon(color: string): MarkerIcon {
   const cached = stationIcons.get(color);
   if (cached) {
     return cached;
   }
-  const icon = L.divIcon({
+  const icon: MarkerIcon = {
     className: "",
     html: `<span class="scenic-station-dot" style="border-color:${color}"></span>`,
-    iconSize: [12, 12],
-    iconAnchor: [6, 6],
-  });
+    size: [12, 12],
+    anchor: [6, 6],
+  };
   stationIcons.set(color, icon);
   return icon;
 }
 
 // Two opposed arrows on the route's slate, so a change reads apart from the line-colored stops.
-const changeIcon = L.divIcon({
+const changeIcon: MarkerIcon = {
   className: "",
   html:
     '<span class="scenic-change-dot"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">' +
     '<path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="#ffffff" stroke-width="1.8"' +
     ' stroke-linecap="round" stroke-linejoin="round"/></svg></span>',
-  iconSize: [16, 16],
-  iconAnchor: [8, 8],
-});
+  size: [16, 16],
+  anchor: [8, 8],
+};
 
-function routeBounds(result: RouteResult): L.LatLngBounds {
+function routeBounds(result: RouteResult): LngLatBounds {
   const { lats, lngs } = result.path;
-  const bounds = L.latLngBounds([lats[0], lngs[0]], [lats[0], lngs[0]]);
+  const bounds = new LngLatBounds([lngs[0], lats[0]], [lngs[0], lats[0]]);
   for (let vertex = 1; vertex < lats.length; vertex++) {
-    bounds.extend([lats[vertex], lngs[vertex]]);
+    bounds.extend([lngs[vertex], lats[vertex]]);
   }
   return bounds;
 }
@@ -317,7 +130,6 @@ const map = getMap();
 const current = useCity();
 const theme = useMapTheme();
 const cityId = $derived(current().id);
-let grid: RouteGrid | null = null;
 const dropped = $derived(destIcon(markerColor));
 // Fetched once the graph has rail; until the shapes land, a ride draws as the graph's chord.
 let loaded = $state.raw<{ city: string; subway: Subway } | null>(null);
@@ -349,48 +161,18 @@ let framedDest: { lat: number; lng: number } | null = untrack(
   () => preframedDest,
 );
 
-onMount(() => {
-  if (!map.getPane(PANE_NAME)) {
-    const pane = map.createPane(PANE_NAME);
-    pane.style.zIndex = String(PANE_Z_INDEX);
-  }
-  const created = new RouteGrid({
-    pane: PANE_NAME,
-    minZoom: MIN_ZOOM,
-    maxZoom: MAX_ZOOM,
-    keepBuffer: KEEP_BUFFER,
-  });
-  grid = created;
-  created.addTo(map);
-  return () => {
-    created.remove();
-    grid = null;
-  };
-});
-
 // Keyed on the route, since a card tap passes a new `lines` array of the same routes.
-const marks = new WeakMap<RouteResult, RouteMark>();
-const markFor = (line: RouteLine): RouteMark => {
-  const cached = marks.get(line.result);
-  if (
-    cached &&
-    cached.color === line.color &&
-    cached.label === line.label &&
-    cached.dimmed === (line.dimmed ?? false) &&
-    cached.selected === line.selected
-  ) {
-    return cached;
+const badges = new WeakMap<RouteResult, { key: string; icon: MarkerIcon }>();
+const badgeIconFor = (line: RouteLine): MarkerIcon => {
+  const key = `${line.color} ${line.label} ${line.dimmed ?? false} ${line.selected}`;
+  const cached = badges.get(line.result);
+  if (cached?.key === key) {
+    return cached.icon;
+  } else {
+    const icon = badgeIcon(line);
+    badges.set(line.result, { key, icon });
+    return icon;
   }
-  const fresh: RouteMark = {
-    positions: tapPositions(line.result),
-    icon: badgeIcon(line),
-    color: line.color,
-    label: line.label,
-    dimmed: line.dimmed ?? false,
-    selected: line.selected,
-  };
-  marks.set(line.result, fresh);
-  return fresh;
 };
 // Thrown away when the track arrives, the one change to a route's look without a new route.
 let drawings: {
@@ -420,7 +202,7 @@ const badgeFor = (line: RouteLine): { lat: number; lng: number } | null => {
   return graph ? drawingFor(graph, line.result).badge : null;
 };
 
-const bands = $derived.by((): DrawBand[] => {
+const bands = $derived.by((): RouteBand[] => {
   if (!graph) {
     return [];
   } else if (lines && lines.length > 0) {
@@ -429,22 +211,35 @@ const bands = $derived.by((): DrawBand[] => {
       .map((line) => ({
         steps: drawingFor(graph, line.result).steps,
         color: line.color,
-        width: line.selected && !line.dimmed ? 1 : ALT_WIDTH,
-        alpha: line.selected && !line.dimmed ? 1 : ALT_ALPHA,
+        selected: line.selected && !line.dimmed,
       }));
   } else if (result) {
     return [
       {
         steps: drawingFor(graph, result).steps,
         color: ROUTE_COLOR,
-        width: 1,
-        alpha: 1,
+        selected: true,
       },
     ];
   } else {
     return [];
   }
 });
+
+const hits = $derived(
+  (lines ?? []).flatMap((line, index): RouteHit[] =>
+    line.selected
+      ? []
+      : [
+          {
+            lats: line.result.path.lats,
+            lngs: line.result.path.lngs,
+            index,
+            color: line.color,
+          },
+        ],
+  ),
+);
 
 // Only the chosen or hovered line gets station dots, since an alternative's are noise.
 const drawn = $derived.by((): Pick<RouteDrawing, "stations" | "changes"> => {
@@ -454,9 +249,55 @@ const drawn = $derived.by((): Pick<RouteDrawing, "stations" | "changes"> => {
     : { stations: [], changes: [] };
 });
 
-// Declared after the grid's mount, so the first bands find it on the map.
+const snappedDest = $derived(result?.dest.point ?? null);
+const connector = $derived(
+  dest &&
+    snappedDest &&
+    haversineMeters(dest.lat, dest.lng, snappedDest.lat, snappedDest.lng) >
+      CONNECTOR_MIN_METERS
+    ? { from: dest, to: snappedDest }
+    : null,
+);
+
 $effect(() => {
-  grid?.setBands(bands);
+  map
+    .getSource<GeoJSONSource>(ROUTE_SOURCE)
+    ?.setData(routeFeatures(bands, connector, hits, theme.current));
+});
+
+onMount(() => {
+  const clicked = (event: MapLayerMouseEvent): void => {
+    const index = event.features?.[0]?.properties.index;
+    if (typeof index === "number") {
+      onSelectLine?.(index);
+    }
+  };
+  let hovered: number | null = null;
+  const moved = (event: MapLayerMouseEvent): void => {
+    const index = event.features?.[0]?.properties.index;
+    if (typeof index === "number" && index !== hovered) {
+      hovered = index;
+      map.getContainer().classList.add("scenic-route-hover");
+      onHoverLine?.(index);
+    }
+  };
+  const left = (): void => {
+    hovered = null;
+    map.getContainer().classList.remove("scenic-route-hover");
+    onHoverLine?.(null);
+  };
+  map.on("click", ROUTE_HIT_LAYER, clicked);
+  map.on("mousemove", ROUTE_HIT_LAYER, moved);
+  map.on("mouseleave", ROUTE_HIT_LAYER, left);
+  return () => {
+    map.off("click", ROUTE_HIT_LAYER, clicked);
+    map.off("mousemove", ROUTE_HIT_LAYER, moved);
+    map.off("mouseleave", ROUTE_HIT_LAYER, left);
+    map.getContainer().classList.remove("scenic-route-hover");
+    map
+      .getSource<GeoJSONSource>(ROUTE_SOURCE)
+      ?.setData({ type: "FeatureCollection", features: [] });
+  };
 });
 
 // While dragging, a programmatic view change desyncs the pin from the cursor.
@@ -486,65 +327,30 @@ $effect(() => {
   }
   framedDest = dest;
   const bounds = routeBounds(result);
-  const padding: [number, number] = [64, 96];
-  // Untracked, since Leaflet runs its move listeners inside these calls.
+  // Untracked, since the map runs its move listeners inside these calls.
   untrack(() => {
+    const middle = bounds.getCenter();
+    const center = map.getCenter();
     // Cut to another city, since an animated crossing draws this layer over open water.
-    if (map.distance(bounds.getCenter(), map.getCenter()) > CROSS_CITY_METERS) {
-      map.fitBounds(bounds, { padding, animate: false });
-    } else {
-      map.flyToBounds(bounds, { padding });
-    }
+    const far =
+      haversineMeters(middle.lat, middle.lng, center.lat, center.lng) >
+      CROSS_CITY_METERS;
+    // First, so following lets go of the view before the frame moves it.
     onDisengageFollow();
+    map.fitBounds(bounds, { padding: FRAME_PADDING, animate: !far });
   });
 });
 
-// Out of the markup, where the formatter mangles a multi-line object.
-const tapStyle = (line: RouteLine): L.PathOptions => ({
-  color: line.color,
-  weight: TAP_WIDTH,
-  opacity: TAP_OPACITY,
+const dragHandlers = (which: "start" | "dest") => ({
+  onDrag: (lat: number, lng: number) => {
+    onEndpointDragMove(which, lat, lng);
+  },
+  onDragEnd: (lat: number, lng: number) => {
+    onEndpointDrag(which, lat, lng);
+  },
 });
-const tapHandlers = (index: number): L.LeafletEventHandlerFnMap => ({
-  click: () => onSelectLine?.(index),
-  mouseover: () => onHoverLine?.(index),
-  mouseout: () => onHoverLine?.(null),
-});
-const startHandlers: L.LeafletEventHandlerFnMap = {
-  drag: (event) => {
-    const { lat, lng } = event.target.getLatLng();
-    onEndpointDragMove("start", lat, lng);
-  },
-  dragend: (event) => {
-    const { lat, lng } = event.target.getLatLng();
-    onEndpointDrag("start", lat, lng);
-  },
-};
-const destHandlers: L.LeafletEventHandlerFnMap = {
-  drag: (event) => {
-    const { lat, lng } = event.target.getLatLng();
-    onEndpointDragMove("dest", lat, lng);
-  },
-  dragend: (event) => {
-    const { lat, lng } = event.target.getLatLng();
-    onEndpointDrag("dest", lat, lng);
-  },
-};
-const connector = (
-  from: { lat: number; lng: number },
-  to: { lat: number; lng: number },
-): [number, number][] => [
-  [from.lat, from.lng],
-  [to.lat, to.lng],
-];
-
-const snappedDest = $derived(result?.dest.point ?? null);
-const showConnector = $derived(
-  dest && snappedDest
-    ? haversineMeters(dest.lat, dest.lng, snappedDest.lat, snappedDest.lng) >
-        CONNECTOR_MIN_METERS
-    : false,
-);
+const startDrag = dragHandlers("start");
+const destDrag = dragHandlers("dest");
 </script>
 
 {#snippet badgeMark(
@@ -554,31 +360,22 @@ const showConnector = $derived(
 )}
   {#if badge}
     <Marker
-      position={[badge.lat, badge.lng]}
-      icon={markFor(line).icon}
+      position={badge}
+      icon={badgeIconFor(line)}
       zIndexOffset={line.selected ? 900 : 800}
-      eventHandlers={{ click: () => onSelectLine?.(index) }}
+      onClick={() => onSelectLine?.(index)}
+      stopClick
     />
   {/if}
 {/snippet}
 
-{#each lines ?? [] as line, index}
-  {#if !line.selected}
-    <Polyline
-      positions={markFor(line).positions}
-      interactive
-      pathOptions={tapStyle(line)}
-      eventHandlers={tapHandlers(index)}
-    />
-  {/if}
-{/each}
 {#each lines ?? [] as line, index}
   {@render badgeMark(line, index, badgeFor(line))}
 {/each}
 {#each drawn.stations as station}
   <!-- Under the route badge, over map marks. -->
   <Marker
-    position={[station.lat, station.lng]}
+    position={station}
     icon={stationIcon(lineColor(station.color, theme.current))}
     zIndexOffset={850}
     interactive={false}
@@ -587,7 +384,7 @@ const showConnector = $derived(
 {#each drawn.changes as change}
   <!-- Over the two platforms' dots it sits between. -->
   <Marker
-    position={[change.lat, change.lng]}
+    position={change}
     icon={changeIcon}
     zIndexOffset={860}
     interactive={false}
@@ -596,28 +393,26 @@ const showConnector = $derived(
 {#if start}
   <!-- zIndexOffset: above the route badges and dots; only the live-location marker sits higher. -->
   <Marker
-    position={[start.lat, start.lng]}
+    position={start}
     icon={startIcon}
     draggable
+    stopClick
     autoPan
     autoPanPadding={DRAG_AUTOPAN_PADDING}
     zIndexOffset={1000}
-    eventHandlers={startHandlers}
+    onDrag={startDrag.onDrag}
+    onDragEnd={startDrag.onDragEnd}
   />
 {/if}
 {#if dest}
   <Marker
-    position={[dest.lat, dest.lng]}
+    position={dest}
     icon={dropped}
     draggable
+    stopClick
     autoPan
     autoPanPadding={DRAG_AUTOPAN_PADDING}
-    eventHandlers={destHandlers}
-  />
-{/if}
-{#if showConnector && dest && snappedDest}
-  <Polyline
-    positions={connector(dest, snappedDest)}
-    pathOptions={CONNECTOR_STYLE}
+    onDrag={destDrag.onDrag}
+    onDragEnd={destDrag.onDragEnd}
   />
 {/if}

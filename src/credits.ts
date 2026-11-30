@@ -248,7 +248,12 @@ export const SHARED_SOURCES: readonly DataSource[] = [
   },
   {
     label: "Map rendering",
-    detail: "Leaflet (BSD-2-Clause) and protomaps-leaflet",
+    detail: "MapLibre GL JS (BSD-3-Clause) and Protomaps basemap styles",
+  },
+  {
+    label: "Map lettering",
+    detail: "Noto Sans by the Noto Project Authors (SIL OFL 1.1) — license",
+    license: "licenses/noto-sans-OFL.txt",
   },
   // Game Icons' CC BY names its author; the MIT and Apache sets ask that their texts be carried.
   {

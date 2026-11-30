@@ -1,6 +1,6 @@
 import type { TileCoords } from "./protocol";
 
-// Split so the worker can drop a tile Leaflet discarded mid-load; `load` is shared and cached.
+/** Split so the worker can drop a tile the map discarded mid-load; `load` is shared and cached. */
 export interface TileRenderer<Params, Data> {
   load(params: Params, coords: TileCoords): Promise<Data>;
   draw(

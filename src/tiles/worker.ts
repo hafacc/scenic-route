@@ -9,7 +9,7 @@ import { poiRenderer } from "./poi";
 import { pollenRenderer } from "./pollen";
 import type { DoneMessage, DrawMessage, ToWorker } from "./protocol";
 import type { TileRenderer } from "./renderer";
-import { repaintOnRestore, repeatable } from "./repaint";
+import { repeatable } from "./repaint";
 import { shadeRenderer, warm as warmShade } from "./shade";
 import { streetScoreRenderer } from "./street-score";
 import { strokesRenderer } from "./strokes";
@@ -23,52 +23,47 @@ import { treeDotsRenderer } from "./tree-dots";
 // `self` types as a Window under the app's dom lib, and the webworker lib conflicts with it.
 const scope = globalThis as unknown as {
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
-  postMessage(message: DoneMessage): void;
+  postMessage(message: DoneMessage, transfer: Transferable[]): void;
 };
 
-// Only this side can reach a transferred canvas, so only it can repaint a lost context.
-const live = new Map<number, () => void>();
+const TILE_SIZE = 256;
+
+// One canvas for every tile: each draw ends by handing its pixels off as a bitmap.
+let scratch: OffscreenCanvas | null = null;
+
+function canvasFor(ratio: number): OffscreenCanvas {
+  const size = TILE_SIZE * ratio;
+  if (!scratch || scratch.width !== size) {
+    scratch = new OffscreenCanvas(size, size);
+  }
+  return scratch;
+}
 
 async function run<Params, Data>(
   renderer: TileRenderer<Params, Data>,
   params: Params,
-  { tileKey, coords, ratio, canvas }: DrawMessage,
+  { coords, ratio }: DrawMessage,
   current: () => boolean,
-): Promise<void> {
+): Promise<ImageBitmap | null> {
   const data = await renderer.load(params, coords);
   if (!current()) {
-    return;
+    return null;
   }
+  const canvas = canvasFor(ratio);
   const context = canvas.getContext("2d");
-  if (context) {
-    const paint = (loaded: Data): void => {
-      repeatable(context, ratio, (target) => {
-        renderer.draw(target, loaded, coords, params, ratio);
-      })();
-    };
-    // A restore reloads from the renderers' caches, so a painted tile doesn't pin its decoded sources.
-    const restore = (): void => {
-      renderer.load(params, coords).then(
-        (loaded) => {
-          // A repaint that landed meanwhile owns the canvas now.
-          if (current()) {
-            paint(loaded);
-          }
-        },
-        () => undefined,
-      );
-    };
-    // Registered before painting: the context may already be lost, and then the restore paints it.
-    live.get(tileKey)?.();
-    live.set(tileKey, repaintOnRestore(canvas, restore));
-    paint(data);
+  if (!context) {
+    throw new Error("no 2d context for the tile canvas");
   }
+  repeatable(context, ratio, (target) => {
+    renderer.draw(target, data, coords, params, ratio);
+  })();
+  return canvas.transferToImageBitmap();
 }
 
 function rasterize(
   message: DrawMessage,
   current: () => boolean,
-): Promise<void> {
+): Promise<ImageBitmap | null> {
   const { params } = message;
   switch (params.kind) {
     case "street-score":
@@ -104,8 +99,8 @@ function rasterize(
   }
 }
 
-const queue = new TileQueue(rasterize, (done) => {
-  scope.postMessage(done);
+const queue = new TileQueue(rasterize, (done, transfer) => {
+  scope.postMessage(done, transfer);
 });
 
 scope.onmessage = ({ data: message }) => {
@@ -116,12 +111,7 @@ scope.onmessage = ({ data: message }) => {
   } else if (message.type === "theme") {
     setWorkerTheme(message.theme);
   } else if (message.type === "cancel") {
-    // Also releases a painted tile, whose watcher holds the canvas and the decoded data.
-    live.get(message.tileKey)?.();
-    live.delete(message.tileKey);
     queue.cancel(message.tileKey);
-  } else if (message.type === "repaint") {
-    queue.repaint(message.tileKeys, message.params);
   } else {
     queue.draw(message);
   }

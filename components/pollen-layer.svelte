@@ -1,6 +1,4 @@
 <script lang="ts">
-import L from "leaflet";
-import { watchLayerStatus } from "../src/overlays/status";
 import {
   dayOfYear,
   pollenLevels,
@@ -28,9 +26,13 @@ import {
   parseDay,
   subscribeRouteTime,
 } from "../src/route-time/store";
-import WorkerTileLayer from "../src/tiles/layer";
 import type { PollenParams } from "../src/tiles/protocol";
-import { KEEP_BUFFER } from "../src/tiles/raster";
+import {
+  paramsRequest,
+  refreshSource,
+  showImageOverlay,
+  withinBounds,
+} from "../src/tiles/source";
 import manifest from "../src/tree-cover/manifest.json";
 import { useCity } from "./city-context";
 import { getMap } from "./map-context";
@@ -39,11 +41,7 @@ import { getMap } from "./map-context";
 
 // Relative to the page, which sits at the site root.
 const TILE_URL = "tiles/pollen-field/{layer}/{z}/{x}/{y}.webp";
-const MIN_NATIVE_ZOOM = 9;
 const MAX_NATIVE_ZOOM = 14;
-const MAX_ZOOM = 20;
-// Where the genus wash sits; the two never show together.
-const Z_INDEX = 2;
 
 const map = getMap();
 const current = useCity();
@@ -77,18 +75,12 @@ $effect(() => {
       wind: layers.length > 0 ? mapWindAt(getResolvedDate().getTime()) : null,
     };
   };
-  const { south, west, north, east } = city.bounds;
-  const layer = new WorkerTileLayer(paramsNow, {
-    bounds: L.latLngBounds([south, west], [north, east]),
-    // No maxNativeZoom, or Leaflet stretches tiles instead of the worker magnifying them.
-    minNativeZoom: MIN_NATIVE_ZOOM,
-    maxZoom: MAX_ZOOM,
-    zIndex: Z_INDEX,
-    keepBuffer: KEEP_BUFFER,
-  });
-  // Attached before the layer goes on the map, or the first load cycle's `loading` is missed.
-  const detach = watchLayerStatus(layer, "pollen");
-  layer.addTo(map);
+  const hide = showImageOverlay(
+    map,
+    "pollen",
+    withinBounds(city.bounds, paramsRequest(paramsNow)),
+    "pollen",
+  );
 
   // The clock ticks every minute; only a new day, toggle or feed changes what is drawn.
   let drawn = JSON.stringify(paramsNow());
@@ -96,7 +88,7 @@ $effect(() => {
     const next = JSON.stringify(paramsNow());
     if (next !== drawn) {
       drawn = next;
-      layer.repaint();
+      refreshSource("pollen");
     }
   };
   // The forecast point nearest the map's center; read once an hour at most (src/pollen/wind.ts).
@@ -121,8 +113,7 @@ $effect(() => {
     map.off("moveend", follow);
     unsubscribeFilter();
     unsubscribeFeed();
-    detach();
-    layer.remove();
+    hide();
   };
 });
 </script>

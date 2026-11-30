@@ -1,4 +1,4 @@
-// Tiles waiting for their strokes to be cut, worked a frame's budget at a time; no Leaflet, so it tests plainly.
+// Tiles waiting for their strokes to be cut, worked a frame's budget at a time; no map, so it tests plainly.
 
 export interface CutJob {
   // Does one more piece of the cutting; false once there is none left.
@@ -19,7 +19,7 @@ export class CutQueue<Tile> {
     this.waiting.set(tile, job);
   }
 
-  // A tile Leaflet unloaded before its turn is never cut.
+  // A tile the map unloaded before its turn is never cut.
   drop(tile: Tile): void {
     this.waiting.delete(tile);
   }

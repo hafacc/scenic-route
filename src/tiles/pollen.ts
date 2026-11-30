@@ -401,7 +401,7 @@ export const pollenRenderer: TileRenderer<PollenParams, Sources | null> = {
       }
     }
     painted.paint(sources.cut, sources.pixelsPerMeter, ratio, params);
-    // A context lost mid-tile makes `paint` a silent no-op, and Leaflet never re-requests a drawn tile.
+    // A context lost mid-tile makes `paint` a silent no-op, and the map never re-requests a drawn tile.
     if (painted.lost) {
       throw new Error("pollen shader: the graphics context was lost mid-tile");
     }

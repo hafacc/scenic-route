@@ -10,29 +10,10 @@ import { drawRamped } from "./theme-gl";
 
 // From `STROKE_MIN_ZOOM` in the stretches are stroked along their paths; below it they are this pyramid.
 export const RASTER_MAX_ZOOM = STROKE_MIN_ZOOM - 1;
-// The tiler's coarsest level; Leaflet stretches it for anything further out.
+// The tiler's coarsest level; further out the pyramid is not drawn.
 export const RASTER_MIN_ZOOM = 9;
 
 export { STROKE_MIN_ZOOM };
-
-export type CoverForm = "raster" | "strokes";
-
-// Which of the two a map zoom calls for; Leaflet rounds a fractional zoom to pick its tile level.
-export function treeCoverForm(zoom: number): CoverForm {
-  return Math.round(zoom) >= STROKE_MIN_ZOOM ? "strokes" : "raster";
-}
-
-// Which to show: the pyramid stays up, magnified, until the strokes have painted, and a pan never brings it back.
-export function shownForm(
-  shown: CoverForm,
-  zoom: number,
-  strokesPainted: boolean,
-): CoverForm {
-  if (treeCoverForm(zoom) === "raster") {
-    return "raster";
-  }
-  return shown === "strokes" || strokesPainted ? "strokes" : "raster";
-}
 
 // One flat color; the tile's alpha is how much of the pixel the strokes would have covered.
 export function coverRamp(color: string): Ramp {
