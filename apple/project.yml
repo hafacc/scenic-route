@@ -1,0 +1,169 @@
+# Xcode project spec (generate with: xcodegen generate). The generated Scenic.xcodeproj is committed,
+# since Xcode Cloud builds it as it is.
+#
+# One iPhone app over the AppCore Swift package, which holds the Rust core: the xcframework and
+# its Swift bindings, both built from crates/ffi by `scripts/build-xcframework.sh` (Xcode Cloud
+# runs it from ci_scripts/ci_post_clone.sh). The team is baked in below; change DEVELOPMENT_TEAM
+# here if the app moves to another.
+
+name: Scenic
+
+options:
+  bundleIdPrefix: cc.hafa
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+# Config/Versions.xcconfig holds MARKETING_VERSION, which a cut workflow bumps; it must stay out of
+# the settings below, which would override it.
+configFiles:
+  Debug: Config/Versions.xcconfig
+  Release: Config/Versions.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: N5L2AL4B83
+
+packages:
+  AppCore:
+    path: AppCore
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: 7.0.0
+
+targets:
+  Scenic:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - PrivacyInfo.xcprivacy
+      # Listed apart so it isn't copied in as a resource.
+      - path: App/Info.plist
+        buildPhase: none
+      # What the app and its core read that Apple asks a reason for: its own settings, and the
+      # sizes and dates of the store's files.
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      # The map style, its glyphs, the regions, the lenses and their key, and the tree data manifest,
+      # exported from the web into shared/; the style is a folder reference, so the bundle keeps basemap/fonts/<stack>/<range>.pbf as it is.
+      # The Shared group keeps the checkout's folder name out of the generated project.
+      - path: ../shared/basemap
+        group: Shared
+        type: folder
+        buildPhase: resources
+      - path: ../shared/fixtures/cities.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/overlays.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/lenses.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/factors.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/credits.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/tree-cover-manifest.json
+        group: Shared
+        buildPhase: resources
+    dependencies:
+      - package: AppCore
+      - package: MapLibre
+    # Universal links: the site's .well-known/apple-app-site-association names this app for "/".
+    entitlements:
+      path: App/Scenic.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:scenic.hafa.cc
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.hafa.scenic
+        PRODUCT_NAME: Scenic
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: App/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+
+  # Not hosted in the app: the tests call the core directly and never launch it.
+  ScenicTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+      # What the tests read of shared/, since Xcode Cloud runs them on a machine without the repo.
+      - path: ../shared/basemap
+        group: Shared
+        type: folder
+        buildPhase: resources
+      - path: ../shared/fixtures/cities.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/overlays.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/lenses.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/factors.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/fixtures/walk-stop.json
+        group: Shared
+        buildPhase: resources
+      - path: ../shared/tree-cover-manifest.json
+        group: Shared
+        buildPhase: resources
+    dependencies:
+      - package: AppCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.hafa.scenicTests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+
+  # Drives the app by its debug launch options; it reads live data, so it has its own scheme
+  # and stays out of CI.
+  ScenicUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Scenic
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cc.hafa.scenicUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: Scenic
+
+schemes:
+  ScenicUI:
+    build:
+      targets:
+        Scenic: all
+        ScenicUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - ScenicUITests
+  Scenic:
+    build:
+      targets:
+        Scenic: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ScenicTests
+    archive:
+      config: Release
