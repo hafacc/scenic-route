@@ -201,6 +201,33 @@ test("the shorter name wins on the same words", () => {
   expect(names(index, "joes pizza")[0]).toBe("Joes Pizza");
 });
 
+test("a name the query opens leads one that only contains it, other things equal", () => {
+  const index = build([
+    place("Above Peter Luger"),
+    place("Peter Luger Steak House"),
+    place("Peter Lugers of Brooklyn"),
+  ]);
+  for (const text of ["Peter Luger", "peter lug", "peter lugar"]) {
+    expect(names(index, text)[2], text).toBe("Above Peter Luger");
+  }
+  // Every word but the last was finished, so a longer word is not what was typed.
+  const barry = build([place("Ray Barry Gift"), place("Barryville Gift Shop")]);
+  expect(names(barry, "barry gi")[0]).toBe("Ray Barry Gift");
+});
+
+test("a name the query opens does not bury one far nearer or far better known", () => {
+  const steakhouse = place("Peter Luger Steak House", {
+    lat: HERE.lat + 0.01,
+  });
+  const nearer = build([place("Above Peter Luger"), steakhouse]);
+  expect(names(nearer, "peter luger")[0]).toBe("Above Peter Luger");
+  const known = build([
+    place("Above Peter Luger", { prominence: 220 }),
+    place("Peter Luger Steak House"),
+  ]);
+  expect(names(known, "peter luger")[0]).toBe("Above Peter Luger");
+});
+
 test("a prefix scores by how much of the word it is", () => {
   const index = build([place("Pizzeria Uno"), place("Pizza")]);
   expect(names(index, "pizz")).toEqual(["Pizza", "Pizzeria Uno"]);

@@ -1,24 +1,19 @@
 import type {
   ExpressionSpecification,
   LayerSpecification,
-  LineLayerSpecification,
   Map as MapLibreMap,
 } from "maplibre-gl";
-import { SHED_COLOR, TREE_COVER_COLOR, WALK_COLOR } from "../overlays/colors";
+import { SHED_COLOR, TREE_COVER_COLOR } from "../overlays/colors";
 import { SHED_OPACITY } from "../overlays/shelter";
 import type { ThemeName } from "../theme/palette";
 import { STROKE_MIN_ZOOM } from "../tiles/path-strokes";
-import { WALK_BAND_OPACITY } from "../walks/strokes";
 import { streetWidth } from "./street-score";
 import { glZoom } from "./zoom";
 
-// Lines along the routing graph, cut on the main thread: tree cover, sheds and walks.
+// Lines along the routing graph, cut on the main thread: tree cover and sheds.
 
 /** The tree cover lines' source and layer id. */
 export const TREE_COVER_SOURCE = "tree-cover";
-
-/** The walk lines' source: every band in one source, tagged with its band. */
-export const WALKS_SOURCE = "walks";
 
 /** The sheds' GeoJSON source and line layer id. */
 export const SHEDS_SOURCE = "sheds";
@@ -29,7 +24,7 @@ export const SHED_ENDS_LAYER = "sheds-ends";
 /** The source layer device-made stroke tiles write their lines into. */
 export const STROKES_SOURCE_LAYER = "strokes";
 
-/** The one tile level tree cover and walk lines are cut and encoded at; they show from a level deeper. */
+/** The one tile level tree cover lines are cut and encoded at; they show from a level deeper. */
 export const STROKES_LEVEL = 12;
 
 /** Where an overlay's image hands over to its lines, which are full from `STROKE_MIN_ZOOM`. */
@@ -115,54 +110,25 @@ export function standInImage(
   );
 }
 
-// Solid lines in a translucent layer, so pieces that meet or cross composite once rather than darken.
-function strokeLayer(
-  id: string,
-  source: string,
-  color: string,
-  opacity: ExpressionSpecification,
-): LineLayerSpecification {
+/**
+ * The tree cover lines, faded by the date with `setPaintProperty(…, "line-layer-opacity", linesIn(fade))`.
+ *
+ * Solid lines in a translucent layer, so pieces that meet or cross composite once rather than darken.
+ */
+export function treeCoverLayer(theme: ThemeName): LayerSpecification {
   return {
-    id,
+    id: TREE_COVER_SOURCE,
     type: "line",
-    source,
+    source: TREE_COVER_SOURCE,
     "source-layer": STROKES_SOURCE_LAYER,
     minzoom: glZoom(STROKE_HANDOFF_ZOOM),
     layout: { visibility: "none", "line-cap": "butt", "line-join": "round" },
     paint: {
-      "line-color": color,
+      "line-color": TREE_COVER_COLOR[theme],
       "line-width": widthExpression(STROKE_HANDOFF_ZOOM),
-      "line-layer-opacity": opacity,
+      "line-layer-opacity": linesIn(1),
     },
   };
-}
-
-/** The tree cover lines, faded by the date with `setPaintProperty(…, "line-layer-opacity", linesIn(fade))`. */
-export function treeCoverLayer(theme: ThemeName): LayerSpecification {
-  return strokeLayer(
-    TREE_COVER_SOURCE,
-    TREE_COVER_SOURCE,
-    TREE_COVER_COLOR[theme],
-    linesIn(1),
-  );
-}
-
-/** The walk lines' layer ids, one per band, weakest first. */
-export const WALK_LAYERS: readonly string[] = WALK_BAND_OPACITY.map(
-  (_, band) => `${WALKS_SOURCE}-${band}`,
-);
-
-/** The walk lines, one layer per band at its own opacity, so a stronger street reads as the indigo laid on thicker. */
-export function walkLayers(theme: ThemeName): LayerSpecification[] {
-  return WALK_BAND_OPACITY.map((opacity, band) => ({
-    ...strokeLayer(
-      WALK_LAYERS[band],
-      WALKS_SOURCE,
-      WALK_COLOR[theme],
-      linesIn(opacity),
-    ),
-    filter: ["==", ["get", "band"], band],
-  }));
 }
 
 /** The shed lines and their round ends, opaque, since a deck keeps all the rain off. */

@@ -1,0 +1,102 @@
+{
+  "params": {
+    "canopyMaxNativeZoom": 15,
+    "canopyUrl": "tiles/canopy/{z}/{x}/{y}.webp",
+    "enabled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    "kind": "genus",
+    "maxNativeZoom": 14,
+    "plain": false,
+    "url": "tiles/genus-field/{layer}/{z}/{x}/{y}.webp"
+  },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 1,
+      "region": "nyc",
+      "sources": [
+        "tiles/canopy/12/1203/1542.webp", "tiles/genus-field/0/12/1203/1542.webp",
+        "tiles/genus-field/1/12/1203/1542.webp", "tiles/genus-field/2/12/1203/1542.webp",
+        "tiles/genus-field/3/12/1203/1542.webp"
+      ],
+      "x": 1203,
+      "y": 1542,
+      "z": 12
+    },
+    {
+      "ratio": 1,
+      "region": "stl",
+      "sources": [
+        "streets/1021/1569.bin", "tiles/canopy/15/8170/12557.webp", "tiles/genus-field/0/14/4084/6277.webp",
+        "tiles/genus-field/0/14/4084/6278.webp", "tiles/genus-field/0/14/4084/6279.webp",
+        "tiles/genus-field/0/14/4085/6277.webp", "tiles/genus-field/0/14/4085/6278.webp",
+        "tiles/genus-field/0/14/4085/6279.webp", "tiles/genus-field/0/14/4086/6277.webp",
+        "tiles/genus-field/0/14/4086/6278.webp", "tiles/genus-field/0/14/4086/6279.webp",
+        "tiles/genus-field/1/14/4084/6277.webp", "tiles/genus-field/1/14/4084/6278.webp",
+        "tiles/genus-field/1/14/4084/6279.webp", "tiles/genus-field/1/14/4085/6277.webp",
+        "tiles/genus-field/1/14/4085/6278.webp", "tiles/genus-field/1/14/4085/6279.webp",
+        "tiles/genus-field/1/14/4086/6277.webp", "tiles/genus-field/1/14/4086/6278.webp",
+        "tiles/genus-field/1/14/4086/6279.webp", "tiles/genus-field/2/14/4084/6277.webp",
+        "tiles/genus-field/2/14/4084/6278.webp", "tiles/genus-field/2/14/4084/6279.webp",
+        "tiles/genus-field/2/14/4085/6277.webp", "tiles/genus-field/2/14/4085/6278.webp",
+        "tiles/genus-field/2/14/4085/6279.webp", "tiles/genus-field/2/14/4086/6277.webp",
+        "tiles/genus-field/2/14/4086/6278.webp", "tiles/genus-field/2/14/4086/6279.webp",
+        "tiles/genus-field/3/14/4084/6277.webp", "tiles/genus-field/3/14/4084/6278.webp",
+        "tiles/genus-field/3/14/4084/6279.webp", "tiles/genus-field/3/14/4085/6277.webp",
+        "tiles/genus-field/3/14/4085/6278.webp", "tiles/genus-field/3/14/4085/6279.webp",
+        "tiles/genus-field/3/14/4086/6277.webp", "tiles/genus-field/3/14/4086/6278.webp",
+        "tiles/genus-field/3/14/4086/6279.webp"
+      ],
+      "x": 8170,
+      "y": 12557,
+      "z": 15
+    },
+    {
+      "ratio": 2,
+      "region": "sf",
+      "sources": [
+        "streets/658/1583.bin", "tiles/canopy/15/5267/12667.webp", "tiles/canopy/15/5267/12668.webp",
+        "tiles/canopy/15/5267/12669.webp", "tiles/canopy/15/5268/12667.webp", "tiles/canopy/15/5268/12668.webp",
+        "tiles/canopy/15/5268/12669.webp", "tiles/genus-field/0/14/2633/6333.webp",
+        "tiles/genus-field/0/14/2633/6334.webp", "tiles/genus-field/0/14/2633/6335.webp",
+        "tiles/genus-field/0/14/2634/6333.webp", "tiles/genus-field/0/14/2634/6334.webp",
+        "tiles/genus-field/0/14/2634/6335.webp", "tiles/genus-field/1/14/2633/6333.webp",
+        "tiles/genus-field/1/14/2633/6334.webp", "tiles/genus-field/1/14/2633/6335.webp",
+        "tiles/genus-field/1/14/2634/6333.webp", "tiles/genus-field/1/14/2634/6334.webp",
+        "tiles/genus-field/1/14/2634/6335.webp", "tiles/genus-field/2/14/2633/6333.webp",
+        "tiles/genus-field/2/14/2633/6334.webp", "tiles/genus-field/2/14/2633/6335.webp",
+        "tiles/genus-field/2/14/2634/6333.webp", "tiles/genus-field/2/14/2634/6334.webp",
+        "tiles/genus-field/2/14/2634/6335.webp", "tiles/genus-field/3/14/2633/6333.webp",
+        "tiles/genus-field/3/14/2633/6334.webp", "tiles/genus-field/3/14/2633/6335.webp",
+        "tiles/genus-field/3/14/2634/6333.webp", "tiles/genus-field/3/14/2634/6334.webp",
+        "tiles/genus-field/3/14/2634/6335.webp"
+      ],
+      "x": 21073,
+      "y": 50673,
+      "z": 17
+    },
+    {
+      "ratio": 1,
+      "region": "nyc",
+      "sources": ["tiles/canopy/12/1203/1542.webp"],
+      "variant": {
+        "name": "plain",
+        "params": { "plain": true }
+      },
+      "x": 1203,
+      "y": 1542,
+      "z": 12
+    },
+    {
+      "ratio": 1,
+      "region": "stl",
+      "sources": ["streets/1021/1569.bin", "tiles/canopy/15/8170/12557.webp"],
+      "variant": {
+        "name": "plain",
+        "params": { "plain": true }
+      },
+      "x": 8170,
+      "y": 12557,
+      "z": 15
+    }
+  ]
+}

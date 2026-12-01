@@ -1,15 +1,10 @@
 <script lang="ts">
 import { cityInSentence } from "../src/cities";
 import { CITY_SOURCES, SHARED_SOURCES } from "../src/credits";
-import {
-  FiExternalLink,
-  FiInfo,
-  FiMapPin,
-  FiX,
-  SiGithub,
-} from "../src/icons/glyphs";
+import { FiExternalLink, FiInfo, FiX, SiGithub } from "../src/icons/glyphs";
 import { ABOUT_PAGE } from "../src/pages";
 import { REPO_URL } from "../src/site";
+import BrandMark from "./brand-mark.svelte";
 import { useCity } from "./city-context";
 import Icon from "./icon.svelte";
 import Sheet from "./sheet.svelte";
@@ -43,11 +38,7 @@ const dataHeading = $derived(`${active().name} data`);
   width="md:max-w-md"
 >
   <div class="flex shrink-0 items-start gap-3">
-    <span
-      class="scenic-logo-pin grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg"
-    >
-      <Icon icon={FiMapPin} class="h-5 w-5" />
-    </span>
+    <BrandMark class="scenic-logo h-11 w-11 shrink-0 rounded-[22%] shadow-lg" />
     <div class="min-w-0 flex-1">
       <h2 id="about-title" class="text-lg font-semibold tracking-tight">
         Scenic Route

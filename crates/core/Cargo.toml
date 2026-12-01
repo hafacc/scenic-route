@@ -9,17 +9,32 @@ authors.workspace = true
 [lints]
 workspace = true
 
+[features]
+# the small graphs of the core's tests, for other crates' tests
+test-graph = []
+
 [dependencies]
+# the PNG chunks' and zlib stream's checksums, the costly part of a stored PNG
+crc32fast = "1.5"
 # the pollen rows ship gzipped; the pure-Rust backend keeps the wasm build free of C
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+i_overlay = "9.2.1"
+image-webp = "0.2.4"
 # The platform's exp, sin and the rest differ in the last bit (Apple's from WebAssembly's), which
 # moves pins and routes; one implementation makes every build route alike (directions excepted).
 libm = "0.2.16"
+# place search's \p{L}, \p{N} and \p{M} classes, as the web's search regexes use them
+regex = "1.12"
 serde = { version = "1.0", features = ["derive"] }
 # exact float parsing, as JSON.parse reads a number
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
+simd-adler32 = "0.3.10"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# place search folds names as the web's String.normalize("NFKD") does
+unicode-normalization = "0.1"
 
 [dev-dependencies]
+png = "0.18.1"
 sha2 = "0.11.0"
 # the pollen-field tiles are lossless, so libwebp decodes them as the TS fixture writer's dwebp did
 webp = { version = "0.3", default-features = false }

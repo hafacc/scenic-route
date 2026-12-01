@@ -69,6 +69,9 @@ const STREET_QUALITY = 0.6;
 // Small so "Joe's Pizza" beats a longer name without the longer one becoming unfindable.
 const COVERAGE_EXPONENT = 0.3;
 const FIRST_WORD_BONUS = 1.1;
+// On top of it where the name starts with everything typed: "Peter Luger" wants the steak house before
+// the shorter "Above Peter Luger", though not before a name far nearer or far better known.
+const OPENING_BONUS = 1.15;
 const WHOLE_NAME_BONUS = 1.15;
 
 // Prominence spans 3.3:1 so a station outranks a nail salon on an equal match without hiding it.
@@ -563,15 +566,16 @@ function spellingsOf(kind: DocKind, name: string): string[][] {
   return spelled === null ? [words] : [words, spelled];
 }
 
-// Query words that only matched a name word another query word claimed ("shake sh" on "Shake Top").
-// Kuhn's augmenting-path matching over the decoded name, since the index stores no word positions.
-function doubledWords(
+// Whether a query word matches a name word.
+type Reaches = (word: number, name: number) => boolean;
+
+function reachesOf(
   queryWords: readonly QueryWord[],
   nameWords: readonly string[],
-): number {
+): Reaches {
   const encoded = new Array<Uint8Array | null>(nameWords.length).fill(null);
   // The dictionary's rule, fuzzy included; else a corrected word claims nothing and doubling returns.
-  const reaches = (word: number, name: number): boolean => {
+  return (word, name) => {
     if (nameWords[name].startsWith(queryWords[word].text)) {
       return true;
     } else if (queryWords[word].edits === 0) {
@@ -585,6 +589,31 @@ function doubledWords(
       );
     }
   };
+}
+
+// Whether the name starts with what was typed, corrections included and only the last word unfinished.
+function opensName(
+  queryWords: readonly QueryWord[],
+  nameWords: readonly string[],
+  reaches: Reaches,
+): boolean {
+  return (
+    queryWords.length <= nameWords.length &&
+    queryWords.every(
+      ({ text, last, edits }, at) =>
+        reaches(at, at) &&
+        (last || Math.abs(nameWords[at].length - text.length) <= edits),
+    )
+  );
+}
+
+// Query words that only matched a name word another query word claimed ("shake sh" on "Shake Top").
+// Kuhn's augmenting-path matching over the decoded name, since the index stores no word positions.
+function doubledWords(
+  queryWords: readonly QueryWord[],
+  nameWords: readonly string[],
+  reaches: Reaches,
+): number {
   const takenBy = new Array<number>(nameWords.length).fill(-1);
   const walked = new Array<boolean>(nameWords.length).fill(false);
   const claim = (word: number): boolean => {
@@ -813,8 +842,10 @@ export function searchNames(
     const kind = unpackKind(index.kindFlags[doc]);
     let best = { text: 0, score: 0 };
     for (const nameWords of spellingsOf(kind, name)) {
-      const answered = named - doubledWords(queryWords, nameWords);
+      const reaches = reachesOf(queryWords, nameWords);
+      const answered = named - doubledWords(queryWords, nameWords, reaches);
       const leads = nameWords.length > 0 && nameWords[0].startsWith(tokens[0]);
+      const opens = opensName(queryWords, nameWords, reaches);
       const whole =
         nameWords.length > 0 && nameWords.every((word) => typed.has(word));
       const place = placeFactor(
@@ -840,6 +871,7 @@ export function searchNames(
           Math.min(nameWords.length, MAX_NAME_TOKENS),
         ) *
         (leads ? FIRST_WORD_BONUS : 1) *
+        (opens ? OPENING_BONUS : 1) *
         (whole ? WHOLE_NAME_BONUS : 1);
       if (text * place > best.score) {
         best = { text, score: text * place };

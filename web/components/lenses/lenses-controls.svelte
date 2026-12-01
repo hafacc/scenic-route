@@ -10,7 +10,12 @@ import {
 import { EXPLORER_PAGE } from "../../src/pages";
 import { loadPollenFeed } from "../../src/pollen/feed";
 import { getPollenOff } from "../../src/pollen/filter";
-import { encodeLenses, encodeView, shareUrl } from "../../src/url-state";
+import {
+  encodeLenses,
+  encodeLensShare,
+  type LensUrlState,
+  shareUrl,
+} from "../../src/url-state";
 import ShellToolbar from "../shell-toolbar.svelte";
 import type { ShellDeck } from "../shell-types";
 import UrlSync from "../url-sync.svelte";
@@ -89,8 +94,8 @@ function handleToggles(next: Toggles): void {
 }
 
 // The clock is in neither: Lenses routes at now, and `encodeLenses` writes no hour.
-function encode(): URLSearchParams {
-  return encodeLenses({
+function state(): LensUrlState {
+  return {
     start: shell.manualStart,
     dest: shell.dest,
     pin: shell.searchPin,
@@ -99,24 +104,21 @@ function encode(): URLSearchParams {
     toggles: deck.toggles,
     customHour: null,
     customDay: null,
-  });
+  };
+}
+
+function encode(): URLSearchParams {
+  return encodeLenses(state());
 }
 
 function composeShareUrl(): string {
-  const params = encode();
-  const camera = shell.camera();
-  if (camera) {
-    // The layers are the lens's, so the link names the lens rather than listing them; a lens
-    // that routes on pollen carries the trees switched off, which change its route.
-    const pollen = lens.weights.pollen !== undefined ? ["pollen"] : [];
-    for (const [key, value] of encodeView(camera, pollen, city.id, [
-      ...getPollenOff(),
-    ])) {
-      if (key !== "layers") {
-        params.append(key, value);
-      }
-    }
-  }
+  const params = encodeLensShare(
+    state(),
+    shell.camera(),
+    city.id,
+    lens.weights.pollen !== undefined,
+    [...getPollenOff()],
+  );
   return shareUrl(window.location, params);
 }
 </script>

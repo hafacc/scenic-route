@@ -6159,6 +6159,7 @@
     "routing/shade/stl/bins.json": { "bytes": 5948, "sha256": "53aa50fe6e7d92ef09fc25c0d686c1bd0f64b5fcf1d4b443cda3539a23e39075" },
     "routing/stl.bin": { "bytes": 9494440, "sha256": "472cdc3e8d1d478c7e057a3a94cd14a7de3872701bf092953510bdb65df46f6d" },
     "routing/stl.version.json": { "bytes": 139, "sha256": "657655cc1de3afa12fd3d900d60af5761ab51929853bbe0bbcb11b73892ba95f" },
+    "subway/stl.bin": { "bytes": 21033, "sha256": "0ebc3bd366b9e6adc0a1026004bc9d443c49fe29833129dd3cc7a36bdccbfd70" },
     "tiles/pollen-field/0/14/4076/6285.webp": { "bytes": 42, "sha256": "3ec31855dad63f60147dd7b268635800d9a3d21ecf8861e23a3911b59d094a81" },
     "tiles/pollen-field/0/14/4076/6286.webp": { "bytes": 42, "sha256": "3ec31855dad63f60147dd7b268635800d9a3d21ecf8861e23a3911b59d094a81" },
     "tiles/pollen-field/0/14/4076/6287.webp": { "bytes": 42, "sha256": "3ec31855dad63f60147dd7b268635800d9a3d21ecf8861e23a3911b59d094a81" },

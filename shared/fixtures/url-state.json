@@ -205,6 +205,137 @@
         "stored": true
       }
     ],
+    "links": [
+      {
+        "hash": "#pin=40.741895,-73.989308",
+        "lenses": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "query": null,
+        "view": { "camera": null, "city": null, "overlays": null, "pollenOff": null }
+      },
+      {
+        "hash": "#to=40.785091,-73.968285&lens=pollen&alt=1&sun=sun&hills=none&ferries=1&at=40.7128,-74.006,15.5&city=nyc&pollen-off=Quercus,unnamed",
+        "lenses": {
+          "alt": 1,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "pollen",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "none", "sun": "sun" }
+        },
+        "query": null,
+        "view": {
+          "camera": {
+            "center": { "lat": 40.7128, "lng": -74.006 },
+            "zoom": 15.5
+          },
+          "city": "nyc",
+          "overlays": null,
+          "pollenOff": ["Quercus", "unnamed"]
+        }
+      },
+      {
+        "hash": "#q=4651%20Maryland%20Ave&city=stl",
+        "lenses": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "query": "4651 Maryland Ave",
+        "view": { "camera": null, "city": "stl", "overlays": null, "pollenOff": null }
+      },
+      {
+        "hash": "#q=%20%20",
+        "lenses": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "query": null,
+        "view": { "camera": null, "city": null, "overlays": null, "pollenOff": null }
+      },
+      {
+        "hash": "#from=38.64,-90.26&to=38.65,-90.25&at=38.645,-90.255,16&city=stl",
+        "lenses": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 38.65, "lng": -90.25 },
+          "lens": "naturalist",
+          "pin": null,
+          "start": { "lat": 38.64, "lng": -90.26 },
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "query": null,
+        "view": {
+          "camera": {
+            "center": { "lat": 38.645, "lng": -90.255 },
+            "zoom": 16
+          },
+          "city": "stl",
+          "overlays": null,
+          "pollenOff": null
+        }
+      },
+      {
+        "hash": "#lens=historic&alt=0",
+        "lenses": {
+          "alt": 0,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "historic",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "query": null,
+        "view": { "camera": null, "city": null, "overlays": null, "pollenOff": null }
+      },
+      {
+        "hash": "#at=40.7,-73.9,14&city=nyc",
+        "lenses": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "query": null,
+        "view": {
+          "camera": {
+            "center": { "lat": 40.7, "lng": -73.9 },
+            "zoom": 14
+          },
+          "city": "nyc",
+          "overlays": null,
+          "pollenOff": null
+        }
+      }
+    ],
     "route": [
       {
         "hash": "",
@@ -1525,6 +1656,85 @@
           "customHour": null,
           "dest": null,
           "lens": "pollen",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      }
+    ],
+    "links": [
+      {
+        "camera": null,
+        "city": "nyc",
+        "hash": "#pin=40.741895,-73.989308",
+        "pollenOff": [],
+        "pricesPollen": false,
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#from=40.712776,-74.005974&to=40.785091,-73.968285&pin=40.741895,-73.989308&lens=pollen&alt=1&sun=neutral&hills=any&ferries=1&at=40.7128,-74.006,15.5&city=nyc&pollen-off=Quercus,unnamed",
+        "pollenOff": ["unnamed", "Quercus"],
+        "pricesPollen": true,
+        "state": {
+          "alt": 1,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "pollen",
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": { "lat": 40.712776, "lng": -74.005974 },
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#to=40.785091,-73.968285&lens=rain&at=40.7128,-74.006,15.5&city=nyc",
+        "pollenOff": ["Quercus"],
+        "pricesPollen": false,
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "rain",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "camera": {
+          "center": { "lat": 38.6451234567, "lng": -90.2551234567 },
+          "zoom": 16.789
+        },
+        "city": "stl",
+        "hash": "#to=40.785091,-73.968285&lens=naturalist&alt=0&sun=neutral&hills=any&ferries=1&at=38.645123,-90.255123,16.79&city=stl",
+        "pollenOff": [],
+        "pricesPollen": false,
+        "state": {
+          "alt": 0,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "naturalist",
           "pin": null,
           "start": null,
           "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }

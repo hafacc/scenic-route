@@ -5,9 +5,8 @@ import { offeredOverlays } from "../overlays/registry";
 import { familiarByte, familiarField } from "../routing/familiar";
 import { edgeDurableKey } from "../routing/graph";
 import { projectX, projectY } from "../tiles/mercator";
-import { heatPoints, heatVersion } from "./heat";
-import { HEAT_TILE_SIZE, heatAlpha } from "./heat-raster";
-import { walkBand, walkStrokes } from "./strokes";
+import { HEAT_LINE_VALUES, heatLines } from "./heat";
+import { HEAT_TILE_SIZE, heatAlpha, heatRadius } from "./heat-raster";
 import { BOWED, NODES, walkGraph } from "./walks.fixture";
 
 const NOW = Date.UTC(2026, 9, 14);
@@ -38,36 +37,30 @@ function tileOf(node: number, z: number) {
   };
 }
 
-test("points run only along walked edges, weighted by familiarity and length", () => {
-  const { graph, field } = walked(1);
-  const points = heatPoints(graph, field);
-  expect(points.length % 3).toBe(0);
-  let weight = 0;
-  for (let at = 2; at < points.length; at += 3) {
-    weight += points[at];
+test("lines run only along walked edges, at their familiarity", () => {
+  const { graph, field } = walked(0.5);
+  const lines = heatLines(graph, field);
+  expect(lines.length).toBe(BOWED.length * HEAT_LINE_VALUES);
+  for (const [index, edge] of BOWED.entries()) {
+    const a = NODES[graph.edgeNodeA[edge]];
+    const b = NODES[graph.edgeNodeB[edge]];
+    const [x0, y0, x1, y1, familiarity] = lines.slice(index * HEAT_LINE_VALUES);
+    expect(x0).toBeCloseTo(projectX(a.lng, 0), 6);
+    expect(y0).toBeCloseTo(projectY(a.lat, 0), 6);
+    expect(x1).toBeCloseTo(projectX(b.lng, 0), 6);
+    expect(y1).toBeCloseTo(projectY(b.lat, 0), 6);
+    expect(familiarity).toBe(familiarByte(0.5) / 255);
   }
-  const length = BOWED.reduce((sum, edge) => {
-    const a = graph.edgeNodeA[edge];
-    const b = graph.edgeNodeB[edge];
-    return (
-      sum +
-      Math.hypot(
-        projectX(NODES[b].lng, 0) - projectX(NODES[a].lng, 0),
-        projectY(NODES[b].lat, 0) - projectY(NODES[a].lat, 0),
-      )
-    );
-  }, 0);
-  expect(weight).toBeCloseTo((familiarByte(1) / 255) * length, 12);
 });
 
-test("a walked street is hot where it runs and cold away from it, at every pyramid zoom", () => {
+test("a walked street is as strong at every zoom, and nothing away from it", () => {
   const { graph, field } = walked(1);
-  const points = heatPoints(graph, field);
+  const lines = heatLines(graph, field);
   const strengths: number[] = [];
-  for (const z of [11, 13]) {
+  for (const z of [11, 13, 14, 16, 18]) {
     // Node 2 is the bowed way's midpoint, which the walk passed through.
     const { x, y, column, row } = tileOf(2, z);
-    const alpha = heatAlpha(points, z, x, y);
+    const alpha = heatAlpha(lines, z, x, y);
     strengths.push(alpha[row * HEAT_TILE_SIZE + column]);
     // The far corner of the tile is nowhere near the street.
     const far = (column + 128) % HEAT_TILE_SIZE;
@@ -75,10 +68,33 @@ test("a walked street is hot where it runs and cold away from it, at every pyram
     expect(alpha[away * HEAT_TILE_SIZE + far]).toBe(0);
   }
   for (const strength of strengths) {
-    expect(strength).toBeGreaterThan(60);
+    expect(strength).toBeGreaterThan(190);
+    expect(strength).toBeLessThan(215);
   }
-  // A line integral, so one street reads about as strong at either zoom.
-  expect(Math.abs(strengths[0] - strengths[1])).toBeLessThan(60);
+});
+
+test("the glow widens with the zoom, more slowly than the street", () => {
+  expect(heatRadius(11)).toBe(heatRadius(13));
+  for (let z = 13; z < 20; z++) {
+    expect(heatRadius(z + 1)).toBeGreaterThan(heatRadius(z));
+    expect(heatRadius(z + 1)).toBeLessThan(2 * heatRadius(z));
+  }
+});
+
+test("a street cut in two, or crossed by another, is no darker there", () => {
+  const z = 13;
+  const at = (x: number, y: number) => [x / 2 ** z, y / 2 ** z];
+  const whole = [...at(0, 100), ...at(200, 100), 1];
+  const cut = [
+    ...[...at(0, 100), ...at(100, 100), 1],
+    ...[...at(100, 100), ...at(200, 100), 1],
+  ];
+  const crossed = [...whole, ...[...at(100, 0), ...at(100, 200), 1]];
+  const strength = (lines: number[]): number =>
+    heatAlpha(Float64Array.from(lines), z, 0, 0)[100 * HEAT_TILE_SIZE + 100];
+  expect(strength(cut)).toBe(strength(whole));
+  expect(strength(crossed)).toBeLessThanOrEqual(213);
+  expect(strength(crossed)).toBeGreaterThanOrEqual(strength(whole));
 });
 
 test("a newer walk reads hotter, and no walks draw nothing", () => {
@@ -86,39 +102,12 @@ test("a newer walk reads hotter, and no walks draw nothing", () => {
   const recent = walked(1);
   const { x, y, column, row } = tileOf(2, 13);
   const at = row * HEAT_TILE_SIZE + column;
-  const faint = heatAlpha(heatPoints(old.graph, old.field), 13, x, y)[at];
-  const strong = heatAlpha(heatPoints(recent.graph, recent.field), 13, x, y)[
-    at
-  ];
+  const faint = heatAlpha(heatLines(old.graph, old.field), 13, x, y)[at];
+  const strong = heatAlpha(heatLines(recent.graph, recent.field), 13, x, y)[at];
   expect(strong).toBeGreaterThan(faint);
   expect(heatAlpha(new Float64Array(0), 13, x, y).every((v) => v === 0)).toBe(
     true,
   );
-});
-
-test("the version follows the points, so unchanged history keeps its tiles", () => {
-  const { graph, field } = walked(1);
-  const again = walked(1);
-  const faded = walked(0.5);
-  expect(heatVersion(heatPoints(graph, field))).toBe(
-    heatVersion(heatPoints(again.graph, again.field)),
-  );
-  expect(heatVersion(heatPoints(graph, field))).not.toBe(
-    heatVersion(heatPoints(faded.graph, faded.field)),
-  );
-  expect(heatVersion(heatPoints(graph, field))).toMatch(/^[0-9a-f]{8}$/);
-});
-
-test("strokes land walked edges in the band their familiarity reads", () => {
-  expect(walkBand(familiarByte(0.4) / 255)).toBe(0);
-  expect(walkBand(familiarByte(0.6) / 255)).toBe(1);
-  expect(walkBand(familiarByte(1) / 255)).toBe(2);
-  const { graph, field } = walked(0.4);
-  const bands = walkStrokes(graph, field);
-  // The bowed way's two edges join through its midpoint into one stroke.
-  expect(bands[0].starts.length - 1).toBe(1);
-  expect(bands[1].starts.length - 1).toBe(0);
-  expect(bands[2].starts.length - 1).toBe(0);
 });
 
 test("the walks layer is offered only where the shell has found walks", () => {

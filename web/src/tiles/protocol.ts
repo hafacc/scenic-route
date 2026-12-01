@@ -79,6 +79,12 @@ export interface TreeCoverParams {
   color: Record<ThemeName, string>;
 }
 
+// The device's walks, drawn from the lines last sent (WalkLinesMessage) and tinted here.
+export interface WalksParams {
+  kind: "walks";
+  color: Record<ThemeName, string>;
+}
+
 /** The kinds the worker answers with an encoded vector tile rather than an image. */
 export type VectorTileParams = StreetScoreParams | TreeDotsParams;
 
@@ -91,7 +97,8 @@ export type TileParams =
   | CanopyParams
   | ElevationParams
   | ShadeParams
-  | TreeCoverParams;
+  | TreeCoverParams
+  | WalksParams;
 
 export interface DrawMessage {
   type: "draw";
@@ -128,11 +135,18 @@ export interface ShedDecksMessage {
   decks: ShedDecks;
 }
 
+/** The streets walked, as `heatLines` cuts them (../walks/heat). */
+export interface WalkLinesMessage {
+  type: "walk-lines";
+  lines: Float64Array<ArrayBuffer>;
+}
+
 export type ToWorker =
   | DrawMessage
   | CancelMessage
   | ShadePrefetchMessage
   | ShedDecksMessage
+  | WalkLinesMessage
   | ThemeMessage;
 
 /** The worker's answer for one tile: an image, vector tile bytes or an error. */

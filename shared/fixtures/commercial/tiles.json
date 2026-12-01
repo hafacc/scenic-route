@@ -1,0 +1,22 @@
+{
+  "params": { "kind": "commercial" },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 1,
+      "region": "nyc",
+      "sources": ["commercial/1205/1541.bin", "streets/1205/1541.bin"],
+      "x": 4822,
+      "y": 6165,
+      "z": 14
+    },
+    {
+      "ratio": 2,
+      "region": "nyc",
+      "sources": ["commercial/1205/1541.bin", "streets/1205/1541.bin"],
+      "x": 19291,
+      "y": 24661,
+      "z": 16
+    }
+  ]
+}

@@ -34,8 +34,6 @@ import {
   shedLayers,
   TREE_COVER_SOURCE,
   treeCoverLayer,
-  WALKS_SOURCE,
-  walkLayers,
 } from "./strokes";
 import { SUBWAY_LINES, subwayLineLayer } from "./subway-lines";
 import {
@@ -94,6 +92,7 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
     ],
   },
   { source: "pollen", sourceMinZoom: PYRAMID_MIN_ZOOM },
+  { source: "walks-heat", sourceMinZoom: PYRAMID_MIN_ZOOM },
   { source: "shade-a", minZoom: 10, opacity: 0, fadeMs: SHADE_FADE_MS },
   { source: "shade-b", minZoom: 10, opacity: 0, fadeMs: SHADE_FADE_MS },
   { source: "commercial", minZoom: 10 },
@@ -103,19 +102,13 @@ const IMAGE_OVERLAYS: readonly ImageOverlay[] = [
     maxZoom: STROKE_MIN_ZOOM,
     opacity: imageOut(1),
   },
-  {
-    source: "walks-heat",
-    sourceMinZoom: PYRAMID_MIN_ZOOM,
-    maxZoom: STROKE_MIN_ZOOM,
-    opacity: imageOut(1),
-  },
 ];
 
-// Street score, the tree dots and then the areas sit above the washes, under shade and every finer layer.
+// Street score, the tree dots and then the areas sit above the washes and the walks, under shade and every finer layer.
 const WASHES_BELOW =
-  IMAGE_OVERLAYS.findIndex(({ source }) => source === "pollen") + 1;
+  IMAGE_OVERLAYS.findIndex(({ source }) => source === "walks-heat") + 1;
 
-// Tree cover, sheds and walks sit above shade and commercial, in that order, each image under its lines.
+// Tree cover and sheds sit above shade and commercial, in that order, each image under its lines.
 const TREE_COVER_BELOW = IMAGE_OVERLAYS.findIndex(
   ({ source }) => source === "tree-cover-pyramid",
 );
@@ -207,9 +200,10 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
     TREE_DOTS_SOURCE,
     TREE_DOTS_LEVEL,
   );
-  for (const id of [TREE_COVER_SOURCE, WALKS_SOURCE]) {
-    sources[id] = vectorTileSource(id, STROKES_LEVEL);
-  }
+  sources[TREE_COVER_SOURCE] = vectorTileSource(
+    TREE_COVER_SOURCE,
+    STROKES_LEVEL,
+  );
   for (const id of [
     "historic",
     "highways",
@@ -247,8 +241,6 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
       imageLayer(overlayNamed("tree-cover-pyramid")),
       treeCoverLayer(theme),
       ...shedLayers(theme),
-      imageLayer(overlayNamed("walks-heat")),
-      ...walkLayers(theme),
       ferryLayer(theme),
       ...highwayLayers(theme),
       subwayLineLayer(theme),

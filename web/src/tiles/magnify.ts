@@ -1,4 +1,4 @@
-import { fetchData, siteUrl } from "../data/url";
+import { fetchData } from "../data/url";
 import type { TileCoords } from "./protocol";
 
 // Stretched <img>s seam at tile edges, so a source tile is resampled with its eight neighbors around it.
@@ -39,11 +39,8 @@ export function tileUrl(
     .replace("{y}", String(y));
 }
 
-// `__` paths are drawn by the service worker on the site's origin; everything else is data.
 async function fetchBitmap(path: string): Promise<Source> {
-  const response = path.startsWith("__")
-    ? await fetch(siteUrl(path))
-    : await fetchData(path);
+  const response = await fetchData(path);
   // The pyramids are sparse, so a 404 means "nothing here", not a failure.
   if (!response.ok) {
     return { bitmap: null, failed: false };

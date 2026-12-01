@@ -1,0 +1,32 @@
+{
+  "params": {
+    "color": { "dark": "#a9c7b0", "light": "#56705c" },
+    "kind": "tree-cover",
+    "maxNativeZoom": 13,
+    "url": "tiles/tree-cover/nyc/{z}/{x}/{y}.webp"
+  },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 1,
+      "region": "nyc",
+      "sources": ["tiles/tree-cover/nyc/11/603/769.webp"],
+      "x": 603,
+      "y": 769,
+      "z": 11
+    },
+    {
+      "ratio": 2,
+      "region": "nyc",
+      "sources": [
+        "tiles/tree-cover/nyc/13/2411/3078.webp", "tiles/tree-cover/nyc/13/2412/3076.webp",
+        "tiles/tree-cover/nyc/13/2412/3077.webp", "tiles/tree-cover/nyc/13/2412/3078.webp",
+        "tiles/tree-cover/nyc/13/2413/3076.webp", "tiles/tree-cover/nyc/13/2413/3077.webp",
+        "tiles/tree-cover/nyc/13/2413/3078.webp"
+      ],
+      "x": 9651,
+      "y": 12311,
+      "z": 15
+    }
+  ]
+}

@@ -29,8 +29,10 @@ import type { PlanReply } from "../src/routing/protocol";
 import type { RouteClock } from "../src/routing/route-time";
 import type { RouteResult } from "../src/routing/search";
 import type { Snap } from "../src/routing/snap";
+import { decodeSubway, type Subway } from "../src/subway/format";
 import { diskTiles } from "./core-wasm";
 import { PUBLIC_DIR } from "./data-units";
+import { cardsRecord } from "./golden-cards";
 import { prepareCore } from "./golden-routes";
 
 // As components/shell-helpers.ts sets them for the directions panel.
@@ -57,12 +59,17 @@ const WINDS: Readonly<Record<string, readonly (Wind | null)[]>> = {
   ],
 };
 
+/** One sampled trip: the ends asked for, their snaps and its departure. */
 export interface PlanTrip {
+  // The points asked for, which the ends were snapped from.
+  from: { lat: number; lng: number };
+  to: { lat: number; lng: number };
   start: Snap;
   dest: Snap;
   departure: number; // index into the departures
 }
 
+/** What the plan recorder reads: the city, its graph and core, the trips, departures and lenses. */
 export interface PlanContext {
   city: City;
   graph: RoutingGraph;
@@ -284,18 +291,47 @@ function planRecord(
   weights: RouteWeights,
   pois: { kind: PoiKind; set: PoiSet; thresholdMeters: number }[],
   fullPath: boolean,
+  cards: {
+    lensId: string;
+    trip: PlanTrip;
+    tracks: Subway | null;
+    into: unknown[];
+    key: Record<string, unknown>;
+  },
 ): Record<string, unknown> {
   const { graph } = ctx;
+  const routes = reply.routes.map((route) => ({
+    route,
+    directions: buildDirections(graph, route.result, {
+      collapseLinearCrossings: true,
+      passed: passedPois(graph, route.result, pois),
+    }),
+    waypoints: ctx.core.waypoints(local, weights, route.result.steps),
+  }));
+  const lens = ctx.lenses.find((candidate) => candidate.id === cards.lensId);
+  if (lens === undefined) {
+    throw new Error(`no lens ${cards.lensId}`);
+  }
+  cards.into.push({
+    ...cards.key,
+    ...cardsRecord(
+      graph,
+      cards.tracks,
+      lens,
+      weights,
+      reply,
+      { from: cards.trip.from, to: cards.trip.to },
+      routes[0]?.directions ?? null,
+      routes[0]?.waypoints ?? null,
+    ),
+  });
   return {
-    routes: reply.routes.map((route, index) => ({
+    routes: routes.map(({ route, directions, waypoints }, index) => ({
       result: resultRecord(route.result, fullPath && index === 0),
       scenicScore: route.scenicScore,
       colorFactor: route.colorFactor,
-      directions: buildDirections(graph, route.result, {
-        collapseLinearCrossings: true,
-        passed: passedPois(graph, route.result, pois),
-      }),
-      waypoints: ctx.core.waypoints(local, weights, route.result.steps),
+      directions,
+      waypoints,
     })),
     bestByFactor: reply.bestByFactor,
     searches: reply.searches,
@@ -307,12 +343,35 @@ function planRecord(
   };
 }
 
+// The agency track shapes rides are drawn along, read only where the graph has rail, as the map does.
+async function loadTracks(ctx: PlanContext): Promise<Subway | null> {
+  if (ctx.graph.boardEdges.length === 0) {
+    return null;
+  }
+  const path = join(PUBLIC_DIR, `subway/${ctx.city.id}.bin`);
+  await ctx.recordInput(path);
+  const bytes = await readFile(path);
+  return decodeSubway(
+    bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    ) as ArrayBuffer,
+  );
+}
+
+/**
+ * Plans a sample of the trips through the worker's core, each with one lens variant, and returns
+ * what the plans golden records: the plans and their cards, the wind plans, the shade and
+ * familiar rows, the route cache sequences and the drags.
+ */
 export async function recordPlans(
   ctx: PlanContext,
   naturalistRoutes: readonly (RouteResult | null)[],
 ): Promise<Record<string, unknown>> {
   const { city, core, trips, departures } = ctx;
   const pois = await loadPoiSets(ctx);
+  const tracks = await loadTracks(ctx);
+  const cards: unknown[] = [];
   const now = departures[0].clock.dateMs;
 
   const shadeVariants = [
@@ -392,7 +451,13 @@ export async function recordPlans(
     plans.push({
       trip: index,
       variant: chosen.id,
-      ...planRecord(ctx, reply, chosen.weights, pois, planned < FULL_PATHS),
+      ...planRecord(ctx, reply, chosen.weights, pois, planned < FULL_PATHS, {
+        lensId: chosen.id.split(":")[0],
+        trip,
+        tracks,
+        into: cards,
+        key: { trip: index, variant: chosen.id },
+      }),
     });
     planned += 1;
   }
@@ -426,7 +491,13 @@ export async function recordPlans(
           trip: index,
           repeat,
           dateMs: at.dateMs,
-          ...planRecord(ctx, reply, pollen.weights, pois, false),
+          ...planRecord(ctx, reply, pollen.weights, pois, false, {
+            lensId: "pollen",
+            trip,
+            tracks,
+            into: cards,
+            key: { trip: index, variant: pollen.id, repeat, wind: true },
+          }),
         });
       }
     }
@@ -534,6 +605,7 @@ export async function recordPlans(
   }
 
   return {
+    cards,
     familiar: { now, records: familiar },
     variants: Object.fromEntries(
       [...planVariants, ...(pollen ? [pollen] : [])].map(({ id, weights }) => [

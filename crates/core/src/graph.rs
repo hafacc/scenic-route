@@ -218,6 +218,8 @@ pub struct Graph {
     max_direct_canopy: f64,
     max_historic: f64,
     max_bridge: f64,
+    max_industrial: f64,
+    max_relief: f64,
     has_tunnels: bool,
     min_ride_sec_per_meter: f64,
     min_access_sec_per_meter: f64,
@@ -354,6 +356,8 @@ impl Graph {
         let max_direct_canopy = f64::from(reader.u8(52)?) / 255.0;
         let max_historic = f64::from(reader.u8(54)?) / 255.0;
         let max_bridge = f64::from(reader.u8(55)?) / 255.0;
+        let max_industrial = f64::from(reader.u8(53)?) / 255.0;
+        let max_relief = f64::from(reader.u16(56)?) / 255.0;
         let has_tunnels = reader.u8(58)? & HAS_TUNNELS_FLAG != 0;
 
         let names = if names_offset == 0 {
@@ -414,6 +418,8 @@ impl Graph {
             max_direct_canopy,
             max_historic,
             max_bridge,
+            max_industrial,
+            max_relief,
             has_tunnels,
             min_ride_sec_per_meter: f64::INFINITY,
             min_access_sec_per_meter: f64::INFINITY,
@@ -677,6 +683,13 @@ impl Graph {
         self.edge_descent.get(&self.bytes, edge)
     }
 
+    /// The edge's source record id, `0xffffffff` for a crossing, link or ferry; every side
+    /// offset from one street shares it.
+    #[inline]
+    pub fn source_id(&self, edge: usize) -> u32 {
+        self.edge_source_id.get(&self.bytes, edge)
+    }
+
     /// The key that survives a rebuild, or None for an edge with no durable identity.
     pub fn durable_key(&self, edge: usize) -> Option<u64> {
         let source_id = self.edge_source_id.get(&self.bytes, edge);
@@ -740,6 +753,16 @@ impl Graph {
     /// The greatest bridge byte over 255.
     pub fn max_bridge(&self) -> f64 {
         self.max_bridge
+    }
+
+    /// The greatest industrial frontage byte over 255.
+    pub fn max_industrial(&self) -> f64 {
+        self.max_industrial
+    }
+
+    /// The greatest relief the header bakes, over 255; zero where the region has no elevation.
+    pub fn max_relief(&self) -> f64 {
+        self.max_relief
     }
 
     /// The least seconds per meter over ride edges; infinite with no rail.
@@ -820,6 +843,24 @@ impl Graph {
             quantized_x += i64::from(zigzag_varint(geometry, &mut cursor));
             quantized_y += i64::from(zigzag_varint(geometry, &mut cursor));
             visit(quantized_x, quantized_y);
+        }
+    }
+
+    /// An edge's vertices in quantized units, as the web's tree cover reads them: its two nodes
+    /// where it stores no geometry, else every stored vertex.
+    pub(crate) fn quantized_vertices(&self, edge: usize, xs: &mut Vec<f64>, ys: &mut Vec<f64>) {
+        xs.clear();
+        ys.clear();
+        if self.edge_geom_offset.get(&self.bytes, edge) == NO_GEOMETRY {
+            for node in [self.node_a(edge), self.node_b(edge)] {
+                xs.push(f64::from(self.node_qx.get(&self.bytes, node)));
+                ys.push(f64::from(self.node_qy.get(&self.bytes, node)));
+            }
+        } else {
+            self.for_each_quantized(edge, |quantized_x, quantized_y| {
+                xs.push(quantized_x as f64);
+                ys.push(quantized_y as f64);
+            });
         }
     }
 
@@ -933,13 +974,41 @@ impl Graph {
         from_meters: f64,
         to_meters: f64,
     ) -> (Vec<f64>, Vec<f64>) {
+        self.sub_edge_path_with(edge, from_meters, to_meters, libm::cos, libm::hypot)
+    }
+
+    /// `sub_edge_path` with the browser's cosine and hypotenuse, for drawings that must match the web's
+    /// to the last bit; routing keeps libm's, which is the same on every target.
+    pub(crate) fn sub_edge_path_as_web(
+        &self,
+        edge: usize,
+        from_meters: f64,
+        to_meters: f64,
+    ) -> (Vec<f64>, Vec<f64>) {
+        self.sub_edge_path_with(
+            edge,
+            from_meters,
+            to_meters,
+            crate::js::js_cos,
+            crate::js::js_hypot,
+        )
+    }
+
+    fn sub_edge_path_with(
+        &self,
+        edge: usize,
+        from_meters: f64,
+        to_meters: f64,
+        cos: fn(f64) -> f64,
+        hypot: fn(f64, f64) -> f64,
+    ) -> (Vec<f64>, Vec<f64>) {
         let (lngs, lats) = self.edge_path(edge);
-        let cos_lat = libm::cos(lats[0] * (std::f64::consts::PI / 180.0));
+        let cos_lat = cos(lats[0] * (std::f64::consts::PI / 180.0));
         let mut cumulative = vec![0.0; lngs.len()];
         for vertex in 1..lngs.len() {
             let delta_x = (lngs[vertex] - lngs[vertex - 1]) * cos_lat;
             let delta_y = lats[vertex] - lats[vertex - 1];
-            cumulative[vertex] = cumulative[vertex - 1] + libm::hypot(delta_x, delta_y);
+            cumulative[vertex] = cumulative[vertex - 1] + hypot(delta_x, delta_y);
         }
         let total = cumulative[lngs.len() - 1];
         let scale = if total > 0.0 {

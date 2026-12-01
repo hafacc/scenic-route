@@ -1,0 +1,863 @@
+{
+  "cities": [
+    {
+      "attribution": "NYC Parks Forestry (ForMS) via NYC Open Data",
+      "bounds": {
+        "east": -73.69948815566987,
+        "north": 40.91551571540774,
+        "south": 40.496840554210316,
+        "west": -74.25549107496913
+      },
+      "field": {
+        "attribution": "path & tree data © OpenStreetMap contributors",
+        "canopy": {
+          "attribution": "Tree canopy © NYC OTI / NYC Parks (2017 LiDAR)",
+          "bytes": 82469746,
+          "file": "nyc.bin",
+          "format": 2,
+          "heightAttribution": "Canopy heights © Ma et al. 2023 (CC BY 4.0)",
+          "heightSourceUrl": "https://doi.org/10.6084/m9.figshare.20522895",
+          "measuredHeights": 496604,
+          "polygons": 1076146,
+          "sha256": "16c31e1005d1cb484130db017ae0d2407f138d67df25d4e158caea3c97585c62",
+          "sourceUrl": "https://services3.arcgis.com/xJHn8F2NTtwCMFtX/arcgis/rest/services/TreeCanopy2017_Simplified_1ft/FeatureServer/0",
+          "squareKm": 172.6,
+          "updated": "2026-09-27",
+          "vertices": 33945341
+        },
+        "clampedTrees": 209,
+        "coverSamples": 1000000,
+        "coverSeed": 42,
+        "crownAllometry": {
+          "a": -0.75195,
+          "b": 2.41418,
+          "form": "loglog",
+          "logBiasCorrection": 0.009885,
+          "source": "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), NoEast London planetree"
+        },
+        "density": {
+          "max": 1,
+          "mean": 0.22,
+          "median": 0.15,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.025,
+            "p30": 0.064,
+            "p40": 0.105,
+            "p5": 0,
+            "p50": 0.15,
+            "p60": 0.202,
+            "p70": 0.268,
+            "p80": 0.363,
+            "p90": 0.545,
+            "p95": 0.759,
+            "p97": 0.902,
+            "p99": 0.993
+          }
+        },
+        "fillSigmaMeters": 15,
+        "genus": {
+          "otherCount": 239433,
+          "table": [
+            { "common": "Oak", "count": 134031, "genus": "Quercus" },
+            { "common": "London planetree", "count": 103403, "genus": "Platanus" },
+            { "common": "Maple", "count": 85742, "genus": "Acer" },
+            { "common": "Honeylocust", "count": 77693, "genus": "Gleditsia" },
+            { "common": "Linden", "count": 60634, "genus": "Tilia" },
+            { "common": "Cherry", "count": 57437, "genus": "Prunus" },
+            { "common": "Pear", "count": 52423, "genus": "Pyrus" },
+            { "common": "Zelkova", "count": 40697, "genus": "Zelkova" },
+            { "common": "Elm", "count": 26988, "genus": "Ulmus" },
+            { "common": "Ginkgo", "count": 24522, "genus": "Ginkgo" },
+            { "common": "Pagoda tree", "count": 20707, "genus": "Styphnolobium" }
+          ]
+        },
+        "imputedDbhInches": 9,
+        "imputedTrees": 720,
+        "land": {
+          "bytes": 197514,
+          "count": 117,
+          "file": "nyc.bin",
+          "format": 1,
+          "sha256": "a9362427dcd7275befbc7e907df72953f39b8d3ee48887c50242a98166da257b"
+        },
+        "maxDbhInches": 60,
+        "meanCoverOverLand": 0.22,
+        "osmImputedCrowns": 26210,
+        "osmTreeDedup": 33418,
+        "osmTrees": 26214,
+        "pollen": {
+          "bytes": 10712388,
+          "count": 892698,
+          "file": "nyc.bin",
+          "format": 1,
+          "sha256": "65f4c66627e736b3353b372613c9ffdd52a2cd0319c1b14005e176755c5a8c0c",
+          "slots": [
+            {
+              "color": 8,
+              "common": "Elm",
+              "count": 27145,
+              "key": "Ulmus",
+              "mix": 0.01883102079311901,
+              "slot": 0,
+              "typical": [67, 85, 105]
+            },
+            {
+              "color": 2,
+              "common": "Maple",
+              "count": 85440,
+              "key": "Acer",
+              "mix": 0.008069963466518844,
+              "slot": 1,
+              "typical": [67, 92, 122]
+            },
+            {
+              "color": 3,
+              "common": "Birch",
+              "count": 4600,
+              "key": "Betula",
+              "mix": 0.002658459198882047,
+              "slot": 2,
+              "typical": [92, 110, 128]
+            },
+            {
+              "color": 4,
+              "common": "Ash",
+              "count": 20603,
+              "key": "Fraxinus",
+              "mix": 0.011382665807988326,
+              "slot": 3,
+              "typical": [98, 115, 132]
+            },
+            {
+              "color": 7,
+              "common": "Zelkova",
+              "count": 40662,
+              "key": "Zelkova",
+              "mix": 0.02003135196064079,
+              "slot": 4,
+              "typical": [100, 115, 130]
+            },
+            {
+              "color": 1,
+              "common": "Planetree",
+              "count": 103281,
+              "key": "Platanus",
+              "mix": 0.4073772900829741,
+              "slot": 5,
+              "typical": [110, 124, 142]
+            },
+            {
+              "color": 9,
+              "common": "Ginkgo",
+              "count": 24496,
+              "key": "Ginkgo",
+              "mix": 0.013233370817496669,
+              "slot": 6,
+              "typical": [115, 128, 142]
+            },
+            {
+              "color": 0,
+              "common": "Oak",
+              "count": 134264,
+              "key": "Quercus",
+              "mix": 0.18249313689069205,
+              "slot": 7,
+              "typical": [112, 130, 153]
+            },
+            {
+              "color": 5,
+              "common": "Mulberry",
+              "count": 7688,
+              "key": "Morus",
+              "mix": 0.10135612521589259,
+              "slot": 8,
+              "typical": [118, 130, 148]
+            },
+            {
+              "color": 6,
+              "common": "Pine",
+              "count": 7800,
+              "key": "Pinus",
+              "mix": 0.005184949179590358,
+              "slot": 9,
+              "typical": [132, 148, 169]
+            },
+            {
+              "color": 10,
+              "common": "Other wind-pollinated",
+              "count": 46742,
+              "key": "other",
+              "mix": 0.026034813681254643,
+              "slot": 10,
+              "typical": [79, 121, 161]
+            }
+          ],
+          "unnamedWeight": 0.5
+        },
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "tightSigmaAcrossMeters": 4,
+        "tightSigmaAlongMeters": 15,
+        "trees": {
+          "bytes": 5402890,
+          "count": 923710,
+          "file": "nyc.bin",
+          "format": 3,
+          "sha256": "9ec0c82e171af1ad2438194384cfa77647c23551adf43e00f9fda53a425a6c02"
+        },
+        "updated": "2026-09-27"
+      },
+      "id": "nyc",
+      "name": "New York City",
+      "paths": {
+        "attribution": "OpenStreetMap contributors",
+        "bytes": 3038012,
+        "density": {
+          "max": 1,
+          "mean": 0.374,
+          "median": 0.305,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0.001,
+            "p20": 0.036,
+            "p30": 0.107,
+            "p40": 0.199,
+            "p5": 0,
+            "p50": 0.305,
+            "p60": 0.425,
+            "p70": 0.559,
+            "p80": 0.714,
+            "p90": 0.897,
+            "p95": 0.976,
+            "p97": 0.996,
+            "p99": 1
+          }
+        },
+        "file": "nyc.bin",
+        "format": 1,
+        "km": 2934.3,
+        "segments": 51362,
+        "sha256": "e76c4c925fc85c82aadb165d0b6c45c18c46c46233eec7281d31c7d61e5ae26b",
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "updated": "2026-09-27",
+        "vertices": 336913,
+        "ways": 51362
+      },
+      "sourceUrl": "https://data.cityofnewyork.us/d/hn5i-inap",
+      "streets": {
+        "alleys": true,
+        "attribution": "NYC DoITT Street Centerline (CSCL) via NYC Open Data",
+        "bytes": 7387669,
+        "densifyMeters": 25,
+        "density": {
+          "max": 1,
+          "mean": 0.253,
+          "median": 0.169,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0.001,
+            "p20": 0.019,
+            "p30": 0.055,
+            "p40": 0.105,
+            "p5": 0,
+            "p50": 0.169,
+            "p60": 0.246,
+            "p70": 0.342,
+            "p80": 0.468,
+            "p90": 0.657,
+            "p95": 0.804,
+            "p97": 0.886,
+            "p99": 0.98
+          }
+        },
+        "file": "nyc.bin",
+        "format": 6,
+        "segments": 122852,
+        "sha256": "e8ceac6306aa111100ee4058ad42e9c34a8ae0d97f2b929ad40944b30ca3d66b",
+        "sidewalkInsetMeters": 2,
+        "sourceUrl": "https://data.cityofnewyork.us/d/inkn-q76z",
+        "updated": "2026-09-27",
+        "vertices": 746605
+      },
+      "trees": 897496,
+      "updated": "2026-09-27"
+    },
+    {
+      "attribution": "SF Public Works street trees via DataSF; Oakland Public Tree Inventory; City of Berkeley street trees (Arborwell survey), frozen copy",
+      "bounds": {
+        "east": -122.11396170101138,
+        "north": 37.90591839002644,
+        "south": 37.665548012654455,
+        "west": -122.51412821607663
+      },
+      "field": {
+        "attribution": "path & tree data © OpenStreetMap contributors",
+        "canopy": {
+          "attribution": "Urban tree canopy © SF Planning (2013 Urban Forest Plan); Canopy © EBRPD / CAL FIRE / Tukman Geospatial (ALCC 1 m LiDAR)",
+          "bytes": 30462525,
+          "file": "sf.bin",
+          "format": 2,
+          "heightAttribution": "Elevation © USGS 3DEP / NASA WERK (CC0); Canopy heights © EBRPD / CAL FIRE / Tukman Geospatial (ALCC 1 m LiDAR CHM)",
+          "heightSourceUrl": "https://nationaldataplatform.org/stac/collections/nasa-werk-dem-ca-sanfrancisco-1-b23",
+          "measuredHeights": 569178,
+          "polygons": 652822,
+          "sha256": "e4ca943a75bf5a168863687a42f364e1371259967d5dddb1bb0a7f8aed21ea50",
+          "sourceUrl": "https://data.sf.gov/d/ni2e-vpbg",
+          "squareKm": 64.4,
+          "updated": "2026-09-27",
+          "vertices": 10780125
+        },
+        "clampedTrees": 752,
+        "coverSamples": 1000000,
+        "coverSeed": 42,
+        "crownAllometry": {
+          "a": 0.69918,
+          "b": 0.36544,
+          "c": -0.0018,
+          "form": "quad",
+          "source": "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), NoCalC London planetree"
+        },
+        "density": {
+          "max": 1,
+          "mean": 0.171,
+          "median": 0.09,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.012,
+            "p30": 0.033,
+            "p40": 0.06,
+            "p5": 0,
+            "p50": 0.09,
+            "p60": 0.126,
+            "p70": 0.177,
+            "p80": 0.266,
+            "p90": 0.479,
+            "p95": 0.721,
+            "p97": 0.852,
+            "p99": 0.968
+          }
+        },
+        "fillSigmaMeters": 15,
+        "genus": {
+          "otherCount": 139794,
+          "table": [
+            { "common": "London planetree", "count": 19101, "genus": "Platanus" },
+            { "common": "Cherry", "count": 17958, "genus": "Prunus" },
+            { "common": "Pear", "count": 11106, "genus": "Pyrus" },
+            { "common": "Magnolia", "count": 9994, "genus": "Magnolia" },
+            { "common": "Swamp myrtle", "count": 8914, "genus": "Tristaniopsis" },
+            { "common": "Victorian box", "count": 8386, "genus": "Pittosporum" },
+            { "common": "Maple", "count": 8381, "genus": "Acer" },
+            { "common": "Oak", "count": 8248, "genus": "Quercus" },
+            { "common": "Fig", "count": 7181, "genus": "Ficus" },
+            { "common": "New Zealand Christmas tree", "count": 6994, "genus": "Metrosideros" },
+            { "common": "Brisbane box", "count": 6724, "genus": "Lophostemon" }
+          ]
+        },
+        "imputedDbhInches": 7,
+        "imputedTrees": 9147,
+        "land": {
+          "bytes": 125787,
+          "count": 83,
+          "file": "sf.bin",
+          "format": 1,
+          "sha256": "b9901b77286c01e296344fcc1854252608aa2224282f816b8d0cbcab20e90b6c"
+        },
+        "maxDbhInches": 60,
+        "meanCoverOverLand": 0.171,
+        "osmImputedCrowns": 10288,
+        "osmTreeDedup": 3154,
+        "osmTrees": 10294,
+        "pollen": {
+          "bytes": 2883768,
+          "count": 240313,
+          "file": "sf.bin",
+          "format": 1,
+          "sha256": "019f24b6dce6a1653b48ddb6018f3a76dc61926f997038078dea11e88ee3bf48",
+          "slots": [
+            {
+              "color": 1,
+              "common": "Cypress and juniper",
+              "count": 4571,
+              "key": "Cupressaceae",
+              "mix": 0.020908857302272987,
+              "slot": 0,
+              "typical": [5, 41, 90]
+            },
+            {
+              "color": 2,
+              "common": "Elm",
+              "count": 4544,
+              "key": "Ulmus",
+              "mix": 0.015397111621261785,
+              "slot": 1,
+              "typical": [32, 56, 91]
+            },
+            {
+              "color": 3,
+              "common": "Ash",
+              "count": 5480,
+              "key": "Fraxinus",
+              "mix": 0.011786715271918064,
+              "slot": 2,
+              "typical": [32, 60, 105]
+            },
+            {
+              "color": 6,
+              "common": "Maple",
+              "count": 8430,
+              "key": "Acer",
+              "mix": 0.0014340836466270545,
+              "slot": 3,
+              "typical": [32, 64, 105]
+            },
+            {
+              "color": 0,
+              "common": "Planetree",
+              "count": 19099,
+              "key": "Platanus",
+              "mix": 0.18823205453967531,
+              "slot": 4,
+              "typical": [60, 84, 120]
+            },
+            {
+              "color": 7,
+              "common": "Oak",
+              "count": 8269,
+              "key": "Quercus",
+              "mix": 0.03897265153816431,
+              "slot": 5,
+              "typical": [51, 91, 151]
+            },
+            {
+              "color": 4,
+              "common": "Ginkgo",
+              "count": 4571,
+              "key": "Ginkgo",
+              "mix": 0.00484660761872311,
+              "slot": 6,
+              "typical": [74, 95, 115]
+            },
+            {
+              "color": 5,
+              "common": "Pine",
+              "count": 4929,
+              "key": "Pinus",
+              "mix": 0.031841652214214304,
+              "slot": 7,
+              "typical": [60, 105, 166]
+            },
+            {
+              "color": 8,
+              "common": "Chinese pistache",
+              "count": 3777,
+              "key": "Pistacia",
+              "mix": 0.001669146907758525,
+              "slot": 8,
+              "typical": [84, 105, 125]
+            },
+            {
+              "color": 9,
+              "common": "Olive",
+              "count": 4064,
+              "key": "Olea",
+              "mix": 0.006985188910706985,
+              "slot": 9,
+              "typical": [110, 135, 166]
+            },
+            {
+              "color": 10,
+              "common": "Other wind-pollinated",
+              "count": 10915,
+              "key": "other",
+              "mix": 0.060626183450924694,
+              "slot": 10,
+              "typical": [15, 74, 166]
+            }
+          ],
+          "unnamedWeight": 0.5
+        },
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "tightSigmaAcrossMeters": 4,
+        "tightSigmaAlongMeters": 15,
+        "trees": {
+          "bytes": 1448065,
+          "count": 252781,
+          "file": "sf.bin",
+          "format": 3,
+          "sha256": "fe69bc9f9d64f902f4cf860b68c7b401b8ba0c3da6439aca9258b5fbe549ad12"
+        },
+        "updated": "2026-09-27"
+      },
+      "id": "sf",
+      "name": "Bay Area",
+      "paths": {
+        "attribution": "OpenStreetMap contributors",
+        "bytes": 1480996,
+        "density": {
+          "max": 1,
+          "mean": 0.258,
+          "median": 0.134,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.006,
+            "p30": 0.031,
+            "p40": 0.073,
+            "p5": 0,
+            "p50": 0.134,
+            "p60": 0.22,
+            "p70": 0.337,
+            "p80": 0.508,
+            "p90": 0.773,
+            "p95": 0.926,
+            "p97": 0.971,
+            "p99": 0.997
+          }
+        },
+        "file": "sf.bin",
+        "format": 1,
+        "km": 1395.5,
+        "segments": 24428,
+        "sha256": "e139892f998fbf3b314921870a05458c31e3eff39d485e4cbfed3a9acfa9649b",
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "updated": "2026-09-27",
+        "vertices": 169742,
+        "ways": 24428
+      },
+      "sourceUrl": "https://data.sf.gov/d/tkzw-k3nq",
+      "streets": {
+        "alleys": false,
+        "attribution": "SF basemap street centerlines via DataSF; Alameda County Street Centerlines via Alameda County GIS",
+        "bytes": 2883366,
+        "densifyMeters": 25,
+        "density": {
+          "max": 1,
+          "mean": 0.19,
+          "median": 0.114,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.01,
+            "p30": 0.033,
+            "p40": 0.067,
+            "p5": 0,
+            "p50": 0.114,
+            "p60": 0.178,
+            "p70": 0.257,
+            "p80": 0.35,
+            "p90": 0.499,
+            "p95": 0.636,
+            "p97": 0.72,
+            "p99": 0.849
+          }
+        },
+        "file": "sf.bin",
+        "format": 6,
+        "segments": 37374,
+        "sha256": "456ed0db67c0c2c45fdf9c8631f473be967485c0efa50e154864b0f905f533e3",
+        "sidewalkInsetMeters": 2,
+        "sourceUrl": "https://data.sf.gov/d/3psu-pn9h",
+        "updated": "2026-09-27",
+        "vertices": 363403
+      },
+      "trees": 242487,
+      "updated": "2026-09-27"
+    },
+    {
+      "attribution": "City of St. Louis Forestry Division street and park trees",
+      "bounds": {
+        "east": -90.03909678229087,
+        "north": 38.77700916950935,
+        "south": 38.53100510524067,
+        "west": -90.45466887388689
+      },
+      "field": {
+        "attribution": "path & tree data © OpenStreetMap contributors",
+        "canopy": {
+          "attribution": "Tree cover © US EPA EnviroAtlas (St. Louis 1 m land cover)",
+          "bytes": 21217946,
+          "file": "stl.bin",
+          "format": 2,
+          "heightAttribution": "Canopy heights © Meta and World Resources Institute (CC BY 4.0)",
+          "heightSourceUrl": "https://registry.opendata.aws/dataforgood-fb-forests/",
+          "measuredHeights": 120211,
+          "polygons": 290414,
+          "sha256": "e5e45cce5767afc97f664cdd864d07e6ec6f8eb3b3496d2377d9c1d34cfbeef1",
+          "sourceUrl": "https://enviroatlas.epa.gov/enviroatlas/datafactsheets/fct_meter_scale_urban_land_cover.pdf",
+          "squareKm": 106.8,
+          "updated": "2026-11-27",
+          "vertices": 8184226
+        },
+        "clampedTrees": 21,
+        "coverSamples": 1000000,
+        "coverSeed": 42,
+        "crownAllometry": {
+          "a": -0.58934,
+          "b": 2.25241,
+          "form": "loglog",
+          "logBiasCorrection": 0.0086,
+          "source": "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), LoMidW red maple"
+        },
+        "density": {
+          "max": 1,
+          "mean": 0.317,
+          "median": 0.261,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0.002,
+            "p20": 0.028,
+            "p30": 0.089,
+            "p40": 0.17,
+            "p5": 0,
+            "p50": 0.261,
+            "p60": 0.359,
+            "p70": 0.465,
+            "p80": 0.585,
+            "p90": 0.737,
+            "p95": 0.851,
+            "p97": 0.915,
+            "p99": 0.989
+          }
+        },
+        "fillSigmaMeters": 15,
+        "genus": {
+          "otherCount": 80585,
+          "table": [
+            { "common": "Maple", "count": 22473, "genus": "Acer" },
+            { "common": "Oak", "count": 17668, "genus": "Quercus" },
+            { "common": "Pear", "count": 5930, "genus": "Pyrus" },
+            { "common": "Elm", "count": 5677, "genus": "Ulmus" },
+            { "common": "Ash", "count": 5272, "genus": "Fraxinus" },
+            { "common": "Redbud", "count": 5108, "genus": "Cercis" },
+            { "common": "London planetree", "count": 4948, "genus": "Platanus" },
+            { "common": "Linden", "count": 4328, "genus": "Tilia" },
+            { "common": "Pine", "count": 3424, "genus": "Pinus" },
+            { "common": "Cherry", "count": 3255, "genus": "Prunus" },
+            { "common": "Sweetgum", "count": 3008, "genus": "Liquidambar" }
+          ]
+        },
+        "imputedDbhInches": 7,
+        "imputedTrees": 12425,
+        "land": {
+          "bytes": 15371,
+          "count": 2,
+          "file": "stl.bin",
+          "format": 1,
+          "sha256": "a4d372a6a4340b5843c7d605148f11fd8f3345869670b6dbd805f97eed2abad4"
+        },
+        "maxDbhInches": 60,
+        "meanCoverOverLand": 0.317,
+        "osmImputedCrowns": 37744,
+        "osmTreeDedup": 25807,
+        "osmTrees": 37744,
+        "pollen": {
+          "bytes": 1467732,
+          "count": 122310,
+          "file": "stl.bin",
+          "format": 1,
+          "sha256": "70b00b01657407f4d179a13c204d244422f12695819eb1878a36137e3e0f4bb0",
+          "slots": [
+            {
+              "color": 3,
+              "common": "Elm",
+              "count": 5677,
+              "key": "Ulmus",
+              "mix": 0.024700199346003784,
+              "slot": 0,
+              "typical": [49, 67, 91]
+            },
+            {
+              "color": 0,
+              "common": "Maple",
+              "count": 22473,
+              "key": "Acer",
+              "mix": 0.016212647657266134,
+              "slot": 1,
+              "typical": [53, 74, 108]
+            },
+            {
+              "color": 2,
+              "common": "Birch",
+              "count": 2004,
+              "key": "Betula",
+              "mix": 0.013277852193229406,
+              "slot": 2,
+              "typical": [79, 95, 116]
+            },
+            {
+              "color": 4,
+              "common": "Ash",
+              "count": 5272,
+              "key": "Fraxinus",
+              "mix": 0.020400931818941776,
+              "slot": 3,
+              "typical": [84, 100, 120]
+            },
+            {
+              "color": 5,
+              "common": "Zelkova",
+              "count": 2572,
+              "key": "Zelkova",
+              "mix": 0.004324535246687613,
+              "slot": 4,
+              "typical": [87, 102, 118]
+            },
+            {
+              "color": 6,
+              "common": "Planetree",
+              "count": 4948,
+              "key": "Platanus",
+              "mix": 0.14795961721629577,
+              "slot": 5,
+              "typical": [95, 108, 126]
+            },
+            {
+              "color": 1,
+              "common": "Oak",
+              "count": 17668,
+              "key": "Quercus",
+              "mix": 0.21186754858683204,
+              "slot": 6,
+              "typical": [94, 112, 136]
+            },
+            {
+              "color": 7,
+              "common": "Mulberry",
+              "count": 549,
+              "key": "Morus",
+              "mix": 0.039150476770535896,
+              "slot": 7,
+              "typical": [100, 115, 132]
+            },
+            {
+              "color": 9,
+              "common": "Ginkgo",
+              "count": 2991,
+              "key": "Ginkgo",
+              "mix": 0.009726992628891653,
+              "slot": 8,
+              "typical": [102, 115, 130]
+            },
+            {
+              "color": 8,
+              "common": "Pine",
+              "count": 3424,
+              "key": "Pinus",
+              "mix": 0.025337152644116803,
+              "slot": 9,
+              "typical": [115, 130, 152]
+            },
+            {
+              "color": 10,
+              "common": "Other wind-pollinated",
+              "count": 7879,
+              "key": "other",
+              "mix": 0.05705399400746723,
+              "slot": 10,
+              "typical": [64, 105, 145]
+            }
+          ],
+          "unnamedWeight": 0.5
+        },
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "tightSigmaAcrossMeters": 4,
+        "tightSigmaAlongMeters": 15,
+        "trees": {
+          "bytes": 929593,
+          "count": 161676,
+          "file": "stl.bin",
+          "format": 3,
+          "sha256": "40e66a0add02692facfb0600cde828d972c4be3b50df4e84f6162c1e55351b9e"
+        },
+        "updated": "2026-11-27"
+      },
+      "id": "stl",
+      "name": "St. Louis",
+      "paths": {
+        "attribution": "OpenStreetMap contributors",
+        "bytes": 779587,
+        "density": {
+          "max": 1,
+          "mean": 0.264,
+          "median": 0.145,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.003,
+            "p30": 0.027,
+            "p40": 0.074,
+            "p5": 0,
+            "p50": 0.145,
+            "p60": 0.244,
+            "p70": 0.366,
+            "p80": 0.527,
+            "p90": 0.753,
+            "p95": 0.906,
+            "p97": 0.967,
+            "p99": 1
+          }
+        },
+        "file": "stl.bin",
+        "format": 1,
+        "km": 630.9,
+        "segments": 13151,
+        "sha256": "30f4469b5334d8e54b328a427f64bd25a54a318519f5a48ab75f469e53337df0",
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "updated": "2026-11-27",
+        "vertices": 91439,
+        "ways": 13151
+      },
+      "sourceUrl": "https://www.stlouis-mo.gov/data/datasets/dataset.cfm?id=127",
+      "streets": {
+        "alleys": true,
+        "attribution": "City of St. Louis streets, St. Louis County street centerlines, and IDOT functional class roads",
+        "bytes": 2291168,
+        "densifyMeters": 25,
+        "density": {
+          "max": 1,
+          "mean": 0.268,
+          "median": 0.173,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.008,
+            "p30": 0.039,
+            "p40": 0.094,
+            "p5": 0,
+            "p50": 0.173,
+            "p60": 0.271,
+            "p70": 0.39,
+            "p80": 0.53,
+            "p90": 0.709,
+            "p95": 0.828,
+            "p97": 0.888,
+            "p99": 0.962
+          }
+        },
+        "file": "stl.bin",
+        "format": 6,
+        "segments": 31628,
+        "sha256": "7ef32c32c15ca41a0850e05f9953457b0018ec84e902562fd2aa7c5d56a21e96",
+        "sidewalkInsetMeters": 2,
+        "sourceUrl": "https://maps9.stlouis-mo.gov/arcgis/rest/services/BASEMAP/MapServer/0",
+        "updated": "2026-11-27",
+        "vertices": 266626
+      },
+      "trees": 123932,
+      "updated": "2026-11-27"
+    }
+  ],
+  "version": 5
+}

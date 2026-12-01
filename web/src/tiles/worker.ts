@@ -13,6 +13,7 @@ import { setWorkerTheme } from "./theme";
 import { type TileOutput, TileQueue } from "./tile-queue";
 import { treeCoverRenderer } from "./tree-cover";
 import { treeDotsEncoder } from "./tree-dots";
+import { setWalkLines, walksRenderer } from "./walks";
 
 // `self` types as a Window under the app's dom lib, and the webworker lib conflicts with it.
 const scope = globalThis as unknown as {
@@ -92,6 +93,8 @@ function rasterize(
       return run(shadeRenderer, params, message, current);
     case "tree-cover":
       return run(treeCoverRenderer, params, message, current);
+    case "walks":
+      return run(walksRenderer, params, message, current);
   }
 }
 
@@ -104,6 +107,8 @@ scope.onmessage = ({ data: message }) => {
     warmShade(message);
   } else if (message.type === "shed-decks") {
     setShedDecks(message.decks);
+  } else if (message.type === "walk-lines") {
+    setWalkLines(message.lines);
   } else if (message.type === "theme") {
     setWorkerTheme(message.theme);
   } else if (message.type === "cancel") {

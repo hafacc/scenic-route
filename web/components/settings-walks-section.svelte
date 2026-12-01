@@ -5,7 +5,6 @@ import EraseDialog from "./erase-dialog.svelte";
 import { rowLabel } from "./settings-dialog";
 import Section from "./settings-section.svelte";
 import SettingsSwitch from "./settings-switch.svelte";
-import { forgetWalkHeat } from "./sw-messages";
 import { useSettings } from "./use-settings.svelte";
 import { useWalkCount } from "./use-walks.svelte";
 
@@ -65,10 +64,7 @@ const remembered = $derived(
     title="Forget your walk history?"
     body="This erases every street remembered on this device. It can't be undone."
     erase="Forget"
-    onErase={() => {
-      walks.forget();
-      forgetWalkHeat();
-    }}
+    onErase={() => walks.forget()}
     onClose={() => {
       asking = false;
     }}

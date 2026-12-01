@@ -8,7 +8,7 @@ import { isFeedPath, unitOf } from "../src/data/units.ts";
 import { pooled } from "./r2.ts";
 
 const ROOT = join(import.meta.dirname, "..");
-export const PUBLIC_DIR = join(ROOT, "public");
+export const PUBLIC_DIR = process.env.PUBLIC ?? join(ROOT, "public");
 export const DATA_UNITS_PATH = join(ROOT, ".build", "data-units.json");
 
 export interface UnitEntry {

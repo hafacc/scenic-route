@@ -1396,9 +1396,11 @@ fn pollen_inputs(edge_count: usize) -> PollenInputs {
             slots: vec![PollenSlot {
                 slot: 0,
                 key: "oak".to_owned(),
+                common: "Oak".to_owned(),
                 // May 8, the day the walks below leave, is its peak.
                 typical: [118.0, 128.0, 138.0],
                 mix: 0.0,
+                color: 0,
             }],
             unnamed_weight: 0.0,
         },

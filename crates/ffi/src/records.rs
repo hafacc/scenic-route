@@ -173,6 +173,50 @@ impl From<Weights> for engine::Weights {
     }
 }
 
+impl From<engine::Weights> for Weights {
+    fn from(weights: engine::Weights) -> Self {
+        Self {
+            tree: weights.tree,
+            ferry: weights.ferry,
+            landmark: weights.landmark,
+            art: weights.art,
+            highway: weights.highway,
+            hill: weights.hill,
+            commercial: weights.commercial,
+            industrial: weights.industrial,
+            historic: weights.historic,
+            bridge: weights.bridge,
+            shade: weights.shade,
+            shelter: weights.shelter,
+            familiar: weights.familiar,
+            pollen: weights.pollen,
+            transit: weights.transit,
+            allow_ferries: weights.allow_ferries,
+            allow_transit: weights.allow_transit,
+            allow_sheds: weights.allow_sheds,
+            allow_crossings: weights.allow_crossings,
+        }
+    }
+}
+
+/// The wind for one hour.
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct Wind {
+    /// Degrees clockwise from north it blows from.
+    pub from_deg: f64,
+    /// Meters per second.
+    pub speed: f64,
+}
+
+impl From<engine::Wind> for Wind {
+    fn from(wind: engine::Wind) -> Self {
+        Self {
+            from_deg: wind.from_deg,
+            speed: wind.speed,
+        }
+    }
+}
+
 /// A weighted routing factor: every numeric field of [`Weights`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Factor {
@@ -673,6 +717,9 @@ pub struct PrepareReport {
     pub rebuilt: bool,
     /// The shade field was (re)built on this call.
     pub shade_rebuilt: bool,
+    /// The lens rides trains the region has, but no subway timetable is installed, so this
+    /// departure plans without them.
+    pub transit_missing: bool,
 }
 
 impl From<engine::PrepareReport> for PrepareReport {
@@ -683,6 +730,7 @@ impl From<engine::PrepareReport> for PrepareReport {
             shade: report.shade.map(|error| error.to_string()),
             rebuilt: report.rebuilt,
             shade_rebuilt: report.shade_rebuilt,
+            transit_missing: report.transit_missing,
         }
     }
 }

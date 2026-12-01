@@ -16,6 +16,7 @@ use crate::graph::{
     DoorStreet, ELEVATOR_FLAG, ENTRY_ONLY_FLAG, EXIT_ONLY_FLAG, EdgeKind, Graph, STAY_ABOARD_FLAG,
     Side, TRANSFER_FLAG,
 };
+use crate::route_drawing::{DrawMode, DrawStep, build_drawing};
 use crate::schedule::{ServiceCalendar, ServiceException, services_on};
 use crate::search::{RouteResult, SearchLabels, find_route, network_meters_to};
 use crate::shade::{SCHEDULE_BUCKETS, ShadeField};
@@ -26,6 +27,7 @@ use crate::test_graph::{
 };
 use crate::transit::{Departure, TransitSchedule, TransitTimetable};
 use crate::walk::WALK_METERS_PER_SECOND;
+use crate::wash::Theme;
 
 const HOUR: u32 = 3600;
 const EXCEPTION_ADDED: u8 = 1;
@@ -2929,4 +2931,68 @@ fn a_change_is_timed_to_the_half_minute() {
     assert_eq!(format_change_time(112.0), "~2 min");
     assert_eq!(format_change_time(20.0), "~½ min");
     assert_eq!(format_change_time(300.0), "~5 min");
+}
+
+// The cases of web/src/routing/route-drawing.test.ts.
+#[test]
+fn a_ride_through_a_station_draws_as_one_leg_with_a_dot_at_each_end() {
+    let (graph, fields) = three_stop_graph();
+    let start = snap_at_node(&graph, 0, 0);
+    let dest = snap_at_node(&graph, 2, 1);
+    let route = search(&graph, &fields, &start, &dest, &transit_weights()).expect("a ride");
+    let drawing = build_drawing(&graph, &route, None, Theme::Light);
+    let ridden = drawing
+        .steps
+        .iter()
+        .filter(|step| matches!(step.mode, DrawMode::Ride(_)))
+        .count();
+    assert_eq!(ridden, 1);
+    assert_eq!(drawing.stations.len(), 2);
+    assert_ne!(drawing.stations[0].at, drawing.stations[1].at);
+}
+
+#[test]
+fn a_change_inside_a_complex_is_one_connector_between_the_two_platforms_dots() {
+    let (graph, fields) = complex_graph();
+    let route = complex_route(&graph, &fields);
+    assert_eq!(route.rides.len(), 2);
+    let drawing = build_drawing(&graph, &route, None, Theme::Light);
+    let connectors: Vec<&DrawStep> = drawing
+        .steps
+        .iter()
+        .filter(|step| step.mode == DrawMode::Transfer)
+        .collect();
+    assert_eq!(connectors.len(), 1);
+    // Both platforms keep their dot, since they are 145 m apart.
+    assert_eq!(drawing.stations.len(), 4);
+    let connector = connectors[0];
+    let end = connector.lats.len() - 1;
+    let alight = drawing.stations[1].at;
+    let board = drawing.stations[2].at;
+    assert_eq!(
+        (connector.lats[0], connector.lngs[0]),
+        (alight.lat, alight.lng)
+    );
+    assert_eq!(
+        (connector.lats[end], connector.lngs[end]),
+        (board.lat, board.lng)
+    );
+    assert_eq!(drawing.changes.len(), 1);
+    assert!(drawing.changes[0].lng > alight.lng && drawing.changes[0].lng < board.lng);
+    let first_ride = drawing
+        .steps
+        .iter()
+        .position(|step| matches!(step.mode, DrawMode::Ride(_)))
+        .expect("a ride");
+    let last_ride = drawing
+        .steps
+        .iter()
+        .rposition(|step| matches!(step.mode, DrawMode::Ride(_)))
+        .expect("a ride");
+    for step in &drawing.steps[first_ride + 1..last_ride] {
+        if step.mode == DrawMode::Walk {
+            assert_eq!(step.lats[0], step.lats[step.lats.len() - 1]);
+            assert_eq!(step.lngs[0], step.lngs[step.lngs.len() - 1]);
+        }
+    }
 }

@@ -160,6 +160,12 @@ export function sendShedDecks(decks: ShedDecks): void {
   tileWorker().postMessage(message);
 }
 
+/** Hand over the streets walked, which `walks` tiles asked for after this draw. */
+export function sendWalkLines(lines: Float64Array<ArrayBuffer>): void {
+  const message: ToWorker = { type: "walk-lines", lines };
+  tileWorker().postMessage(message, [lines.buffer]);
+}
+
 function abortError(): Error {
   return new DOMException("the tile was aborted", "AbortError");
 }

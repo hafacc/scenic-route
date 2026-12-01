@@ -23,5 +23,30 @@ codegen-units = 1
 [profile.dev.package.scenic-core]
 opt-level = 3
 
+# Place search tokenizes every name it ranks or reverse-names; unoptimized, a debug build's
+# search runs several times slower.
+[profile.dev.package.regex-automata]
+opt-level = 3
+
+[profile.dev.package.unicode-normalization]
+opt-level = 3
+
 [profile.dev.package.sha2]
+opt-level = 3
+
+# Canopy tiles decode WebP and write zlib's checksums per pixel; unoptimized, a debug build of the
+# apps takes several times the tile budget.
+[profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.adler2]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
 opt-level = 3

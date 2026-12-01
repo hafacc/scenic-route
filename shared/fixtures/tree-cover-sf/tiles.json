@@ -1,0 +1,19 @@
+{
+  "params": {
+    "color": { "dark": "#a9c7b0", "light": "#56705c" },
+    "kind": "tree-cover",
+    "maxNativeZoom": 13,
+    "url": "tiles/tree-cover/sf/{z}/{x}/{y}.webp"
+  },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 2,
+      "region": "sf",
+      "sources": ["tiles/tree-cover/sf/13/1309/3166.webp"],
+      "x": 1309,
+      "y": 3166,
+      "z": 13
+    }
+  ]
+}

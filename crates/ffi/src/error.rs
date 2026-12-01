@@ -4,12 +4,28 @@ use std::fmt;
 
 use scenic_core::{DecodeError, SnapFailure};
 
+/// One end of a trip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum TripEnd {
+    /// Where the trip starts.
+    Start,
+    /// Where it goes.
+    Destination,
+}
+
 /// Why a call failed.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Error)]
 pub enum ScenicError {
     /// A file the app named could not be read.
     Read {
         /// The path.
+        path: String,
+        /// The system's reason.
+        reason: String,
+    },
+    /// A data file the app was asked for could not be fetched.
+    Fetch {
+        /// The data path.
         path: String,
         /// The system's reason.
         reason: String,
@@ -41,12 +57,21 @@ pub enum ScenicError {
         /// How many edges the loaded graph has.
         edge_count: u32,
     },
+    /// A newer plan, or `cancel_plans`, overtook this one.
+    Cancelled,
+    /// A trip's end lies outside the region's bounds.
+    OutsideRegion {
+        /// Which end.
+        end: TripEnd,
+    },
 }
 
 impl fmt::Display for ScenicError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Read { path, reason } => write!(formatter, "{path}: {reason}"),
+            Self::Read { path, reason } | Self::Fetch { path, reason } => {
+                write!(formatter, "{path}: {reason}")
+            }
             Self::TooNew {
                 format,
                 found,
@@ -63,6 +88,8 @@ impl fmt::Display for ScenicError {
                 formatter,
                 "edge {edge} is not in the loaded graph of {edge_count} edges"
             ),
+            Self::Cancelled => formatter.write_str("a newer plan overtook this one"),
+            Self::OutsideRegion { end } => write!(formatter, "the {end:?} is outside the region"),
         }
     }
 }
@@ -94,6 +121,15 @@ impl From<SnapFailure> for ScenicError {
             SnapFailure::StartTooFar => Self::StartTooFar,
             SnapFailure::DestTooFar => Self::DestTooFar,
             SnapFailure::Disconnected => Self::Disconnected,
+        }
+    }
+}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for ScenicError {
+    fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::Fetch {
+            path: String::new(),
+            reason: error.reason,
         }
     }
 }
