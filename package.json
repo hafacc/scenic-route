@@ -89,7 +89,7 @@
     "@biomejs/biome": "^2.5.15",
     "@duckdb/node-api": "^1.5.5-r.5",
     "@mapbox/vector-tile": "^3.0.0",
-    "@sveltejs/adapter-static": "^4.0.0",
+    "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.1.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/vite": "^4.3.3",
