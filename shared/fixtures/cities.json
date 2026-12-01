@@ -1,0 +1,111 @@
+{
+  "cities": [
+    {
+      "bounds": {
+        "east": -73.69948815566987,
+        "north": 40.91551571540774,
+        "south": 40.496840554210316,
+        "west": -74.25549107496913
+      },
+      "center": { "lat": 40.70617813480903, "lng": -73.9774896153195 },
+      "evergreen": false,
+      "factors": {
+        "art": true,
+        "bridge": true,
+        "commercial": true,
+        "familiar": false,
+        "ferry": true,
+        "highway": true,
+        "hill": false,
+        "historic": true,
+        "industrial": true,
+        "landmark": true,
+        "pollen": true,
+        "shade": true,
+        "shelter": true,
+        "transit": true,
+        "tree": true
+      },
+      "id": "nyc",
+      "name": "New York City",
+      "overlays": [
+        "canopy", "genus", "pollen", "landmarks", "art", "ferries", "subway", "highways", "industrial", "historic",
+        "legacy", "commercial", "shade", "treecover", "scaffolding"
+      ],
+      "sidewalkInsetMeters": 2,
+      "timeZone": "America/New_York"
+    },
+    {
+      "bounds": {
+        "east": -122.11396170101138,
+        "north": 37.90591839002644,
+        "south": 37.665548012654455,
+        "west": -122.51412821607663
+      },
+      "center": { "lat": 37.78573320134045, "lng": -122.314044958544 },
+      "evergreen": true,
+      "factors": {
+        "art": true,
+        "bridge": true,
+        "commercial": false,
+        "familiar": false,
+        "ferry": true,
+        "highway": true,
+        "hill": true,
+        "historic": true,
+        "industrial": true,
+        "landmark": true,
+        "pollen": true,
+        "shade": true,
+        "shelter": true,
+        "transit": true,
+        "tree": true
+      },
+      "id": "sf",
+      "maxFerryWaitSeconds": 9000,
+      "name": "Bay Area",
+      "overlays": [
+        "canopy", "genus", "pollen", "elevation", "landmarks", "art", "ferries", "subway", "highways", "industrial",
+        "historic", "legacy", "shade", "treecover"
+      ],
+      "sidewalkInsetMeters": 2,
+      "timeZone": "America/Los_Angeles"
+    },
+    {
+      "bounds": {
+        "east": -90.03909678229087,
+        "north": 38.77700916950935,
+        "south": 38.53100510524067,
+        "west": -90.45466887388689
+      },
+      "center": { "lat": 38.65400713737501, "lng": -90.24688282808887 },
+      "evergreen": false,
+      "factors": {
+        "art": true,
+        "bridge": true,
+        "commercial": false,
+        "familiar": false,
+        "ferry": false,
+        "highway": true,
+        "hill": true,
+        "historic": true,
+        "industrial": false,
+        "landmark": true,
+        "pollen": true,
+        "shade": true,
+        "shelter": true,
+        "transit": true,
+        "tree": true
+      },
+      "id": "stl",
+      "name": "St. Louis",
+      "overlays": [
+        "canopy", "genus", "pollen", "elevation", "landmarks", "art", "subway", "historic", "shade", "treecover",
+        "highways"
+      ],
+      "sidewalkInsetMeters": 2,
+      "timeZone": "America/Chicago"
+    }
+  ],
+  "manifestVersion": 5
+}

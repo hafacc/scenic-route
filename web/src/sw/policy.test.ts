@@ -1,6 +1,7 @@
 import { afterEach, expect, jest, test } from "bun:test";
 import { isFeedPath, shadeKey, unitOf } from "../data/units";
 import {
+  anyFeedCopy,
   chunked,
   coversACity,
   dataKey,
@@ -382,6 +383,21 @@ test("a changed pointer drops the feed copies it no longer names", () => {
   expect(staleFeeds(urls, DATA, new Set(["new1", "keep"]))).toEqual([
     at("old1", "sheds/nyc/sheds.tsv"),
   ]);
+});
+
+test("an unnamed feed copy stays until the named one of its file is stored", () => {
+  const urls = [
+    at("old1", "transit-schedule/nyc.bin"),
+    at("old2", "sheds/nyc/sheds.tsv"),
+    at("new2", "sheds/nyc/sheds.tsv"),
+  ];
+  expect(staleFeeds(urls, DATA, new Set(["new1", "new2"]))).toEqual([
+    at("old2", "sheds/nyc/sheds.tsv"),
+  ]);
+  expect(anyFeedCopy(urls, DATA, "transit-schedule/nyc.bin")).toBe(
+    at("old1", "transit-schedule/nyc.bin"),
+  );
+  expect(anyFeedCopy(urls, DATA, "ferry-schedule/nyc.bin")).toBeUndefined();
 });
 
 test("a sweep drops the whole cache only when it loses most of it", () => {

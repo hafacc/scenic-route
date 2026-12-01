@@ -1,9 +1,5 @@
-import { beforeEach, expect, test } from "bun:test";
-import {
-  clearEdgePathCache,
-  NO_GEOMETRY,
-  type RoutingGraph,
-} from "../routing/graph";
+import { expect, test } from "bun:test";
+import { NO_GEOMETRY, type RoutingGraph } from "../routing/graph";
 import {
   MIN_DECK_DEPTH_METERS,
   type Shed,
@@ -114,7 +110,6 @@ const BLOCK_NODES = [
 ];
 
 // The edge-path cache is keyed on edge id alone, so fixtures would otherwise leak into each other.
-beforeEach(clearEdgePathCache);
 
 function blockGraph(): RoutingGraph {
   const edgeCount = BLOCK_NODES.length;

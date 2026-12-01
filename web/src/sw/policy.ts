@@ -234,18 +234,34 @@ export function isBasemap(url: string): boolean {
 }
 
 /**
- * Feed copies the new pointer no longer names, which would otherwise pile up a day's file at a
- * time.
+ * Feed copies the pointer no longer names, which would otherwise pile up a day's file at a time;
+ * each stays until a copy the pointer names of the same file is stored, so a timetable still
+ * plans offline while its successor hasn't come.
  */
 export function staleFeeds(
   urls: readonly string[],
   dataRoot: string,
   pointed: ReadonlySet<string>,
 ): string[] {
-  return urls.filter((url) => {
+  const copies = urls.flatMap((url) => {
     const data = dataKey(url, dataRoot);
-    return data !== null && isFeedPath(data.path) && !pointed.has(data.hash);
+    return data !== null && isFeedPath(data.path) ? [{ url, ...data }] : [];
   });
+  const replaced = new Set(
+    copies.filter(({ hash }) => pointed.has(hash)).map(({ path }) => path),
+  );
+  return copies
+    .filter(({ hash, path }) => !pointed.has(hash) && replaced.has(path))
+    .map(({ url }) => url);
+}
+
+/** A stored copy of the feed file `path` under any hash, for when every named copy failed. */
+export function anyFeedCopy(
+  urls: readonly string[],
+  dataRoot: string,
+  path: string,
+): string | undefined {
+  return urls.find((url) => dataKey(url, dataRoot)?.path === path);
 }
 
 /** Whether a copy stored at `storedAt` (ms, or null when unknown) may answer without the network. */

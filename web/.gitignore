@@ -6,6 +6,9 @@
 # testing
 /coverage
 
+# the Rust core's WebAssembly build, written by `bun run build-wasm`
+/src/routing/wasm/
+
 # sveltekit
 /.svelte-kit/
 /out/

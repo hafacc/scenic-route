@@ -35,12 +35,12 @@ const FACES: Partial<Record<ChipKey, ChipFace>> = {
   shelter: EXPLORER.shelter && { ...EXPLORER.shelter, label: "Rain exposure" },
   familiar: EXPLORER.familiar && {
     ...EXPLORER.familiar,
-    label: "On streets you've walked",
+    label: "On streets in your history",
   },
   unwalked: EXPLORER.familiar && {
     ...EXPLORER.familiar,
     icon: MdExplore,
-    label: "On streets you haven't walked",
+    label: "On streets not in your history",
   },
   sheds: sheds && {
     icon: sheds.icon.glyph,

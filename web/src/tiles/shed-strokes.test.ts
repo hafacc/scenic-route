@@ -1,9 +1,5 @@
-import { beforeEach, expect, test } from "bun:test";
-import {
-  clearEdgePathCache,
-  NO_GEOMETRY,
-  type RoutingGraph,
-} from "../routing/graph";
+import { expect, test } from "bun:test";
+import { NO_GEOMETRY, type RoutingGraph } from "../routing/graph";
 import type { Shed, ShedSpan } from "../routing/sheds";
 import { projectX, projectY } from "./mercator";
 import {
@@ -44,7 +40,6 @@ const FAR = 4;
 const EDGE_METERS = 100;
 
 // The edge-path cache is keyed on edge id alone, so fixtures would otherwise leak into each other.
-beforeEach(clearEdgePathCache);
 
 function crossroads(): RoutingGraph {
   const edgeCount = EDGES.length;

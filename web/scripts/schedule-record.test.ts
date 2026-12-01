@@ -2,12 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  decodeExceptions,
-  decodeServices,
-  SERVICE_BYTES,
-  servicesOn,
-} from "../src/routing/schedule-days";
 import type { GtfsFeed } from "./gtfs";
 import {
   carryForward,
@@ -18,8 +12,6 @@ import {
   EXCEPTION_ADDED,
   EXCEPTION_REMOVED,
   type Exception,
-  encodeExceptions,
-  encodeServices,
   type LaneSchedule,
   localDay,
   previousDay,
@@ -68,41 +60,6 @@ async function read(path: string): Promise<Uint8Array | null> {
     return null;
   }
 }
-
-test("the calendar tables read back as what was written", () => {
-  const services = [
-    {
-      key: "mta:weekday",
-      mask: 0b0011111,
-      startDay: 20_260_101,
-      endDay: 20_261_231,
-    },
-    {
-      key: "mta:sunday",
-      mask: 0b1000000,
-      startDay: 20_260_105,
-      endDay: 20_260_704,
-    },
-  ];
-  const exceptions = [
-    { serviceKey: "mta:sunday", day: 20_260_704, type: EXCEPTION_ADDED },
-    { serviceKey: "mta:weekday", day: 20_261_225, type: EXCEPTION_REMOVED },
-  ];
-  const index = new Map(services.map((service, at) => [service.key, at]));
-  const table = encodeServices(services);
-  const exceptionTable = encodeExceptions(exceptions, index);
-  expect(table.length).toBe(services.length * SERVICE_BYTES);
-
-  const view = (bytes: Uint8Array): DataView =>
-    new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  expect(decodeServices(view(table), 0, services.length)).toEqual(
-    services.map(({ mask, startDay, endDay }) => ({ mask, startDay, endDay })),
-  );
-  expect(decodeExceptions(view(exceptionTable), 0, exceptions.length)).toEqual([
-    { day: 20_260_704, service: 1, type: EXCEPTION_ADDED },
-    { day: 20_261_225, service: 0, type: EXCEPTION_REMOVED },
-  ]);
-});
 
 test("a day is a number that orders like a date", () => {
   expect(dayNumber("2026-09-04")).toBe(20260904);
@@ -243,10 +200,6 @@ function daysOf(
     .map(({ day }) => day);
 }
 
-function tableView(bytes: Uint8Array): DataView {
-  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-}
-
 // MetroLink-shaped: a weekday period ending Friday, the next starting Monday, both of one feed.
 const PERIODS: Service[] = [
   service("m:326-T1", WEEKDAYS, 20261125, 20261127),
@@ -261,21 +214,6 @@ test("a period its feed goes on without is removed for the six weeks the client 
   expect(removed).toHaveLength(1 + 6 * 5);
   expect(removed.at(-1)).toBe(20270108);
   expect(daysOf(closed, "m:330-T1", EXCEPTION_REMOVED)).toEqual([]);
-
-  const services = decodeServices(
-    tableView(encodeServices(PERIODS)),
-    0,
-    PERIODS.length,
-  );
-  const index = new Map(PERIODS.map(({ key }, at) => [key, at]));
-  const exceptions = decodeExceptions(
-    tableView(encodeExceptions(closed, index)),
-    0,
-    closed.length,
-  );
-  for (const day of [20261202, 20261204, 20261211, 20270115]) {
-    expect(servicesOn(services, exceptions, day)).toEqual(new Set([1]));
-  }
 });
 
 test("a service that ends with nothing following is closed while its feed goes on", () => {

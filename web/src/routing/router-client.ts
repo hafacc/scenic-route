@@ -3,7 +3,7 @@
 import { feedMap } from "../data/feeds";
 import { hasUnitMap } from "../data/url";
 import type { FamiliarField } from "./familiar";
-import { graphBuffer, type RoutingGraph } from "./graph";
+import { type GraphIdentity, graphBuffer } from "./graph";
 import type {
   DragRequest,
   PlanReply,
@@ -61,8 +61,10 @@ export interface RouterPort {
 export class RouterClient {
   private readonly port: RouterPort;
   private readonly pending = new Map<number, Settle>();
-  // Dropped when a load fails, so an out-of-memory decode is retried rather than remembered.
+  // Dropped when a load fails, so an out-of-memory decode is retried rather than remembered, and
+  // when the worker drops the city: it holds one at a time, and none after its core traps.
   private readonly loads = new Map<string, Promise<void>>();
+  private readonly identities = new Map<string, GraphIdentity>();
   private nextId = 1;
   // Once set, every later request is refused with the same error rather than left hanging.
   private dead: Error | null = null;
@@ -89,6 +91,10 @@ export class RouterClient {
     };
     this.port.onmessage = (event: MessageEvent<RouterResponse>): void => {
       const response = event.data;
+      if (response.type === "lost") {
+        this.loads.clear();
+        return;
+      }
       const settle = this.pending.get(response.id);
       if (!settle) {
         return;
@@ -129,7 +135,7 @@ export class RouterClient {
   }
 
   // Resolves once decoded, so a caller can wait rather than search a city that never loaded.
-  load(cityId: string, graph: RoutingGraph): Promise<void> {
+  load(cityId: string, identity: GraphIdentity): Promise<void> {
     const loading = this.loads.get(cityId);
     if (loading) {
       return loading;
@@ -137,6 +143,9 @@ export class RouterClient {
     if (this.dead) {
       return Promise.reject(this.dead);
     }
+    // The worker frees the city it held, so coming back must send this one again.
+    this.loads.clear();
+    this.identities.set(cityId, identity);
     const buffer = graphBuffer(cityId);
     if (!buffer) {
       return Promise.reject(
@@ -151,20 +160,30 @@ export class RouterClient {
         id,
         cityId,
         buffer,
-        identity: { hash: graph.hash, keyHash: graph.keyHash },
+        identity: { hash: identity.hash, keyHash: identity.keyHash },
       });
     }).catch((error: unknown) => {
-      this.loads.delete(cityId);
+      if (this.loads.get(cityId) === loaded) {
+        this.loads.delete(cityId);
+      }
       throw error;
     });
     this.loads.set(cityId, loaded);
     return loaded;
   }
 
+  // Sent ahead of a request for a city the worker no longer holds; its failure fails the request.
+  private reload(cityId: string): void {
+    const identity = this.identities.get(cityId);
+    if (!this.loads.has(cityId) && identity !== undefined) {
+      this.load(cityId, identity).catch(() => {});
+    }
+  }
+
   // Field by field, since a caller's request may hang the whole decoded graph off itself.
   route(request: RouteRequest): Promise<RouteReply | null> {
     const { cityId, clock, weights, start, dest } = request;
-    return this.ask((id) => ({
+    return this.ask(cityId, (id) => ({
       type: "route",
       id,
       cityId,
@@ -183,6 +202,7 @@ export class RouterClient {
     if (this.dead) {
       return Promise.reject(this.dead);
     }
+    this.reload(request.cityId);
     const id = this.nextId++;
     return new Promise<PlanReply | null>((resolve, reject) => {
       this.pending.set(id, { kind: "plan", resolve, reject, onPreview });
@@ -196,6 +216,7 @@ export class RouterClient {
     if (this.dead) {
       return Promise.reject(this.dead);
     }
+    this.reload(cityId);
     const id = this.nextId++;
     return new Promise<WaypointPlan | null>((resolve, reject) => {
       this.pending.set(id, { kind: "waypoints", resolve, reject });
@@ -209,7 +230,7 @@ export class RouterClient {
 
   dragMove(request: DragRequest): Promise<RouteReply | null> {
     const { cityId, clock, weights, anchor, moving, anchorSeconds } = request;
-    return this.ask((id) => ({
+    return this.ask(cityId, (id) => ({
       type: "drag:move",
       id,
       cityId,
@@ -235,11 +256,13 @@ export class RouterClient {
   }
 
   private ask(
+    cityId: string,
     build: (id: number) => RouterRequest,
   ): Promise<RouteReply | null> {
     if (this.dead) {
       return Promise.reject(this.dead);
     }
+    this.reload(cityId);
     const id = this.nextId++;
     return new Promise<RouteReply | null>((resolve, reject) => {
       this.pending.set(id, { kind: "route", resolve, reject });

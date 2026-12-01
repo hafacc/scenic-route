@@ -80,6 +80,7 @@ const errorMessage = $derived(
   {errorMessage}
   planning={deck.planning || shell.dragging}
   planningLine={deck.planningLine}
+  transitMissing={deck.transitMissing}
   cards={deck.cards}
   selected={deck.alt}
   directions={shell.directions}
@@ -89,6 +90,7 @@ const errorMessage = $derived(
   onSelect={deck.onSelect}
   onHover={deck.onHover}
   onBack={deck.onBack}
+  onRetry={deck.onRetry}
   onStartSelect={shell.onStartSelect}
   onDestSelect={shell.onDestSelect}
   onStartClear={shell.onStartClear}

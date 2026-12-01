@@ -35,7 +35,7 @@ export interface Exception {
   type: number;
 }
 
-// Read by src/routing/schedule-days.ts; each record padded to a multiple of four bytes.
+// Read by crates/core/src/schedule.rs; each record padded to a multiple of four bytes.
 export const SERVICE_BYTES = 12;
 export const EXCEPTION_BYTES = 8;
 
@@ -475,7 +475,7 @@ export function carryForward<Lane extends ServiceLane>(
 }
 
 // The client's past-the-end vote reads this many same weekdays, so rows on all of them decide it
-// for good (FALLBACK_SAMPLES in src/routing/schedule-days.ts).
+// for good (FALLBACK_SAMPLES in crates/core/src/schedule.rs).
 const VOTE_WEEKS = 6;
 
 // The client's vote for a day past this service's calendar; a tie goes to the latest week.

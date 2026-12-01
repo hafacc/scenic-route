@@ -1,15 +1,15 @@
 // A stay-aboard step read as a change would split one ride per hop and double-dot every stop.
 
-import { beforeEach, expect, test } from "bun:test";
-import { clearEdgePathCache } from "./graph";
+import { expect, test } from "bun:test";
 import { buildDrawing } from "./route-drawing";
-import { findRoute, type RouteResult } from "./search";
+import type { RouteResult } from "./search";
 import {
   COMPLEX_NORTH_DOOR_NODE,
   COMPLEX_NORTH_SIDEWALK,
   COMPLEX_SOUTH_DOOR_NODE,
   COMPLEX_SOUTH_SIDEWALK,
   complexGraph,
+  fixtureRoute,
   snapAtNode,
   THREE_STOP_EAST_SIDEWALK,
   THREE_STOP_WEST_SIDEWALK,
@@ -17,16 +17,14 @@ import {
   transitWeights,
 } from "./transit-graph.fixture";
 
-beforeEach(clearEdgePathCache);
-
-test("a ride through a station draws as one leg with a disc at each end", () => {
+test("a ride through a station draws as one leg with a disc at each end", async () => {
   const graph = threeStopGraph();
-  const route = findRoute(
+  const route = (await fixtureRoute(
     graph,
     snapAtNode(graph, 0, THREE_STOP_WEST_SIDEWALK),
     snapAtNode(graph, 2, THREE_STOP_EAST_SIDEWALK),
     transitWeights(),
-  ) as RouteResult;
+  )) as RouteResult;
   expect(route.rides).toHaveLength(1);
 
   const drawing = buildDrawing(graph, route, null);
@@ -40,14 +38,14 @@ test("a ride through a station draws as one leg with a disc at each end", () => 
   expect(new Set(places).size).toBe(places.length);
 });
 
-test("a change inside a complex is one connector between the two platforms' dots", () => {
+test("a change inside a complex is one connector between the two platforms' dots", async () => {
   const graph = complexGraph();
-  const route = findRoute(
+  const route = (await fixtureRoute(
     graph,
     snapAtNode(graph, COMPLEX_SOUTH_DOOR_NODE, COMPLEX_SOUTH_SIDEWALK),
     snapAtNode(graph, COMPLEX_NORTH_DOOR_NODE, COMPLEX_NORTH_SIDEWALK),
     transitWeights(),
-  ) as RouteResult;
+  )) as RouteResult;
   expect(route.rides).toHaveLength(2);
 
   const drawing = buildDrawing(graph, route, null);

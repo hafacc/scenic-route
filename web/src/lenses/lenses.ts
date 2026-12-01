@@ -198,7 +198,7 @@ export function isLensId(value: string): value is LensId {
 
 export type FactorAvailability = Readonly<Record<FactorKey, boolean>>;
 
-// Shelter is ungated since `computeEdgeSheds` seeds the canopy first, so Rain works outside NYC.
+// Shelter is ungated since the core shelters under the canopy without sheds, so Rain works outside NYC.
 const UNGATED: ReadonlySet<FactorKey> = new Set<FactorKey>([
   "tree",
   "shade",

@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  clearEdgePathCache,
-  NO_GEOMETRY,
-  NO_SOURCE_ID,
-  type RoutingGraph,
-} from "./graph";
+import { NO_GEOMETRY, NO_SOURCE_ID, type RoutingGraph } from "./graph";
 import {
   crossingReversals,
   detourRatio,
@@ -33,7 +28,6 @@ interface EdgeSpec {
 }
 
 function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
-  clearEdgePathCache(); // edge ids repeat across the graphs these tests build
   const nodeCount = nodes.length;
   const edgeCount = edges.length;
   const nodeQx = Int32Array.from(nodes, (node) => Math.round(node.lng / SCALE));
@@ -122,12 +116,6 @@ function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
     edgeDescent: new Uint8Array(edgeCount),
     maxRelief: 0,
     maxDirectCanopy: 0,
-    walkSeconds: null,
-    shade: null,
-    sheds: null,
-    familiar: null,
-    pollen: null,
-    ferries: null,
     edgeDurationSeconds: new Uint16Array(edgeCount),
     ferryEdges: new Uint32Array(0),
     minFerrySecPerMeter: Number.POSITIVE_INFINITY,
@@ -141,7 +129,6 @@ function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
     transitRouteOf: new Map(),
     transitDoorStreet: new Map(),
     nodePlatform: new Uint8Array(nodeCount),
-    transit: null,
     edgeFlags: new Uint8Array(edgeCount),
     hasTunnels: false,
     names,

@@ -1,19 +1,33 @@
 // Serial, since a search reads fields a rebuild replaces; superseded requests are answered `stale` unrun.
 
+import { cityById } from "../cities";
 import { setFeedMap } from "../data/feeds";
-import { fetchData } from "../data/url";
-import { type Plan, planRoutes } from "./alternatives";
-import { minMultiplier } from "./cost";
-import { graphFactorMax, type RoutingEngine } from "./engine";
-import { MAX_WAYPOINTS } from "./google-maps";
-import { decodeCityGraph } from "./graph";
-import { fetchFieldTile, planWithWind, windApplies } from "./pollen-wind";
-import type { PlanReply, RouterRequest, RouterResponse } from "./protocol";
-import type { RouteResult } from "./search";
-import { planWaypoints } from "./waypoints";
+import {
+  CoreCity,
+  isTrap,
+  type LocalClock,
+  localClock,
+  type ReadFile,
+  type ReadTile,
+  restartCore,
+} from "./core";
+import type { RouteWeights } from "./cost";
+import type { FamiliarField } from "./familiar";
+import type { RouterRequest, RouterResponse } from "./protocol";
+import type { RouteClock } from "./route-time";
 
+/** The worker's router: takes each request, and posts its answer when it has run. */
 export interface Dispatch {
+  /** Takes a request: new feeds at once, the rest in turn; the answer goes to `post`. */
   receive(request: RouterRequest): Promise<void>;
+}
+
+/** Where the worker's core reads its files, and how it starts. */
+export interface CoreHost {
+  /** Resolves once the WebAssembly module is instantiated. */
+  started: Promise<unknown>;
+  read: ReadFile;
+  readTile: ReadTile;
 }
 
 function describe(error: unknown): string {
@@ -42,9 +56,6 @@ function coalescing(request: RouterRequest): request is Coalescing {
   return coalesced(request) !== null;
 }
 
-// Few enough per plan, short enough that a flipped lens doesn't wait out the replaced plan.
-const BREATH_MILLIS = 25;
-
 // A task, not a microtask: microtasks drain before any message event, so nothing would get in.
 function breathe(): Promise<void> {
   return new Promise((resolve) => {
@@ -52,12 +63,18 @@ function breathe(): Promise<void> {
   });
 }
 
+/** A router over `host`'s core, posting each answer, or `stale` for a superseded request, to `post`. */
 export function createDispatch(
-  engine: RoutingEngine,
+  host: CoreHost,
   post: (response: RouterResponse) => void,
 ): Dispatch {
   const queue: RouterRequest[] = [];
   let running = false;
+  // One city at a time: WebAssembly memory never shrinks, so a second city's graph would stay.
+  let active: CoreCity | null = null;
+  // Kept for every city, so a city loaded again routes on the same walks.
+  const familiar = new Map<string, FamiliarField | null>();
+  let pollenOff: readonly string[] = [];
 
   // A moved endpoint makes the running plan pointless while the frame the reader is watching waits.
   function planOvertaken(): boolean {
@@ -67,126 +84,143 @@ export function createDispatch(
     });
   }
 
+  async function overtaken(): Promise<boolean> {
+    await breathe();
+    return planOvertaken();
+  }
+
+  // A trapped instance may have corrupt memory, so it goes whole, with the city built on it.
+  function recover(error: unknown): void {
+    if (isTrap(error)) {
+      console.error("the routing core trapped; restarting it:", error);
+      active = null;
+      restartCore();
+      post({ type: "lost" });
+    }
+  }
+
+  function fail(id: number, error: unknown): void {
+    recover(error);
+    post({ type: "error", id, message: describe(error) });
+  }
+
+  // Requests without a reply have no one to tell, so a failure is logged.
+  function quietly(apply: (city: CoreCity) => void): void {
+    if (active === null) {
+      return;
+    }
+    try {
+      apply(active);
+    } catch (error) {
+      console.error("routing request failed:", error);
+      recover(error);
+    }
+  }
+
+  async function ready(
+    cityId: string,
+    clock: RouteClock,
+    weights: RouteWeights,
+  ): Promise<{ city: CoreCity; local: LocalClock }> {
+    const city = active;
+    if (city === null || city.city.id !== cityId) {
+      throw new Error(`no routing graph loaded for ${cityId}`);
+    }
+    const local = localClock(clock.dateMs, city.city.timeZone);
+    await city.ready(local, weights);
+    return { city, local };
+  }
+
+  function load(request: Extract<RouterRequest, { type: "load" }>): void {
+    if (active?.city.id === request.cityId) {
+      return;
+    }
+    const city = cityById(request.cityId);
+    if (city === null || city === undefined) {
+      throw new Error(`no city ${request.cityId}`);
+    }
+    const previous = active;
+    active = null;
+    previous?.free();
+    const loaded = new CoreCity(
+      city,
+      new Uint8Array(request.buffer),
+      request.identity,
+      host.read,
+    );
+    loaded.setPollenOff(pollenOff);
+    loaded.setFamiliar(familiar.get(request.cityId) ?? null);
+    active = loaded;
+  }
+
   async function handle(request: RouterRequest): Promise<void> {
     switch (request.type) {
       case "load":
         // Otherwise an out-of-memory decode would leave the page thinking the city loaded.
         try {
-          const graph = decodeCityGraph(
-            request.cityId,
-            request.buffer,
-            request.identity,
-          );
-          engine.load(request.cityId, graph);
+          await host.started;
+          load(request);
           post({ type: "loaded", id: request.id });
         } catch (error) {
-          post({ type: "error", id: request.id, message: describe(error) });
+          fail(request.id, error);
         }
         return;
       case "feeds":
         setFeedMap(request.feeds);
         return;
       case "reset":
-        engine.resetCache();
+        quietly((city) => city.resetCache());
         return;
       case "familiar":
-        engine.setFamiliar(request.cityId, request.field);
+        familiar.set(request.cityId, request.field);
+        if (active?.city.id === request.cityId) {
+          quietly((city) => city.setFamiliar(request.field));
+        }
         return;
       case "pollen":
-        engine.setPollenOff(request.off);
+        pollenOff = request.off;
+        quietly((city) => city.setPollenOff(pollenOff));
         return;
       case "drag:start":
-        engine.dragStart(request.which);
+        quietly((city) => city.dragStart(request.which));
         return;
       case "drag:end":
-        engine.dragEnd();
+        quietly((city) => city.dragEnd());
         return;
       case "plan": {
         const { cityId, clock, start, dest, weights, wind } = request.request;
         try {
-          await engine.prepare(cityId, clock, weights);
-          // One place a newer plan can overtake this one; the sweep and the wind's steps look again.
+          const { city, local } = await ready(cityId, clock, weights);
           if (planOvertaken()) {
             post({ type: "stale", id: request.id });
             return;
           }
           let previewed = false;
-          let breathed = performance.now();
-          const preview = (result: RouteResult): void => {
-            if (!previewed) {
-              previewed = true;
-              post({ type: "preview", id: request.id, result });
-            }
-          };
-          const plan = (): Promise<Plan> =>
-            planRoutes({
-              weights,
-              search: (candidate) => engine.search(start, dest, candidate),
-              minMultiplier: (candidate) =>
-                minMultiplier(engine.graph, candidate),
-              factorMax: graphFactorMax(engine.graph),
-              onCandidate: preview,
-              superseded: async () => {
-                if (performance.now() - breathed < BREATH_MILLIS) {
-                  return false;
-                }
-                await breathe();
-                breathed = performance.now();
-                return planOvertaken();
-              },
-            });
-          const field = engine.graph.pollen;
-          let reply: PlanReply;
-          if (field !== null && windApplies(field, weights, wind)) {
-            const leaned = await planWithWind({
-              graph: engine.graph,
-              field,
-              cityId,
-              start,
-              dest,
-              weights,
-              departMs: clock.dateMs,
-              winds: wind ?? [],
-              load: (layer, tileX, tileY) =>
-                fetchFieldTile(fetchData, layer, tileX, tileY),
-              planes: engine.windPlanes,
-              kept: engine.windKeep,
-              search: (candidate) => engine.search(start, dest, candidate),
-              plan,
-              install: (rows) => engine.setPollenWind(rows),
-              preview,
-              superseded: async () => {
-                await breathe();
-                breathed = performance.now();
-                return planOvertaken();
-              },
-            });
-            engine.windKeep = leaned.keep;
-            reply = { ...leaned.plan, wind: leaned.stats };
-          } else {
-            engine.windKeep = null;
-            engine.setPollenWind(null);
-            reply = await plan();
-          }
-          if (reply.superseded) {
+          const plan = await city.plan(
+            { start, dest, clock: local, weights, wind },
+            host.readTile,
+            (result) => {
+              if (!previewed) {
+                previewed = true;
+                post({ type: "preview", id: request.id, result });
+              }
+            },
+            overtaken,
+          );
+          if (plan === null) {
             post({ type: "stale", id: request.id });
-            return;
+          } else {
+            post({ type: "done", id: request.id, plan });
           }
-          post({ type: "done", id: request.id, plan: reply });
         } catch (error) {
-          post({ type: "error", id: request.id, message: describe(error) });
+          fail(request.id, error);
         }
         return;
       }
       case "waypoints": {
         const { cityId, clock, weights, steps } = request;
         try {
-          await engine.prepare(cityId, clock, weights);
-          engine.windFor(cityId, clock, [
-            steps[0]?.edge ?? -1,
-            steps.at(-1)?.edge ?? -1,
-          ]);
-          // The context fetches above are the one place a newer set of pins can overtake this one.
+          const { city, local } = await ready(cityId, clock, weights);
           if (queue.some((queued) => coalesced(queued) === "waypoints")) {
             post({ type: "stale", id: request.id });
             return;
@@ -194,58 +228,44 @@ export function createDispatch(
           post({
             type: "waypoints",
             id: request.id,
-            plan: planWaypoints(
-              engine.graph,
-              { steps },
-              weights,
-              MAX_WAYPOINTS,
-            ),
+            plan: city.waypoints(local, weights, steps),
           });
         } catch (error) {
-          post({ type: "error", id: request.id, message: describe(error) });
+          fail(request.id, error);
         }
         return;
       }
       default: {
         try {
-          const sync = await engine.prepare(
+          const { city, local } = await ready(
             request.cityId,
             request.clock,
             request.weights,
           );
-          // The context fetches above are the one place a newer frame can overtake this one.
           if (queue.some((queued) => coalesced(queued) === "route")) {
             post({ type: "stale", id: request.id });
             return;
           }
-          if (request.type === "drag:move") {
-            engine.windFor(request.cityId, request.clock, [
-              request.anchor.edge,
-            ]);
-          }
-          const { result, changed } =
+          const reply =
             request.type === "route"
-              ? engine.route(request.start, request.dest, request.weights)
-              : {
-                  result: engine.dragMove(
-                    request.anchor,
-                    request.moving,
-                    request.weights,
-                    request.anchorSeconds,
-                  ),
-                  // A drag frame answers a moved endpoint, so it is never the drawn route.
-                  changed: true,
-                };
+              ? city.route(request.start, request.dest, local, request.weights)
+              : city.dragMove(
+                  request.anchor,
+                  request.moving,
+                  local,
+                  request.weights,
+                  request.anchorSeconds,
+                );
           post({
             type: "result",
             id: request.id,
-            result,
-            changed,
-            shadeRebuilt: sync.shadeRebuilt,
-            shadeLost: sync.shadeLost,
+            result: reply.result,
+            changed: reply.changed,
+            shadeRebuilt: reply.shadeRebuilt,
+            shadeLost: reply.shadeLost,
           });
         } catch (error) {
-          post({ type: "error", id: request.id, message: describe(error) });
+          fail(request.id, error);
         }
         return;
       }
@@ -275,7 +295,17 @@ export function createDispatch(
         ) {
           post({ type: "stale", id: request.id });
         } else {
-          await handle(request);
+          try {
+            await handle(request);
+          } catch (error) {
+            // Every case answers its own failures; this keeps the queue moving if one slips by.
+            if ("id" in request) {
+              fail(request.id, error);
+            } else {
+              console.error("routing request failed:", error);
+              recover(error);
+            }
+          }
         }
       }
     } finally {

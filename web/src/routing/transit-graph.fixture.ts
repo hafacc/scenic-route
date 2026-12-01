@@ -1,22 +1,29 @@
 // Written as GRPH bytes, not an object, since the transit cost model reads the tiler's side tables.
 
+import {
+  encodeTimetable,
+  type SchedulePattern,
+} from "../../scripts/transit-schedule";
+import {
+  coreRoute,
+  decodeFixture,
+  type Feeds,
+  transitFeed,
+} from "./core.fixture";
 import type { RouteWeights } from "./cost";
 import {
-  decodeGraph,
   ELEVATOR_FLAG,
-  ENTRY_ONLY_FLAG,
-  EXIT_ONLY_FLAG,
   type RoutingGraph,
   STAY_ABOARD_FLAG,
   TRANSFER_FLAG,
 } from "./graph";
-import { encodeGraph } from "./graph-bytes.fixture";
-import { haversineMeters, type Snap } from "./snap";
 import {
-  resolveTimetable,
-  type ScheduleRecord,
-  type TransitTimetable,
-} from "./transit-schedule";
+  ENTRY_ONLY_FLAG,
+  EXIT_ONLY_FLAG,
+  encodeGraph,
+} from "./graph-bytes.fixture";
+import type { RouteResult } from "./search";
+import { haversineMeters, type Snap } from "./snap";
 import { WALK_METERS_PER_SECOND } from "./walk-speed";
 
 export const SCALE = 1e-6;
@@ -31,22 +38,20 @@ const KIND_BOARD = 6;
 const KIND_RIDE = 7;
 
 // Any u32; it's the join key the timetable is keyed by, not one of the graph's own numbers.
-export const LANE_ID = 0x1234_5678;
-// A lane the graph names and the timetable does not, for the "no schedule, no train" case.
-export const UNSCHEDULED_LANE = 0x0bad_0bad;
+const LANE_ID = 0x1234_5678;
 
-export const ALIGHT_SECONDS = 30; // the step back up from the platform
-export const RIDE_SECONDS = 180;
-export const WEST_STATION = "West Street";
-export const EAST_STATION = "East Street";
-export const ROUTE_SHORT_NAME = "Q";
-export const ROUTE_LONG_NAME = "Cross-town Local";
+const ALIGHT_SECONDS = 30; // the step back up from the platform
+const RIDE_SECONDS = 180;
+const WEST_STATION = "West Street";
+const EAST_STATION = "East Street";
+const ROUTE_SHORT_NAME = "Q";
+const ROUTE_LONG_NAME = "Cross-town Local";
 
 // A ~900 s walk: the ride beats it outright at no penalty but not at the top of the transit slider.
 const EAST_X = 14_000;
 // Far enough off the street that the planner, which compares cells crossed, sees two different routes.
 const STATION_Y = 900;
-export const SIDEWALK_COVER = 0.5;
+const SIDEWALK_COVER = 0.5;
 
 // West is a station, east a curbside stop; taking the walk back off is what tells the two bases apart.
 const ACCESS_WALK_SECONDS = Math.round(
@@ -58,7 +63,7 @@ const ACCESS_WALK_SECONDS = Math.round(
   ) / WALK_METERS_PER_SECOND,
 );
 export const ACCESS_SECONDS = 90 + ACCESS_WALK_SECONDS; // down into the west station and back up
-export const EAST_ACCESS_SECONDS = 30 + ACCESS_WALK_SECONDS; // across the pavement to the east stop
+const EAST_ACCESS_SECONDS = 30 + ACCESS_WALK_SECONDS; // across the pavement to the east stop
 
 const NODES: readonly [number, number][] = [
   [0, 0], // 0 the pavement's west end
@@ -71,25 +76,6 @@ const NODES: readonly [number, number][] = [
   [0, STATION_Y], // 7 the west platform's arrival node, at the same point
   [EAST_X, STATION_Y], // 8 the east platform's
 ];
-
-// A board edge as long as New York's once ran, from a complex's centroid to its platform. Opt-in.
-export const PLATFORM_SETBACK_METERS = 251;
-const PLATFORM_SETBACK_UNITS = Math.round(
-  PLATFORM_SETBACK_METERS /
-    haversineMeters(ORIGIN_LAT, ORIGIN_LNG, ORIGIN_LAT, ORIGIN_LNG + SCALE),
-);
-
-const SETBACK_NODES: readonly (readonly [number, number])[] = NODES.map(
-  (point, node): readonly [number, number] => {
-    if (node === 5 || node === 7) {
-      return [PLATFORM_SETBACK_UNITS, STATION_Y];
-    } else if (node === 6 || node === 8) {
-      return [EAST_X - PLATFORM_SETBACK_UNITS, STATION_Y];
-    } else {
-      return point;
-    }
-  },
-);
 
 interface EdgeSpec {
   a: number;
@@ -162,42 +148,13 @@ const EDGES: readonly EdgeSpec[] = [
   stayAboard(8, 6),
 ];
 
-// Two greener doglegs, so the greenest walk isn't the quickest; appended to keep ids stable.
-const DETOUR_Y = 2_000; // ~220 m off the pavement, well past the 50 m two routes must differ by
-const DETOUR_NODES: readonly [number, number][] = [
-  [EAST_X / 2, -DETOUR_Y],
-  [EAST_X / 2, -2 * DETOUR_Y],
-];
-const DETOUR_COVER = [0.8, 0.95];
-const DETOUR_EDGES: readonly EdgeSpec[] = DETOUR_NODES.flatMap(
-  (_point, detour) => [
-    {
-      a: 0,
-      b: NODES.length + detour,
-      kind: KIND_SIDEWALK,
-      seconds: 0,
-      name: MAIN,
-      cover: DETOUR_COVER[detour],
-    },
-    {
-      a: NODES.length + detour,
-      b: 2,
-      kind: KIND_SIDEWALK,
-      seconds: 0,
-      name: MAIN,
-      cover: DETOUR_COVER[detour],
-    },
-  ],
-);
-
 export const WEST_SIDEWALK = 0;
 export const EAST_SIDEWALK = 1;
-export const WEST_ACCESS = 2;
-export const EAST_ACCESS = 3;
-export const WEST_BOARD = 4;
-export const WEST_ALIGHT = 5;
-export const RIDE_EDGE = 6;
-export const EAST_BOARD = 7;
+const WEST_ACCESS = 2;
+const EAST_ACCESS = 3;
+const WEST_BOARD = 4;
+const RIDE_EDGE = 6;
+const EAST_BOARD = 7;
 
 // The timetable's offsets are indexed by this stop order.
 const BOARD_TABLE: readonly [number, number, number, number][] = [
@@ -206,19 +163,15 @@ const BOARD_TABLE: readonly [number, number, number, number][] = [
 ];
 const RIDE_TABLE: readonly [number, number][] = [[RIDE_EDGE, 0]];
 
-function graphBytes(
-  lanes: readonly number[],
-  nodes: readonly (readonly [number, number])[],
-  edges: readonly EdgeSpec[],
-): ArrayBuffer {
-  const lat = (node: number): number => ORIGIN_LAT + nodes[node][1] * SCALE;
-  const lng = (node: number): number => ORIGIN_LNG + nodes[node][0] * SCALE;
-  return encodeGraph({
+export function transitGraph(): RoutingGraph {
+  const lat = (node: number): number => ORIGIN_LAT + NODES[node][1] * SCALE;
+  const lng = (node: number): number => ORIGIN_LNG + NODES[node][0] * SCALE;
+  const bytes = encodeGraph({
     originLng: ORIGIN_LNG,
     originLat: ORIGIN_LAT,
     scale: SCALE,
-    nodes: nodes.map(([qx, qy]) => ({ qx, qy })),
-    edges: edges.map((spec) => ({
+    nodes: NODES.map(([qx, qy]) => ({ qx, qy })),
+    edges: EDGES.map((spec) => ({
       a: spec.a,
       b: spec.b,
       kind: spec.kind,
@@ -244,9 +197,9 @@ function graphBytes(
         id: ROUTE_ID,
       },
     ],
-    board: BOARD_TABLE.map(([edge, , route, stop], index) => ({
+    board: BOARD_TABLE.map(([edge, lane, route, stop]) => ({
       edge,
-      lane: lanes[index],
+      lane,
       route,
       stop,
     })),
@@ -256,23 +209,7 @@ function graphBytes(
       { edge: EAST_ACCESS, street: MAIN, side: 0 },
     ],
   });
-}
-
-// `lanes` overrides each board edge's lane, for the unscheduled-lane case.
-export function transitGraph(
-  lanes: readonly number[] = BOARD_TABLE.map(([, lane]) => lane),
-  {
-    detours = false,
-    setback = false,
-  }: { detours?: boolean; setback?: boolean } = {},
-): RoutingGraph {
-  const placed = setback ? SETBACK_NODES : NODES;
-  const nodes = detours ? [...placed, ...DETOUR_NODES] : placed;
-  const edges = detours ? [...EDGES, ...DETOUR_EDGES] : EDGES;
-  return decodeGraph(graphBytes(lanes, nodes, edges), {
-    hash: "0",
-    keyHash: "0",
-  });
+  return decodeFixture(bytes);
 }
 
 export function transitWeights(
@@ -305,32 +242,35 @@ export function transitWeights(
 
 export const FIRST_DEPARTURE = 8 * 3600; // 08:00
 export const HEADWAY = 600;
-export const LAST_DEPARTURE = 10 * 3600; // 10:00, after which the line has stopped for the day
+const LAST_DEPARTURE = 10 * 3600; // 10:00, after which the line has stopped for the day
 
-// Trains every ten minutes from 08:00 to 10:00, as the decoded record rather than TSCH bytes.
-export function fixtureTimetable(date: Date): TransitTimetable {
-  const record: ScheduleRecord = {
-    firstDay: 20200101,
-    lastDay: 0,
-    services: [{ mask: 0x7f, startDay: 20200101, endDay: 20301231 }],
-    exceptions: [],
-    patterns: [{ laneId: LANE_ID, offsets: [0, RIDE_SECONDS] }],
-    lanes: [
-      {
-        pattern: 0,
-        service: 0,
-        bands: [
-          { start: FIRST_DEPARTURE, end: LAST_DEPARTURE, headway: HEADWAY },
-        ],
-      },
-    ],
-  };
-  return resolveTimetable(record, date, FIXTURE_TIME_ZONE);
+// TSCH bytes in effect from 2020 to 2030, each pattern's one lane running every day from 08:00 to 10:00.
+function everyDay(
+  patterns: readonly SchedulePattern[],
+  headway: number,
+): Uint8Array {
+  return encodeTimetable(
+    {
+      patterns: [...patterns],
+      lanes: patterns.map((_, patternIndex) => ({
+        patternIndex,
+        serviceIndex: 0,
+        bands: [{ start: FIRST_DEPARTURE, end: LAST_DEPARTURE, headway }],
+      })),
+      services: [
+        { key: "fixture", mask: 0x7f, startDay: 20200101, endDay: 20301231 },
+      ],
+      exceptions: [],
+    },
+    20200101,
+    0,
+  );
 }
 
-// Instants use the local Date constructor, so the timetable is read in the runner's own zone.
-export const FIXTURE_TIME_ZONE =
-  Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** The cross-town line's timetable: trains every ten minutes from 08:00 to 10:00. */
+export function fixtureSchedule(): Uint8Array {
+  return everyDay([{ laneId: LANE_ID, offsets: [0, RIDE_SECONDS] }], HEADWAY);
+}
 
 // A Wednesday, so the everyday service runs.
 export function departureAt(secondsOfDay: number): Date {
@@ -340,6 +280,18 @@ export function departureAt(secondsOfDay: number): Date {
 // Leaving a minute later than this is a minute late for that train.
 export function departureReaching(approachSeconds: number): Date {
   return departureAt(FIRST_DEPARTURE - approachSeconds);
+}
+
+/** A route by the Rust core, leaving at the first train unless told otherwise. */
+export function fixtureRoute(
+  graph: RoutingGraph,
+  start: Snap,
+  dest: Snap,
+  routeWeights: RouteWeights,
+  departure: Date = departureAt(FIRST_DEPARTURE),
+  feeds?: Feeds,
+): Promise<RouteResult | null> {
+  return coreRoute(graph, start, dest, routeWeights, { departure, feeds });
 }
 
 // The only edges a real snap index offers, since it never indexes a platform.
@@ -371,13 +323,13 @@ const SPLIT_SOUTH_Y = -18_000;
 export const SPLIT_STATION = "Bridge St";
 export const SPLIT_NORTH_STATION = "Vine St";
 export const SPLIT_SOUTH_STATION = "Harbor St";
-export const SPLIT_AVENUE = "FLATBUSH AVE";
-export const SPLIT_CROSS_STREET = "FULTON ST";
-export const SPLIT_ROUTE_SHORT_NAME = "B";
-export const SPLIT_UPTOWN_LANE = 0x0101_0101;
-export const SPLIT_DOWNTOWN_LANE = 0x0202_0202;
+const SPLIT_AVENUE = "FLATBUSH AVE";
+const SPLIT_CROSS_STREET = "FULTON ST";
+const SPLIT_ROUTE_SHORT_NAME = "B";
+const SPLIT_UPTOWN_LANE = 0x0101_0101;
+const SPLIT_DOWNTOWN_LANE = 0x0202_0202;
 // Every two minutes, so the worst wait can't make the ride dearer than walking the avenue.
-export const SPLIT_HEADWAY = 120;
+const SPLIT_HEADWAY = 120;
 
 const SPLIT_NAMES = [
   SPLIT_AVENUE,
@@ -403,11 +355,11 @@ const [
 // A station side is two nodes at one point, the one its doors lead into and the one they lead out of.
 export const SPLIT_WEST_CORNER = 0;
 export const SPLIT_EAST_CORNER = 1;
-export const SPLIT_WEST_DOOR_NODE = 2;
-export const SPLIT_EAST_DOOR_NODE = 3;
-export const SPLIT_EXIT_DOOR_NODE = 4;
-export const SPLIT_NORTH_PAVEMENT = 5;
-export const SPLIT_SOUTH_PAVEMENT = 6;
+const SPLIT_WEST_DOOR_NODE = 2;
+const SPLIT_EAST_DOOR_NODE = 3;
+const SPLIT_EXIT_DOOR_NODE = 4;
+const SPLIT_NORTH_PAVEMENT = 5;
+const SPLIT_SOUTH_PAVEMENT = 6;
 const UPTOWN_ENTRY = 7;
 const UPTOWN_EXIT = 8;
 const DOWNTOWN_ENTRY = 9;
@@ -469,13 +421,8 @@ export const SPLIT_WEST_SIDEWALK = 0;
 export const SPLIT_SOUTH_SIDEWALK = 1;
 export const SPLIT_EAST_SIDEWALK = 2;
 export const SPLIT_NORTH_SIDEWALK = 4;
-export const SPLIT_CROSSING = 5;
 export const SPLIT_EAST_DOOR = 6;
-export const SPLIT_EAST_DOOR_OUT = 7;
-export const SPLIT_EXIT_DOOR = 8;
-export const SPLIT_UPTOWN_TRANSFER = 9;
 export const SPLIT_ELEVATOR_DOOR = 10;
-export const SPLIT_ELEVATOR_DOOR_OUT = 11;
 export const SPLIT_UPTOWN_BOARD = 19;
 export const SPLIT_DOWNTOWN_BOARD = 24;
 
@@ -687,7 +634,7 @@ export function splitStationGraph(): RoutingGraph {
     ORIGIN_LAT + SPLIT_NODES[node][1] * SCALE;
   const lng = (node: number): number =>
     ORIGIN_LNG + SPLIT_NODES[node][0] * SCALE;
-  return decodeGraph(
+  return decodeFixture(
     encodeGraph({
       originLng: ORIGIN_LNG,
       originLat: ORIGIN_LAT,
@@ -740,29 +687,18 @@ export function splitStationGraph(): RoutingGraph {
       ],
       doors: SPLIT_DOOR_STREETS,
     }),
-    { hash: "0", keyHash: "0" },
   );
 }
 
-export function splitTimetable(date: Date): TransitTimetable {
-  const record: ScheduleRecord = {
-    firstDay: 20200101,
-    lastDay: 0,
-    services: [{ mask: 0x7f, startDay: 20200101, endDay: 20301231 }],
-    exceptions: [],
-    patterns: [
+/** The split station's timetable, both directions. */
+export function splitSchedule(): Uint8Array {
+  return everyDay(
+    [
       { laneId: SPLIT_UPTOWN_LANE, offsets: [0, RIDE_SECONDS] },
       { laneId: SPLIT_DOWNTOWN_LANE, offsets: [0, RIDE_SECONDS] },
     ],
-    lanes: [0, 1].map((pattern) => ({
-      pattern,
-      service: 0,
-      bands: [
-        { start: FIRST_DEPARTURE, end: LAST_DEPARTURE, headway: SPLIT_HEADWAY },
-      ],
-    })),
-  };
-  return resolveTimetable(record, date, FIXTURE_TIME_ZONE);
+    SPLIT_HEADWAY,
+  );
 }
 
 // The only crossing is 2 km away, so a single-node station would be a free underpass.
@@ -773,10 +709,10 @@ const UNDERPASS_NORTH = 20_000; // and the next station, as far the other way
 export const UNDERPASS_STATION = "Mid St";
 export const UNDERPASS_SOUTH_STATION = "South St";
 export const UNDERPASS_NORTH_STATION = "North St";
-export const UNDERPASS_AVENUE = "FLATBUSH AVE";
-export const UNDERPASS_CROSS_STREET = "FULTON ST";
-export const UNDERPASS_SOUTH_LANE = 0x0303_0303;
-export const UNDERPASS_NORTH_LANE = 0x0404_0404;
+const UNDERPASS_AVENUE = "FLATBUSH AVE";
+const UNDERPASS_CROSS_STREET = "FULTON ST";
+const UNDERPASS_SOUTH_LANE = 0x0303_0303;
+const UNDERPASS_NORTH_LANE = 0x0404_0404;
 
 const UNDERPASS_NAMES = [
   UNDERPASS_AVENUE,
@@ -805,10 +741,10 @@ const [
   UP_B_ID,
 ] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-export const UNDERPASS_WEST_DOOR_NODE = 0;
-export const UNDERPASS_EAST_DOOR_NODE = 1;
+const UNDERPASS_WEST_DOOR_NODE = 0;
+const UNDERPASS_EAST_DOOR_NODE = 1;
 export const UNDERPASS_WEST_CORNER = 2;
-export const UNDERPASS_EAST_CORNER = 3;
+const UNDERPASS_EAST_CORNER = 3;
 export const UNDERPASS_NORTH_END = 4;
 const MID_ENTRY = 5;
 const MID_EXIT = 6;
@@ -885,11 +821,8 @@ function underpassDoors(
 }
 
 export const UNDERPASS_WEST_SIDEWALK = 0;
-export const UNDERPASS_EAST_SIDEWALK = 1;
 export const UNDERPASS_EAST_NORTH_SIDEWALK = 2;
 export const UNDERPASS_CROSSING = 3;
-export const UNDERPASS_WEST_DOOR = 4;
-export const UNDERPASS_EAST_DOOR = 6;
 export const UNDERPASS_TRANSFER = 8;
 export const UNDERPASS_SOUTH_DOOR = 9;
 
@@ -1038,7 +971,7 @@ export function underpassGraph(): RoutingGraph {
     ORIGIN_LAT + UNDERPASS_NODES[node][1] * SCALE;
   const lng = (node: number): number =>
     ORIGIN_LNG + UNDERPASS_NODES[node][0] * SCALE;
-  const graph = decodeGraph(
+  return decodeFixture(
     encodeGraph({
       originLng: ORIGIN_LNG,
       originLat: ORIGIN_LAT,
@@ -1088,39 +1021,26 @@ export function underpassGraph(): RoutingGraph {
       ],
       doors: UNDERPASS_DOOR_STREETS,
     }),
-    { hash: "0", keyHash: "0" },
+    transitFeed(underpassSchedule()),
   );
-  graph.transit = underpassTimetable(departureAt(FIRST_DEPARTURE));
-  return graph;
 }
 
-export function underpassTimetable(date: Date): TransitTimetable {
-  const record: ScheduleRecord = {
-    firstDay: 20200101,
-    lastDay: 0,
-    services: [{ mask: 0x7f, startDay: 20200101, endDay: 20301231 }],
-    exceptions: [],
-    patterns: [
+function underpassSchedule(): Uint8Array {
+  return everyDay(
+    [
       { laneId: UNDERPASS_SOUTH_LANE, offsets: [0, RIDE_SECONDS] },
       { laneId: UNDERPASS_NORTH_LANE, offsets: [0, RIDE_SECONDS] },
     ],
-    lanes: [0, 1].map((pattern) => ({
-      pattern,
-      service: 0,
-      bands: [
-        { start: FIRST_DEPARTURE, end: LAST_DEPARTURE, headway: SPLIT_HEADWAY },
-      ],
-    })),
-  };
-  return resolveTimetable(record, date, FIXTURE_TIME_ZONE);
+    SPLIT_HEADWAY,
+  );
 }
 
 // Riding past a middle stop; the walk is half as long again as the ride, so the train wins outright.
-export const THREE_STOP_WEST = "West End";
-export const THREE_STOP_MIDDLE = "Middle";
-export const THREE_STOP_EAST = "East End";
-export const THREE_STOP_ROUTE_SHORT_NAME = "C";
-export const THREE_STOP_LANE = 0x0505_0505;
+const THREE_STOP_WEST = "West End";
+const THREE_STOP_MIDDLE = "Middle";
+const THREE_STOP_EAST = "East End";
+const THREE_STOP_ROUTE_SHORT_NAME = "C";
+const THREE_STOP_LANE = 0x0505_0505;
 const THREE_STOP_SPACING = 10_500; // ~890 m of pavement between one stop and the next
 
 const THREE_STOP_NAMES = [
@@ -1142,8 +1062,6 @@ const [
   THREE_STOP_ROUTE_ID,
 ] = [0, 1, 2, 3, 4, 5, 6];
 
-// Stations stand where the main fixture's do, so a door costs the same.
-export const THREE_STOP_PAVEMENT = [0, 1, 2];
 const threeStopEntry = (stop: number): number => 3 + stop * 2;
 const threeStopExit = (stop: number): number => 4 + stop * 2;
 const threeStopBoarding = (stop: number): number => 9 + stop * 2;
@@ -1164,7 +1082,7 @@ const THREE_STOP_NODES: readonly [number, number][] = [
 export const THREE_STOP_WEST_SIDEWALK = 0;
 export const THREE_STOP_EAST_SIDEWALK = 1;
 // Says a leg boarded once and rode two stops.
-export const THREE_STOP_BOARDS = [11, 14, 17];
+const THREE_STOP_BOARDS = [11, 14, 17];
 
 const THREE_STOP_EDGES: readonly EdgeSpec[] = [
   {
@@ -1240,7 +1158,7 @@ export function threeStopGraph(): RoutingGraph {
     ORIGIN_LAT + THREE_STOP_NODES[node][1] * SCALE;
   const lng = (node: number): number =>
     ORIGIN_LNG + THREE_STOP_NODES[node][0] * SCALE;
-  const graph = decodeGraph(
+  return decodeFixture(
     encodeGraph({
       originLng: ORIGIN_LNG,
       originLat: ORIGIN_LAT,
@@ -1286,54 +1204,35 @@ export function threeStopGraph(): RoutingGraph {
           : [],
       ),
     }),
-    { hash: "0", keyHash: "0" },
+    transitFeed(threeStopSchedule()),
   );
-  graph.transit = threeStopTimetable(departureAt(FIRST_DEPARTURE));
-  return graph;
 }
 
 // The split station's headway, so the worst wait can't make the ride dearer than the walk.
-export function threeStopTimetable(date: Date): TransitTimetable {
-  const record: ScheduleRecord = {
-    firstDay: 20200101,
-    lastDay: 0,
-    services: [{ mask: 0x7f, startDay: 20200101, endDay: 20301231 }],
-    exceptions: [],
-    patterns: [
+function threeStopSchedule(): Uint8Array {
+  return everyDay(
+    [
       {
         laneId: THREE_STOP_LANE,
         offsets: [0, RIDE_SECONDS, 2 * RIDE_SECONDS],
       },
     ],
-    lanes: [
-      {
-        pattern: 0,
-        service: 0,
-        bands: [
-          {
-            start: FIRST_DEPARTURE,
-            end: LAST_DEPARTURE,
-            headway: SPLIT_HEADWAY,
-          },
-        ],
-      },
-    ],
-  };
-  return resolveTimetable(record, date, FIXTURE_TIME_ZONE);
+    SPLIT_HEADWAY,
+  );
 }
 
 // A change between two stations of one complex, 145 m apart: the A to 14 St, the L on from 8 Av.
-export const COMPLEX_SOUTH_STATION = "Chambers St";
-export const COMPLEX_FROM_STATION = "14 St";
-export const COMPLEX_TO_STATION = "8 Av";
-export const COMPLEX_NORTH_STATION = "Bedford Av";
-export const COMPLEX_NAME = "14 St / 8 Av";
-export const COMPLEX_FIRST_LINE = "A";
-export const COMPLEX_SECOND_LINE = "L";
-export const COMPLEX_A_LANE = 0x0505_0505;
-export const COMPLEX_L_LANE = 0x0606_0606;
+const COMPLEX_SOUTH_STATION = "Chambers St";
+const COMPLEX_FROM_STATION = "14 St";
+const COMPLEX_TO_STATION = "8 Av";
+const COMPLEX_NORTH_STATION = "Bedford Av";
+const COMPLEX_NAME = "14 St / 8 Av";
+const COMPLEX_FIRST_LINE = "A";
+const COMPLEX_SECOND_LINE = "L";
+const COMPLEX_A_LANE = 0x0505_0505;
+const COMPLEX_L_LANE = 0x0606_0606;
 // The MTA's own minimum for this pair, which the tiler bakes as it stands.
-export const COMPLEX_PUBLISHED_SECONDS = 90;
+const COMPLEX_PUBLISHED_SECONDS = 90;
 const COMPLEX_EAST = 1_720; // ~145 m east at this latitude
 const COMPLEX_LINE_Y = 19_000; // ~2.1 km to each outer station
 
@@ -1372,10 +1271,10 @@ export const COMPLEX_SOUTH_DOOR_NODE = 0;
 export const COMPLEX_NORTH_DOOR_NODE = 1;
 const CX_SOUTH_ENTRY = 5;
 const CX_SOUTH_EXIT = 6;
-export const COMPLEX_FROM_ENTRY = 7;
-export const COMPLEX_FROM_EXIT = 8;
-export const COMPLEX_TO_ENTRY = 9;
-export const COMPLEX_TO_EXIT = 10;
+const COMPLEX_FROM_ENTRY = 7;
+const COMPLEX_FROM_EXIT = 8;
+const COMPLEX_TO_ENTRY = 9;
+const COMPLEX_TO_EXIT = 10;
 const CX_NORTH_ENTRY = 11;
 const CX_NORTH_EXIT = 12;
 
@@ -1412,7 +1311,7 @@ function complexMeters(from: number, to: number): number {
   );
 }
 
-export const COMPLEX_TRANSFER_SECONDS = COMPLEX_PUBLISHED_SECONDS;
+const COMPLEX_TRANSFER_SECONDS = COMPLEX_PUBLISHED_SECONDS;
 
 function complexDoors(entry: number, exit: number, door: number, name: number) {
   const seconds = Math.round(
@@ -1448,8 +1347,6 @@ function stationTransfer(exit: number, entry: number): EdgeSpec {
     flags: EXIT_ONLY_FLAG | TRANSFER_FLAG,
   };
 }
-
-export const COMPLEX_TRANSFER = 15;
 
 const COMPLEX_EDGES: readonly EdgeSpec[] = [
   {
@@ -1558,7 +1455,7 @@ export function complexGraph(): RoutingGraph {
     ORIGIN_LAT + COMPLEX_NODES[node][1] * SCALE;
   const lng = (node: number): number =>
     ORIGIN_LNG + COMPLEX_NODES[node][0] * SCALE;
-  const graph = decodeGraph(
+  return decodeFixture(
     encodeGraph({
       originLng: ORIGIN_LNG,
       originLat: ORIGIN_LAT,
@@ -1608,29 +1505,16 @@ export function complexGraph(): RoutingGraph {
       ],
       doors: COMPLEX_DOOR_STREETS,
     }),
-    { hash: "0", keyHash: "0" },
+    transitFeed(complexSchedule()),
   );
-  const record: ScheduleRecord = {
-    firstDay: 20200101,
-    lastDay: 0,
-    services: [{ mask: 0x7f, startDay: 20200101, endDay: 20301231 }],
-    exceptions: [],
-    patterns: [
+}
+
+function complexSchedule(): Uint8Array {
+  return everyDay(
+    [
       { laneId: COMPLEX_A_LANE, offsets: [0, RIDE_SECONDS] },
       { laneId: COMPLEX_L_LANE, offsets: [0, RIDE_SECONDS] },
     ],
-    lanes: [0, 1].map((pattern) => ({
-      pattern,
-      service: 0,
-      bands: [
-        { start: FIRST_DEPARTURE, end: LAST_DEPARTURE, headway: SPLIT_HEADWAY },
-      ],
-    })),
-  };
-  graph.transit = resolveTimetable(
-    record,
-    departureAt(FIRST_DEPARTURE),
-    FIXTURE_TIME_ZONE,
+    SPLIT_HEADWAY,
   );
-  return graph;
 }

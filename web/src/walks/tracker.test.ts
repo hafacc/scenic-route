@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { familiarField } from "../routing/familiar";
+import { coreRoute } from "../routing/core.fixture";
+import { type FamiliarField, familiarField } from "../routing/familiar";
 import { weights } from "../routing/ferry.fixture";
 import { edgeDurableKey, type RoutingGraph } from "../routing/graph";
-import { findRoute } from "../routing/search";
 import { buildSnapIndex, type SnapIndex } from "../routing/snap";
 import { WalkHistory } from "./history";
 import { type Fix, PASS_MS, WalkTracker } from "./tracker";
@@ -21,6 +21,7 @@ import {
   STRAIGHT,
   STUB,
   walkGraph,
+  walkGraphFile,
 } from "./walks.fixture";
 
 const NOW = Date.UTC(2026, 9, 14);
@@ -322,41 +323,41 @@ function walk(
   }
 }
 
-function routeEdges(graph: RoutingGraph, familiar: number): number[] {
+// Routed by the Rust core on the same edges, with the walk history's familiarity field.
+async function routeEdges(
+  graph: RoutingGraph,
+  field: FamiliarField | null,
+  familiar: number,
+): Promise<number[]> {
   const { start, dest } = ends(graph);
-  const result = findRoute(graph, start, dest, {
-    ...weights(0, 0, false),
-    familiar,
-  });
+  const result = await coreRoute(
+    walkGraphFile(),
+    start,
+    dest,
+    { ...weights(0, 0, false), familiar },
+    { familiar: field },
+  );
   return (result?.steps ?? []).map((step) => step.edge);
 }
 
 const uses = (edges: number[], way: readonly number[]): boolean =>
   way.every((edge) => edges.includes(edge));
 
-test("a walk along the longer way draws a familiar route onto it and a new one off it", () => {
+test("a walk along the longer way draws a familiar route onto it and a new one off it", async () => {
   const { graph, index } = setup();
   const history = new WalkHistory(() => null);
-  expect(uses(routeEdges(graph, 0), STRAIGHT)).toBe(true);
+  expect(uses(await routeEdges(graph, null, 0), STRAIGHT)).toBe(true);
 
   walk(graph, index, history, BOWED);
   expect(history.records("test").size).toBe(2);
-  graph.familiar = familiarField(
-    graph,
-    history.records("test"),
-    NOW + 3600_000,
-  );
-  expect(uses(routeEdges(graph, 0), STRAIGHT)).toBe(true);
-  expect(uses(routeEdges(graph, 1), BOWED)).toBe(true);
-  expect(uses(routeEdges(graph, -1), STRAIGHT)).toBe(true);
+  let field = familiarField(graph, history.records("test"), NOW + 3600_000);
+  expect(uses(await routeEdges(graph, field, 0), STRAIGHT)).toBe(true);
+  expect(uses(await routeEdges(graph, field, 1), BOWED)).toBe(true);
+  expect(uses(await routeEdges(graph, field, -1), STRAIGHT)).toBe(true);
 
   history.forget();
   walk(graph, index, history, STRAIGHT);
-  graph.familiar = familiarField(
-    graph,
-    history.records("test"),
-    NOW + 3600_000,
-  );
-  expect(uses(routeEdges(graph, 1), STRAIGHT)).toBe(true);
-  expect(uses(routeEdges(graph, -1), BOWED)).toBe(true);
+  field = familiarField(graph, history.records("test"), NOW + 3600_000);
+  expect(uses(await routeEdges(graph, field, 1), STRAIGHT)).toBe(true);
+  expect(uses(await routeEdges(graph, field, -1), BOWED)).toBe(true);
 });

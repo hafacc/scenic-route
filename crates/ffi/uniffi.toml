@@ -1,0 +1,10 @@
+[bindings.swift]
+# the Swift bindings compile into the apps' AppCore package; the C half is the xcframework's
+module_name = "AppCore"
+ffi_module_name = "ScenicFFI"
+ffi_module_filename = "ScenicFFI"
+
+[bindings.kotlin]
+package_name = "cc.hafa.scenic.core.ffi"
+cdylib_name = "scenic_ffi"
+generate_immutable_records = true

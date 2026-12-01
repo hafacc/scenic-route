@@ -3,9 +3,9 @@ import {
   MdConstruction,
   MdDirectionsBoat,
   MdDirectionsCar,
-  MdDirectionsWalk,
   MdFactory,
   MdGrain,
+  MdHistory,
   MdMapsHomeWork,
   MdPalette,
   MdStorefront,
@@ -54,7 +54,7 @@ import {
 
 // Shared by the route panel and the settings page, so labels, colors and scales can't drift apart.
 
-// `allowTransit` is excluded in ./cost.ts too: it's the planner's own flag, not a control.
+// `allowTransit` is excluded: it's the planner's own flag, not a control.
 export type { GateKey };
 export type FactorKey = Exclude<keyof RouteWeights, GateKey | InternalFlag>;
 
@@ -247,10 +247,10 @@ export const FACTORS: readonly Factor[] = [
   },
   {
     key: "familiar",
-    label: "Prefer new or familiar streets",
-    icon: { glyph: MdDirectionsWalk },
+    label: "Prefer new streets or your history",
+    icon: { glyph: MdHistory },
     max: MAX_FAMILIAR_WEIGHT,
-    signed: ["new", "familiar"],
+    signed: ["new", "history"],
     // No overlay: this device's walks answer it, so the shell says where it is offered.
     tint: "text-indigo-600 dark:text-indigo-400",
     color: WALK_COLOR.light,

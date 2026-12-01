@@ -37,6 +37,7 @@ const PLAN: Plan = {
   bestByFactor: {},
   searches: 4,
   superseded: false,
+  transitMissing: false,
 };
 
 function landedPlan(id: number): LandedPlan {

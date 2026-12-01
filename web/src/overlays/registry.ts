@@ -3,9 +3,9 @@ import {
   MdAccountBalance,
   MdConstruction,
   MdDirectionsCar,
-  MdDirectionsWalk,
   MdFactory,
   MdGrain,
+  MdHistory,
   MdMapsHomeWork,
   MdPalette,
   MdStorefront,
@@ -227,7 +227,7 @@ export const OVERLAYS: readonly OverlayDef[] = [
   {
     id: "walks",
     label: "History",
-    icon: layerIcon(MdDirectionsWalk, WALK_COLOR),
+    icon: layerIcon(MdHistory, WALK_COLOR),
     swatch: (theme) => WALK_COLOR[theme],
   },
   // Genus recolors every tree, so it doesn't compose with the other layers.

@@ -23,7 +23,7 @@ export interface City {
   sidewalkInsetMeters: number;
   // Whether the trees keep their leaves, so a crown keeps the same rain off in January as in July.
   evergreen: boolean;
-  // Longest pier wait before the ferry stops counting; absent means src/routing/cost.ts's default.
+  // Longest pier wait before the ferry stops counting; absent means the Rust core's default (crates/core/src/cost.rs).
   maxFerryWaitSeconds?: number;
   // The same cap for a platform; absent means the default.
   maxTransitWaitSeconds?: number;

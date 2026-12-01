@@ -1,11 +1,6 @@
 // GRPH v13 bytes built the way the tiler builds them, so tests exercise the Rust writer's layout.
 
-import {
-  FORMAT_VERSION,
-  markMidRoadwayNodes,
-  NO_GEOMETRY,
-  NO_SOURCE_ID,
-} from "./graph";
+import { FORMAT_VERSION, NO_GEOMETRY, NO_SOURCE_ID } from "./graph";
 
 // Its own copy of the figures, bound to the reader's by the check on header byte 6.
 const HEADER_BYTES = 640;
@@ -16,11 +11,43 @@ export const NAME_NONE = 0xffff;
 
 const KIND_MASK = 0x7;
 const SIDE_SHIFT = 3;
+const KIND_CROSSING = 1;
 const KIND_FERRY = 4;
 const KIND_ACCESS = 5;
 const KIND_BOARD = 6;
 const KIND_RIDE = 7;
-const TUNNEL_FLAG = 0x10;
+/** The flags-byte bit the tiler sets on a tunnel. */
+export const TUNNEL_FLAG = 0x10;
+/** An access edge's way-out-only door bit; with neither door bit the stair runs both ways. */
+export const EXIT_ONLY_FLAG = 0x20;
+/** An access edge's way-in-only door bit. */
+export const ENTRY_ONLY_FLAG = 0x40;
+
+// The tiler's rule for the mid-roadway column: joints inside one divided-street crossing.
+function markMidRoadwayNodes(
+  nodeCount: number,
+  csr: Uint32Array,
+  adjacency: Uint32Array,
+  edgeKindSide: Uint8Array,
+): Uint8Array {
+  const midRoadway = new Uint8Array(nodeCount);
+  for (let node = 0; node < nodeCount; node += 1) {
+    const from = csr[node];
+    const to = csr[node + 1];
+    let walking = 0;
+    let allCrossings = true;
+    for (let slot = from; slot < to && allCrossings; slot += 1) {
+      const kind = edgeKindSide[adjacency[slot]] & KIND_MASK;
+      if (kind === KIND_ACCESS || kind === KIND_BOARD || kind === KIND_RIDE) {
+        continue;
+      }
+      walking += 1;
+      allCrossings = kind === KIND_CROSSING;
+    }
+    midRoadway[node] = allCrossings && walking > 0 ? 1 : 0;
+  }
+  return midRoadway;
+}
 
 const SECTIONS = [
   "nodeQx",

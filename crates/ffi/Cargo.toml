@@ -1,0 +1,28 @@
+[package]
+name = "scenic-ffi"
+version = "0.1.0"
+description = "The scenic-route core exported through UniFFI to the iOS and Android apps"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+name = "scenic_ffi"
+# staticlib for the Apple xcframework, cdylib for Android and for generating the bindings
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[features]
+# the bindings generator, run against the built library
+bindgen = ["uniffi/cli"]
+
+[lints]
+workspace = true
+
+[dependencies]
+scenic-core = { path = "../core" }
+uniffi = "0.32"

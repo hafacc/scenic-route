@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import {
-  coveredFraction,
   decodeCanopyRuns,
   edgeOrderHash,
   edgeRuns,
@@ -130,13 +129,6 @@ test("a covered edge reads back as the samples under a crown", () => {
     drawn: [true],
     joined: [false],
   });
-});
-
-test("the runs are the share the router's canopy byte was baked from", () => {
-  const runs = decodeCanopyRuns(fixtureBuffer());
-  expect(coveredFraction(edgeRuns(runs, 0))).toBe(21 / 50);
-  expect(coveredFraction(edgeRuns(runs, 1))).toBe(6 / 50);
-  expect(coveredFraction(edgeRuns(runs, 2))).toBe(0.5);
 });
 
 test("a stretch takes in the gaps the tiler bridged and leaves out a crown too short to draw", () => {

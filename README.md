@@ -21,7 +21,12 @@ Settings stay on the device; there is no account for anyone else.
 
 ## Development
 
+The routing core is Rust built to WebAssembly, so dev, lint and export need the Rust toolchain,
+its `wasm32-unknown-unknown` target and the wasm-bindgen CLI at the version `crates/wasm` pins.
+
 ```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
 cd web
 bun install
 bun run dev      # http://localhost:5173

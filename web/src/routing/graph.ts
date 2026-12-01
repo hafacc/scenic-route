@@ -3,13 +3,7 @@
 import { cityById } from "../cities";
 import { fetchData } from "../data/url";
 import { afterControl } from "../sw/control";
-import type { FamiliarField } from "./familiar";
-import type { FerryTimetable } from "./ferry-schedule";
-import type { PollenField } from "./pollen";
-import type { ShadeField } from "./shade";
-import type { ShedField } from "./sheds";
-import type { TransitTimetable } from "./transit-schedule";
-import { WALK_METERS_PER_SECOND, type WalkSeconds } from "./walk-speed";
+import { WALK_METERS_PER_SECOND } from "./walk-speed";
 
 // A no-geometry edge (crossing, link, straight ferry) is the straight line between its nodes.
 export const NO_GEOMETRY = 0xffffffff;
@@ -18,17 +12,10 @@ const NAME_NONE = 0xffff;
 const KIND_MASK = 0x7;
 const SIDE_SHIFT = 3;
 const SIDE_MASK = 0x7;
-const KIND_CROSSING = 1;
-// All three transit kinds are directed; see `transitForward`.
 const KIND_ACCESS = 5;
-const KIND_BOARD = 6;
 const KIND_RIDE = 7;
 const GEOMETRY_RIGHT_FLAG = 0x4;
-// No format bump: a graph written before this bit reads it as 0.
-export const TUNNEL_FLAG = 0x10;
-// The top three flag bits are an access edge's door bits; an older graph reads 0, a two-way stair.
-export const EXIT_ONLY_FLAG = 0x20;
-export const ENTRY_ONLY_FLAG = 0x40;
+// The top three flag bits are an access edge's door bits; an older graph reads 0, a stair.
 export const ELEVATOR_FLAG = 0x80;
 // A ride's only flag, borrowing the entry-only door bit; the edge kind tells the two apart.
 export const STAY_ABOARD_FLAG = 0x40;
@@ -63,32 +50,6 @@ export function edgeDurableKey(graph: RoutingGraph, edge: number): number {
       graph.edgeOrdinal[edge],
     );
   }
-}
-
-// Joints inside one divided-street crossing, so a wide avenue isn't billed a wait per carriageway.
-export function markMidRoadwayNodes(
-  nodeCount: number,
-  csr: Uint32Array,
-  adjacency: Uint32Array,
-  edgeKindSide: Uint8Array,
-): Uint8Array {
-  const midRoadway = new Uint8Array(nodeCount);
-  for (let node = 0; node < nodeCount; node += 1) {
-    const from = csr[node];
-    const to = csr[node + 1];
-    let walking = 0;
-    let allCrossings = true;
-    for (let slot = from; slot < to && allCrossings; slot += 1) {
-      const kind = edgeKindSide[adjacency[slot]] & KIND_MASK;
-      if (kind === KIND_ACCESS || kind === KIND_BOARD || kind === KIND_RIDE) {
-        continue;
-      }
-      walking += 1;
-      allCrossings = kind === KIND_CROSSING;
-    }
-    midRoadway[node] = allCrossings && walking > 0 ? 1 : 0;
-  }
-  return midRoadway;
 }
 
 export type EdgeKind =
@@ -184,24 +145,13 @@ export interface RoutingGraph extends GraphIdentity {
   // 0..254 as a fraction of 35%; reversing the edge swaps them. 0 for a ferry or a city with no DEM.
   edgeAscent: Uint8Array;
   edgeDescent: Uint8Array;
-  // Null on the page and in hand-built fixtures, which compute per edge instead.
-  walkSeconds: WalkSeconds | null;
   // Up to 2 since the bytes clamp separately; 0 means the city has no elevation source.
   maxRelief: number;
   maxDirectCanopy: number; // the greatest per-edge direct canopy, 0..1; that factor's clip-floor input
 
-  // Null when no artifact is loaded or the sun is down for the whole walk.
-  shade: ShadeField | null;
-
   // From src/cities.ts, not baked, so tuning one doesn't mean rebuilding a 40 MB graph.
   maxFerryWaitSeconds?: number;
   maxTransitWaitSeconds?: number;
-
-  // Null until the SHED artifact resolves, and the cost model reads no scaffolding while it is.
-  sheds: ShedField | null;
-
-  // Null until FSCH resolves or on a day no record covers; ferries then cost `edgeDurationSeconds`.
-  ferries: FerryTimetable | null;
 
   // A ferry's crossing-plus-average-wait, or a transit edge's seconds; 0 for walking kinds.
   edgeDurationSeconds: Uint16Array;
@@ -216,7 +166,7 @@ export interface RoutingGraph extends GraphIdentity {
   minAccessSecPerMeter: number;
   // bit0 structure, bit1 steps, bit2 geometry-right (sidewalks), bit3 OSM-sourced, bit4 tunnel
   edgeFlags: Uint8Array;
-  // Lets `maxShelter` meet a tunnel's shelter without loosening the heuristic where there are none.
+  // Whether any edge carries the tunnel bit.
   hasTunnels: boolean;
   names: string[];
   geometry: Uint8Array;
@@ -228,15 +178,6 @@ export interface RoutingGraph extends GraphIdentity {
   transitDoorStreet: Map<number, DoorStreet>;
   // Tells an alight edge from a station's way out (both access edges); derived, not stored.
   nodePlatform: Uint8Array;
-
-  // Null until TSCH resolves or on a day no record covers, and every board edge then costs Infinity.
-  transit: TransitTimetable | null;
-
-  // This device's walk history, attached by the page; null when the reader hasn't opted in.
-  familiar: FamiliarField | null;
-
-  // The day's tree pollen per edge; null while the weight is 0 or nothing switched on flowers.
-  pollen: PollenField | null;
 }
 
 // The feed id matches the display artifact's, so the two join on it.
@@ -275,7 +216,7 @@ interface ColumnKind<Column> {
 
 // Relative to the page; named per city since one directory holds every city's.
 const versionUrl = (cityId: string): string => `routing/${cityId}.version.json`;
-// Must hold one long route's edges, since the search and the stitching both read its geometry.
+// Must hold one long route's edges, since drawing and directions both read its geometry.
 const PATH_CACHE_LIMIT = 4096;
 
 // A file can't hold its own FNV, so the caller supplies both hashes.
@@ -506,14 +447,7 @@ export function decodeGraph(
     maxDirectCanopy,
     edgeAscent,
     edgeDescent,
-    walkSeconds: null, // baked by the thread that searches, in RoutingEngine.load
     maxRelief,
-    shade: null, // populated lazily once the SHDE artifact loads, keyed on the departure instant
-    sheds: null, // populated lazily once the SHED artifact loads, keyed on the picked day
-    ferries: null, // populated lazily once the FSCH artifact loads, keyed on the departure day
-    transit: null, // and this once the TSCH artifact loads, keyed on the same day
-    familiar: null, // attached by the page from this device's walks, and only once opted in
-    pollen: null, // built in the worker for the picked day, once the pollen weight is above 0
     edgeDurationSeconds,
     ferryEdges,
     minFerrySecPerMeter,
@@ -657,16 +591,6 @@ function decodeTransitTables(
   };
 }
 
-// Hashed by the ingest so a graph and a timetable written days apart still agree; -1 off a board edge.
-export function laneOf(graph: RoutingGraph, edge: number): number {
-  return graph.transitLaneOf.get(edge) ?? -1;
-}
-
-// Counted as the feed lists them, so a stop the snap dropped leaves no hole; -1 off a board edge.
-export function stopIndexOf(graph: RoutingGraph, edge: number): number {
-  return graph.transitStopOf.get(edge) ?? -1;
-}
-
 // Null for an access edge, since the walk into a station belongs to no one line.
 export function routeOf(
   graph: RoutingGraph,
@@ -678,26 +602,6 @@ export function routeOf(
 
 export function isTransitEdge(graph: RoutingGraph, edge: number): boolean {
   return TRANSIT_KINDS.has(edgeKind(graph, edge));
-}
-
-// Edges are stored undirected; refusing reverses stops backwards rides and boarding via an alight.
-export function transitForward(
-  graph: RoutingGraph,
-  edge: number,
-  fromNode: number,
-): boolean {
-  const kind = edgeKind(graph, edge);
-  if (kind === "board" || kind === "ride") {
-    return fromNode === graph.edgeNodeA[edge];
-  } else if (kind === "access" && graph.nodePlatform[graph.edgeNodeA[edge]]) {
-    return fromNode === graph.edgeNodeA[edge]; // an alight: off the platform only
-  } else if (kind === "access" && isExitOnlyDoor(graph, edge)) {
-    return fromNode === graph.edgeNodeA[edge]; // a way out: out of the station, never into it
-  } else if (kind === "access" && isEntryOnlyDoor(graph, edge)) {
-    return fromNode !== graph.edgeNodeA[edge];
-  } else {
-    return true;
-  }
 }
 
 // Read off the named access edge, since alights are unnamed and boards are named for their line.
@@ -812,25 +716,6 @@ export function edgeGeometryRight(graph: RoutingGraph, edge: number): boolean {
   return (graph.edgeFlags[edge] & GEOMETRY_RIGHT_FLAG) !== 0;
 }
 
-export function isTunnel(graph: RoutingGraph, edge: number): boolean {
-  return (graph.edgeFlags[edge] & TUNNEL_FLAG) !== 0;
-}
-
-// Only meaningful on an access edge; a walking edge uses these bits for other things.
-export function isExitOnlyDoor(graph: RoutingGraph, edge: number): boolean {
-  return (
-    edgeKind(graph, edge) === "access" &&
-    (graph.edgeFlags[edge] & EXIT_ONLY_FLAG) !== 0
-  );
-}
-
-export function isEntryOnlyDoor(graph: RoutingGraph, edge: number): boolean {
-  return (
-    edgeKind(graph, edge) === "access" &&
-    (graph.edgeFlags[edge] & ENTRY_ONLY_FLAG) !== 0
-  );
-}
-
 export function isElevatorDoor(graph: RoutingGraph, edge: number): boolean {
   return (
     edgeKind(graph, edge) === "access" &&
@@ -927,12 +812,8 @@ export interface EdgePath {
   lats: Float64Array;
 }
 
-// Per graph, since edge ids repeat between cities; search and stitching both read an edge's geometry.
-let pathCaches = new WeakMap<RoutingGraph, Map<number, EdgePath>>();
-
-export function clearEdgePathCache(): void {
-  pathCaches = new WeakMap<RoutingGraph, Map<number, EdgePath>>();
-}
+// Per graph, since edge ids repeat between cities.
+const pathCaches = new WeakMap<RoutingGraph, Map<number, EdgePath>>();
 
 function cacheFor(graph: RoutingGraph): Map<number, EdgePath> {
   const existing = pathCaches.get(graph);

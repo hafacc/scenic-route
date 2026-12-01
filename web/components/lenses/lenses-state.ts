@@ -13,6 +13,8 @@ export interface LensesState {
   // A sweep is running; a dragged pin holds the plan the same way, which the slots add from the shell.
   planning: boolean;
   planningLine: string | null;
+  // The landed plan rides no trains because no subway timetable could be read.
+  transitMissing: boolean;
   // A destination field just emptied on the directions screen; a question, not a way back.
   directionsOpen: boolean;
   onLens: (id: LensId) => void;
@@ -20,6 +22,8 @@ export interface LensesState {
   onSelect: (index: number) => void;
   onHover: (index: number | null) => void;
   onBack: () => void;
+  // Plans again, which reads the subway timetable again.
+  onRetry: () => void;
   onClose: () => void;
   // True when an endpoint moved, which replans.
   onEndpoints: (key: EndpointsKey | null) => boolean;

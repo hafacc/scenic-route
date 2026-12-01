@@ -209,15 +209,6 @@ export function edgeRuns(runs: CanopyRuns, record: number): EdgeRuns {
   return edge;
 }
 
-// What the router's direct-canopy byte is the share of: the samples under a crown.
-export function coveredFraction(edge: EdgeRuns): number {
-  let covered = 0;
-  for (const count of edge.counts) {
-    covered += count;
-  }
-  return covered / edge.samples;
-}
-
 // A stretch as a fraction of its edge; an end at 0 or 1 stands on the edge's node.
 export interface Stretch {
   t0: number;

@@ -1,7 +1,7 @@
 // A route costed against a timetable or the sun must be re-costed every tick or it goes stale.
 
 import { expect, test } from "bun:test";
-import { followsRouteTime, type RouteTimeInputs } from "./contexts";
+import { followsRouteTime, type RouteTimeInputs } from "./route-time";
 
 const STILL: RouteTimeInputs = {
   shade: 0,
