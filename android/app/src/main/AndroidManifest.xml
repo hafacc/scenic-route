@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To ask before a region downloads over a metered network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- While the app is open or directions are, for the dot on the map and the walk's progress,
+         and with "Remember where I walk" on, for the streets walked; the location never leaves
+         the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- With "Remember where I walk" on and allowed all the time: the streets walked with the app
+         closed, read only while the phone senses walking (physical activity, through Google Play
+         services). Listening for that starts again after a restart. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- While directions are open, to keep following the walk with the screen locked, and while a
+         walk is remembered with the app closed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- A region download the person starts runs as a user-initiated data transfer job, which
+         goes on for as long as the download takes, with its own notification. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <!-- For the walk's and the download's notifications, asked when directions first open, a
+         download starts or walks are first remembered with the app closed. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".ScenicApplication"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Scenic">
+
+        <!-- Upright on a phone; Android leaves the orientation to the person on a tablet or an
+             unfolded phone, where the panel stands at the side. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- A scenic.hafa.cc link, unverified until app links are set up after the first release:
+                 until then a tapped link opens in the browser, unless the app is chosen in its settings. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="scenic.hafa.cc" />
+                <data android:path="/" />
+            </intent-filter>
+            <!-- Text shared from another app becomes the destination, as the web app's share target. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".WalkService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <service
+            android:name=".RegionDownloadService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".DownloadCancelReceiver"
+            android:exported="false" />
+
+        <!-- Google Play services' walking events, sent through the app's own pending intent. -->
+        <receiver
+            android:name=".WalkTransitionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".WalkBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

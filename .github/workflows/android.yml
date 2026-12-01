@@ -1,0 +1,53 @@
+# Test and build the Android app. Run by build.yml when a change touches android/ or the Rust core,
+# and by android-cut.yml before it releases.
+name: android
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: commit to test; the caller's own when empty
+        type: string
+        default: ""
+    outputs:
+      sha:
+        description: the commit tested
+        value: ${{ jobs.android.outputs.sha }}
+
+permissions:
+  contents: read
+
+env:
+  # android/gradle.properties and android-publish.yml pin the same; move all three together
+  NDK_VERSION: 30.0.16248370
+
+jobs:
+  android:
+    outputs:
+      sha: ${{ steps.checkout.outputs.commit }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      # Pointers only: nothing here reads data/, and the golden test skips without the local graphs.
+      - uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ inputs.ref }}
+          lfs: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21" # the daemon JVM, gradle/gradle-daemon-jvm.properties
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      # Pinned to match rust-toolchain.toml, as in build.yml and android-publish.yml; move them together.
+      - uses: dtolnay/rust-toolchain@1.101.0
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-ndk --locked --version 4.1.2
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+      - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug detekt
+      # The release build, the Rust core's release profile with it, and the lint checks it runs.
+      - run: ./gradlew :app:assembleRelease :app:lintVitalRelease

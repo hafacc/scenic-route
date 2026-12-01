@@ -1,0 +1,13 @@
+<!-- MdMapsHomeWork, from web/src/icons/glyphs.ts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M1 11v10h5v-6h4v6h5V11L8 6z"/>
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M10 3v1.97l7 5V11h2v2h-2v2h2v2h-2v4h6V3zm9 6h-2V7h2z"/>
+</vector>

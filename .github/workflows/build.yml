@@ -38,6 +38,7 @@ jobs:
       pull-requests: read # a pull request's files are listed through the API
     outputs:
       web: ${{ steps.touched.outputs.web == 'true' || steps.touched.outputs.all == 'true' }}
+      android: ${{ steps.touched.outputs.android == 'true' || steps.touched.outputs.all == 'true' }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'push'
@@ -51,7 +52,16 @@ jobs:
             all:
               - .github/workflows/build.yml
             web:
-              - '!{apple/**,android/**,.github/workflows/apple.yml,.github/workflows/android.yml}'
+              - '!{apple/**,android/**,.github/workflows/android*.yml}'
+            android:
+              - android/**
+              - crates/core/**
+              - crates/ffi/**
+              - Cargo.toml
+              - Cargo.lock
+              - rust-toolchain.toml
+              - shared/**
+              - .github/workflows/android.yml
 
   build:
     needs: changes
@@ -192,3 +202,8 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./web/out
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml

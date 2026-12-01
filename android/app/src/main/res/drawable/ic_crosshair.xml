@@ -1,0 +1,13 @@
+<!-- FiCrosshair, from web/src/icons/glyphs.ts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:strokeColor="@android:color/white"
+      android:strokeWidth="2"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:pathData="M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0M22,12L18,12M6,12L2,12M12,6L12,2M12,22L12,18"/>
+</vector>

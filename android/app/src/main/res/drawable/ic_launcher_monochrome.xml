@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The leaf compass for themed icons, which keep only alpha: the smaller leaves at half. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The hole at the pivot: the circle winds against the square, so it is left out. -->
+    <clip-path android:pathData="M0,0 H108 V108 H0 Z M56.88,55.44 A2.88,2.88 0 1 0 51.12,55.44 A2.88,2.88 0 1 0 56.88,55.44 Z" />
+    <path
+        android:fillColor="#80FFFFFF"
+        android:pathData="M54,55.44 C58.752,59.717 67.306,59.717 73.008,55.44 C67.306,51.163 58.752,51.163 54,55.44 Z" />
+    <path
+        android:fillColor="#80FFFFFF"
+        android:pathData="M54,55.44 C49.723,60.192 49.723,68.746 54,74.448 C58.277,68.746 58.277,60.192 54,55.44 Z" />
+    <path
+        android:fillColor="#80FFFFFF"
+        android:pathData="M54,55.44 C49.248,51.163 40.694,51.163 34.992,55.44 C40.694,59.717 49.248,59.717 54,55.44 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,55.44 C60.48,48.24 60.48,35.28 54,26.64 C47.52,35.28 47.52,48.24 54,55.44 Z" />
+</vector>
