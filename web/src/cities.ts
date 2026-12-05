@@ -87,6 +87,13 @@ export function cityInSentence(city: City): string {
   return ARTICLED_NAMES.has(city.id) ? `the ${city.name}` : city.name;
 }
 
+const NAME_LIST = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/** The cities as prose: "A, B and C". */
+export function citiesInSentence(cities: readonly City[]): string {
+  return NAME_LIST.format(cities.map(cityInSentence));
+}
+
 const METERS_PER_DEGREE_LAT = 111_320;
 
 // The zoom a city opens at when there is no camera to restore.

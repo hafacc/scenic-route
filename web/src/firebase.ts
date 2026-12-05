@@ -17,7 +17,6 @@ import {
   type Firestore,
   type FirestoreError,
   initializeFirestore,
-  limit,
   onSnapshot,
   orderBy,
   persistentLocalCache,
@@ -25,9 +24,7 @@ import {
   query,
   serverTimestamp,
   updateDoc,
-  waitForPendingWrites,
 } from "firebase/firestore";
-import { type Feedback, feedbackConverter } from "./feedback";
 import { type Pin, type PinDraft, pinConverter } from "./pin";
 
 const firebaseConfig = {
@@ -40,10 +37,6 @@ const firebaseConfig = {
 };
 
 const PINS = "pins";
-const FEEDBACK = "feedback";
-
-// Older notes stay reachable in the Firebase console.
-const FEEDBACK_LIMIT = 200;
 
 export interface AuthInfo {
   user: User;
@@ -197,86 +190,4 @@ export async function updatePin(
 export async function deletePin(pinId: string): Promise<void> {
   const ref = doc(rawPinsCollection(), pinId);
   await deleteDoc(ref);
-}
-
-function rawFeedbackCollection(): CollectionReference {
-  return collection(ensureDb(), FEEDBACK);
-}
-
-// Firestore drains its queue only once built, so this tells a later launch to open a connection.
-const PENDING_FEEDBACK_KEY = "scenic-route:feedback-pending";
-
-// A browser can refuse storage outright, and a note that can't be bookkept is still worth sending.
-function markPendingFeedback(pending: boolean): void {
-  try {
-    if (pending) {
-      window.localStorage.setItem(PENDING_FEEDBACK_KEY, "1");
-    } else {
-      window.localStorage.removeItem(PENDING_FEEDBACK_KEY);
-    }
-  } catch {}
-}
-
-function feedbackPending(): boolean {
-  try {
-    return window.localStorage.getItem(PENDING_FEEDBACK_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-// Clears on an empty queue, not on one note's ack, or a second in-flight note would never flush.
-async function clearPendingWhenDrained(): Promise<void> {
-  await waitForPendingWrites(ensureDb());
-  markPendingFeedback(false);
-}
-
-// Offline writes queue in the persistent cache, so a rejection means the rules refused it.
-export async function sendFeedback(text: string): Promise<void> {
-  markPendingFeedback(true);
-  try {
-    await addDoc(rawFeedbackCollection(), {
-      text,
-      createdAt: serverTimestamp(),
-    });
-  } finally {
-    await clearPendingWhenDrained();
-  }
-}
-
-// waitForPendingWrites starts the connection and resolves once drained; offline, the flag waits.
-export async function flushPendingFeedback(): Promise<void> {
-  if (feedbackPending()) {
-    await clearPendingWhenDrained();
-  }
-}
-
-export function watchFeedback(
-  callback: (notes: Feedback[]) => void,
-  onError?: (error: FirestoreError) => void,
-): () => void {
-  // One order field, so no composite index is needed.
-  const newest = query(
-    rawFeedbackCollection().withConverter(feedbackConverter),
-    orderBy("createdAt", "desc"),
-    limit(FEEDBACK_LIMIT),
-  );
-  return onSnapshot(
-    newest,
-    (snapshot) => {
-      callback(
-        snapshot.docs.map((docSnap) =>
-          docSnap.data({ serverTimestamps: "estimate" }),
-        ),
-      );
-    },
-    (error) => {
-      onError?.(error);
-    },
-  );
-}
-
-// No undo: the sender can't see their note either, so this is the last copy.
-export async function deleteFeedback(feedbackId: string): Promise<void> {
-  await deleteDoc(doc(rawFeedbackCollection(), feedbackId));
 }

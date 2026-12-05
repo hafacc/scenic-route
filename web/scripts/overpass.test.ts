@@ -1,12 +1,40 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import {
   cemeteryLanes,
   golfPath,
   NUISANCE_CLASS,
   nuisanceLineOf,
   type OverpassElement,
+  queryRotation,
   tunneled,
 } from "./overpass";
+
+const realFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+test("a query that ran out of time is a failure, so the next mirror is asked", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  const node = { type: "node", id: 1, lat: 40.7, lon: -74 };
+  const bodies = [
+    {
+      elements: [],
+      remark: 'runtime error: Query timed out in "query" at line 1',
+    },
+    { elements: [node] },
+  ];
+  const hosts: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    hosts.push(new URL(String(input)).host);
+    return Response.json(bodies[hosts.length - 1]);
+  }) as typeof fetch;
+  const found: unknown = await queryRotation("node(1);out;", 1);
+  log.mockRestore();
+  expect(found).toEqual([node]);
+  expect(new Set(hosts).size).toBe(2);
+});
 
 test("a golf cart path or golfers' path is no walk, whatever foot says", () => {
   expect(

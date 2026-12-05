@@ -42,8 +42,10 @@ export function tileUrl(
 async function fetchBitmap(path: string): Promise<Source> {
   const response = await fetchData(path);
   // The pyramids are sparse, so a 404 means "nothing here", not a failure.
-  if (!response.ok) {
+  if (response.status === 404) {
     return { bitmap: null, failed: false };
+  } else if (!response.ok) {
+    throw new Error(`${path}: ${response.status}`);
   } else {
     return { bitmap: await createImageBitmap(await response.blob()) };
   }

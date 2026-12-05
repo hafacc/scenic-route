@@ -45,6 +45,37 @@ const CLOSED = "permanently_closed";
 // A shared street name can join a place to another borough's house; wide enough for a campus gate.
 const MAX_JOIN_METERS = 1000;
 
+// A generic point is where sources file a place they could only place in the city (37.7749,
+// -122.4194 is "San Francisco"). Unrelated places stack on it, and their own addresses name doors
+// across the city or abroad; a building's tenants stack too, but name its one street.
+const STACK_METERS = 2;
+const MIN_STACK = 6;
+// An address puts a place elsewhere when it joins a door this far off, or joins none at all.
+const ELSEWHERE_METERS = 300;
+// A place whose address joins this near is at the point, and stays even on a generic one.
+const HERE_METERS = 150;
+const MIN_ELSEWHERE = 5;
+// The share of those elsewhere that must name different streets.
+const MIN_STREET_SHARE = 0.8;
+// Below one place at the point per five elsewhere; any more and it is a building.
+const HERE_PER_ELSEWHERE = 0.2;
+// Two words, so "W 39 ST" and "W 4 ST" differ and "4 EMBARCADERO CTR STE 1400" folds into its suites.
+const STREET_KEY_WORDS = 2;
+const LOGGED_NAMES = 6;
+
+// Gazetteers file a town or a borough to the whole arcminute (37°47', 122°25' for San Francisco).
+// A park or a lake big enough to be filed there may really span it.
+const OPEN_GROUND =
+  /^(?:park|national_park|state_park|beach|forest|nature_reserve|botanical_garden|memorial_park|lake|river|bay|island|mountain|natural_feature|.*_park)$/;
+
+// A chain's listing filed on a sibling branch's pin: Overture's "Doubletree-Union Station" sits on
+// the Forest Park DoubleTree, whose own listing joins that door, and names 1820 Market St.
+const BRANCH_METERS = 30;
+// A first word starting this few names in the region is a brand, not "The", "Dr" or "New".
+const MAX_BRAND_NAMES = 10;
+// A house this close in number on the address's street, near the pin, says the pin is right.
+const NEARBY_NUMBERS = 100;
+
 export interface PlaceRow {
   name: string;
   category: string | null;
@@ -53,6 +84,8 @@ export interface PlaceRow {
   // The address file's spelling, not Overture's; null on both where the place didn't join.
   street: string | null;
   houseNumber: HouseNumber | null;
+  // Overture's, from 0 to 1; which of a park filed twice leads a search.
+  confidence: number;
 }
 
 export interface NeighborhoodRow {
@@ -133,7 +166,7 @@ const ALIASED_STREETS = new Map(
 
 // "305 W 39th St Ste 210": the address file carries no units.
 const UNIT_TAIL =
-  /\s+(?:STE|SUITE|APT|UNIT|FL|FLOOR|RM|ROOM|BLDG|LBBY|PH|BSMT|SPC|#)\b.*$/i;
+  /\s+(?:(?:STE|SUITE|APT|UNIT|FL|FLOOR|RM|ROOM|BLDG|LBBY|PH|BSMT|SPC)\b|#).*$/i;
 
 export interface SplitAddress {
   number: HouseNumber;
@@ -231,6 +264,17 @@ export function buildAddressIndex(
   return index;
 }
 
+function lookUpStreet(
+  address: SplitAddress,
+  index: PlaceAddressIndex,
+): StreetAddresses | undefined {
+  const alias = ALIASED_STREETS.get(address.street);
+  return (
+    index.get(address.street) ??
+    (alias === undefined ? undefined : index.get(alias))
+  );
+}
+
 export interface JoinedAddress {
   street: string; // the matched house's own, as the address file spells it
   houseNumber: HouseNumber;
@@ -247,10 +291,7 @@ export function matchAddress(
   if (split === null) {
     return null;
   }
-  const alias = ALIASED_STREETS.get(split.street);
-  const street =
-    index.get(split.street) ??
-    (alias === undefined ? undefined : index.get(alias));
+  const street = lookUpStreet(split, index);
   const key = numberKey(split.number);
   // A house of that number outranks a hyphenated one that happens to spell it.
   const houses = street?.numbers.get(key) ?? street?.runTogether.get(key);
@@ -516,28 +557,343 @@ async function loadAddressIndex(cityId: string): Promise<PlaceAddressIndex> {
   );
 }
 
+/** A place as the generic-point check sees it. */
+export interface StackedPlace extends Coord {
+  /** The address line as the source gives it. */
+  address: string | null;
+  /** The door the address joined, at any distance; null where it joined none. */
+  joined: JoinedAddress | null;
+  /** The source's category. */
+  category: string | null;
+}
+
+/** A place as the misfiled-branch check sees it. */
+export interface ListedPlace extends StackedPlace {
+  /** The listed name. */
+  name: string;
+  /** The source's confidence, from 0 to 1. */
+  confidence: number;
+}
+
+/** A point where sources file places they could only place in the city. */
+export interface GenericPoint extends Coord {
+  /** Indexes into the places, of those filed on the point that are not at it. */
+  dropped: number[];
+}
+
+// The street an address names, or its first words where it names none the address file knows.
+function streetKey(place: StackedPlace): string | null {
+  let street: string;
+  if (place.joined !== null) {
+    street = normalizeStreet(place.joined.street);
+  } else if (place.address !== null) {
+    street =
+      splitAddress(place.address)?.street ?? normalizeStreet(place.address);
+  } else {
+    return null;
+  }
+  const key = street.split(" ").slice(0, STREET_KEY_WORDS).join(" ");
+  return key === "" ? null : key;
+}
+
+// A lookup of the other places within `meters` of a place, by index. One cosine, the region's
+// smallest, keeps every cell at least `meters` wide.
+function nearbyFinder(
+  places: readonly Coord[],
+  meters: number,
+): (index: number) => number[] {
+  const metersPerDegree = 111_320;
+  const widest = Math.max(0, ...places.map(({ lat }) => Math.abs(lat)));
+  const cosine = Math.cos((widest * Math.PI) / 180);
+  const cell = (place: Coord): [number, number] => [
+    Math.floor((place.lat * metersPerDegree) / meters),
+    Math.floor((place.lng * metersPerDegree * cosine) / meters),
+  ];
+  const cells = new Map<string, number[]>();
+  places.forEach((place, index) => {
+    const key = cell(place).join();
+    const members = cells.get(key);
+    if (members === undefined) {
+      cells.set(key, [index]);
+    } else {
+      members.push(index);
+    }
+  });
+  return (index) => {
+    const place = places[index];
+    const [row, column] = cell(place);
+    const near: number[] = [];
+    for (let rowStep = -1; rowStep <= 1; rowStep += 1) {
+      for (let columnStep = -1; columnStep <= 1; columnStep += 1) {
+        for (const other of cells.get(
+          `${row + rowStep},${column + columnStep}`,
+        ) ?? []) {
+          if (
+            other !== index &&
+            haversineMeters(place, places[other]) <= meters
+          ) {
+            near.push(other);
+          }
+        }
+      }
+    }
+    return near;
+  };
+}
+
+// Places within STACK_METERS of each other, chained, as lists of indexes.
+function stacks(places: readonly Coord[]): number[][] {
+  const parent = places.map((_, place) => place);
+  const root = (place: number): number => {
+    let at = place;
+    while (parent[at] !== at) {
+      parent[at] = parent[parent[at]];
+      at = parent[at];
+    }
+    return at;
+  };
+  const nearby = nearbyFinder(places, STACK_METERS);
+  places.forEach((_, index) => {
+    for (const other of nearby(index)) {
+      parent[root(other)] = root(index);
+    }
+  });
+  const grouped = new Map<number, number[]>();
+  places.forEach((_, index) => {
+    const key = root(index);
+    const members = grouped.get(key);
+    if (members === undefined) {
+      grouped.set(key, [index]);
+    } else {
+      members.push(index);
+    }
+  });
+  return [...grouped.values()];
+}
+
+// The whole arcminute within STACK_METERS of a place, if any.
+function wholeArcminute({ lat, lng }: Coord): Coord | null {
+  const point = {
+    lat: Math.round(lat * 60) / 60,
+    lng: Math.round(lng * 60) / 60,
+  };
+  return haversineMeters({ lat, lng }, point) <= STACK_METERS ? point : null;
+}
+
+/** Finds the points where sources file places they could only place in the city. */
+// Judged from the places' own addresses, not a list of coordinates: every source has its own point.
+// A place on a whole arcminute needs no addresses, nor a stack, unless it is open ground; one whose
+// address is at the point stays.
+export function genericPoints(places: readonly StackedPlace[]): GenericPoint[] {
+  const isHere = (index: number) => {
+    const joined = places[index].joined;
+    return joined !== null && joined.meters <= HERE_METERS;
+  };
+  const points: GenericPoint[] = [];
+  const taken = new Set<number>();
+  for (const stack of stacks(places)) {
+    const here = stack.filter(isHere);
+    const elsewhere: string[] = [];
+    for (const index of stack) {
+      const place = places[index];
+      const key = streetKey(place);
+      if (
+        key !== null &&
+        (place.joined === null || place.joined.meters > ELSEWHERE_METERS)
+      ) {
+        elsewhere.push(key);
+      }
+    }
+    const scattered =
+      stack.length >= MIN_STACK &&
+      elsewhere.length >= MIN_ELSEWHERE &&
+      new Set(elsewhere).size >= MIN_STREET_SHARE * elsewhere.length &&
+      here.length < HERE_PER_ELSEWHERE * elsewhere.length;
+    const dropped = stack.filter((index) => !here.includes(index));
+    if (scattered && dropped.length > 0) {
+      const [first] = stack;
+      points.push({
+        lat: places[first].lat,
+        lng: places[first].lng,
+        dropped,
+      });
+      for (const index of dropped) {
+        taken.add(index);
+      }
+    }
+  }
+  const gazetteer = new Map<string, GenericPoint>();
+  places.forEach((place, index) => {
+    const point = wholeArcminute(place);
+    if (
+      point === null ||
+      taken.has(index) ||
+      isHere(index) ||
+      (place.category !== null && OPEN_GROUND.test(place.category))
+    ) {
+      return;
+    }
+    const key = `${point.lat},${point.lng}`;
+    const existing = gazetteer.get(key);
+    if (existing === undefined) {
+      gazetteer.set(key, { ...point, dropped: [index] });
+    } else {
+      existing.dropped.push(index);
+    }
+  });
+  return [...points, ...gazetteer.values()];
+}
+
+function firstWord(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .find(Boolean) ?? ""
+  );
+}
+
+// The numbers a house goes by: Queens' "8-57" may be filed as 857.
+function numberValues(number: HouseNumber): number[] {
+  const values = [number.major];
+  const runTogether = runTogetherKey(number);
+  if (runTogether !== null) {
+    values.push(Number(runTogether.split("/")[0]));
+  }
+  return values;
+}
+
+// Whether the address's street has a house near the pin numbered close to the address's own: a
+// door the address file lacks, or a corner listed on its side street.
+function numberedNearby(
+  address: SplitAddress,
+  at: Coord,
+  index: PlaceAddressIndex,
+): boolean {
+  const own = numberValues(address.number);
+  for (const houses of lookUpStreet(address, index)?.numbers.values() ?? []) {
+    for (const house of houses) {
+      if (
+        haversineMeters(at, house) <= HERE_METERS &&
+        numberValues(house.number).some((value) =>
+          own.some((ownValue) => Math.abs(value - ownValue) <= NEARBY_NUMBERS),
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Finds brand listings filed on a sibling branch's pin, by index. */
+// Listings whose address names a door on another street, filed within BRANCH_METERS of a surer
+// listing of the same brand whose address joins its pin: the brand's other branch, misfiled. A
+// listing named after its own street ("Belden Taverna" on Belden Pl), or whose street passes the
+// pin near its number, is where it says.
+export function misfiledBranches(
+  places: readonly ListedPlace[],
+  addresses: PlaceAddressIndex,
+): number[] {
+  const brands = new Map<string, number>();
+  for (const { name } of places) {
+    const brand = firstWord(name);
+    brands.set(brand, (brands.get(brand) ?? 0) + 1);
+  }
+  const misfiled: number[] = [];
+  const nearby = nearbyFinder(places, BRANCH_METERS);
+  places.forEach((place, index) => {
+    const brand = firstWord(place.name);
+    const own = place.address === null ? null : splitAddress(place.address);
+    if (
+      own === null ||
+      brand === "" ||
+      (brands.get(brand) ?? 0) > MAX_BRAND_NAMES ||
+      (place.joined !== null && place.joined.meters <= MAX_JOIN_METERS) ||
+      own.street.toLowerCase().split(" ").includes(brand)
+    ) {
+      return;
+    }
+    const sibling = nearby(index).some((other) => {
+      const { joined, confidence, name } = places[other];
+      if (joined === null) {
+        return false;
+      }
+      // Either may carry a suffix the other lacks: "St Louis Galleria" and "ST LOUIS GALLERIA ST".
+      const street = normalizeStreet(joined.street);
+      return (
+        joined.meters <= HERE_METERS &&
+        confidence > place.confidence &&
+        firstWord(name) === brand &&
+        joined.houseNumber.major !== own.number.major &&
+        !own.street.startsWith(street) &&
+        !street.startsWith(own.street)
+      );
+    });
+    if (sibling && !numberedNearby(own, place, addresses)) {
+      misfiled.push(index);
+    }
+  });
+  return misfiled;
+}
+
 interface Summary {
   fetched: number;
   kept: number;
   joined: number;
   tooFar: number;
   categories: number;
+  generic: (Coord & { names: string[] })[];
+  branches: string[];
 }
 
 function toRows(
   places: readonly RawPlace[],
   index: PlaceAddressIndex,
 ): { rows: PlaceRow[]; summary: Summary } {
+  // Overture's row order is not stable between reads, and later steps keep the first of a tie.
+  const kept = places
+    .filter(
+      (place) => place.confidence >= MIN_CONFIDENCE && place.status !== CLOSED,
+    )
+    .sort(
+      (left, right) =>
+        left.lat - right.lat ||
+        left.lng - right.lng ||
+        left.name.localeCompare(right.name) ||
+        (left.address ?? "").localeCompare(right.address ?? "") ||
+        (left.category ?? "").localeCompare(right.category ?? "") ||
+        right.confidence - left.confidence,
+    );
+  const matches = kept.map((place) =>
+    place.address === null ? null : matchAddress(place.address, place, index),
+  );
+  const listed = kept.map((place, at) => ({
+    name: place.name,
+    lat: place.lat,
+    lng: place.lng,
+    address: place.address,
+    joined: matches[at],
+    category: place.category,
+    confidence: place.confidence,
+  }));
+  const generic = genericPoints(listed);
+  const dropped = new Set(generic.flatMap((point) => point.dropped));
+  const branches = misfiledBranches(listed, index).filter(
+    (at) => !dropped.has(at),
+  );
+  for (const at of branches) {
+    dropped.add(at);
+  }
   const rows: PlaceRow[] = [];
   const categories = new Set<string>();
   let joined = 0;
   let tooFar = 0;
-  for (const place of places) {
-    if (place.confidence < MIN_CONFIDENCE || place.status === CLOSED) {
-      continue;
+  kept.forEach((place, at) => {
+    if (dropped.has(at)) {
+      return;
     }
-    const match =
-      place.address === null ? null : matchAddress(place.address, place, index);
+    const match = matches[at];
     const address =
       match !== null && match.meters <= MAX_JOIN_METERS ? match : null;
     if (address !== null) {
@@ -555,8 +911,9 @@ function toRows(
       lng: place.lng,
       street: address?.street ?? null,
       houseNumber: address?.houseNumber ?? null,
+      confidence: place.confidence,
     });
-  }
+  });
   return {
     rows,
     summary: {
@@ -565,6 +922,12 @@ function toRows(
       joined,
       tooFar,
       categories: categories.size,
+      generic: generic.map(({ lat, lng, dropped }) => ({
+        lat,
+        lng,
+        names: dropped.map((at) => kept[at].name),
+      })),
+      branches: branches.map((at) => kept[at].name),
     },
   };
 }
@@ -598,6 +961,16 @@ export async function updatePlaces(): Promise<void> {
         `${summary.tooFar} of those a house too far off to be theirs, ` +
         `${summary.categories} categories, ` +
         `${neighborhoods.length} neighborhoods of ${found.length} named parts`,
+    );
+    for (const { lat, lng, names } of summary.generic) {
+      console.error(
+        `places: ${source.id}: dropped ${names.length} on the generic point ` +
+          `${lat.toFixed(5)},${lng.toFixed(5)}: ${names.slice(0, LOGGED_NAMES).join("; ")}`,
+      );
+    }
+    console.error(
+      `places: ${source.id}: dropped ${summary.branches.length} branches filed on a sibling's pin: ` +
+        summary.branches.slice(0, LOGGED_NAMES).join("; "),
     );
   }
   connection.closeSync();

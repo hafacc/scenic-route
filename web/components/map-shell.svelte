@@ -14,7 +14,6 @@ import {
 import {
   createPin,
   deletePin,
-  flushPendingFeedback,
   signOutNonAdmin,
   updatePin,
   watchAuth,
@@ -276,11 +275,6 @@ $effect(() => {
   }
 });
 
-// An offline note waits in Firestore's cache until something builds the Firestore instance.
-onMount(() => {
-  flushPendingFeedback().catch(() => {});
-});
-
 // Sessions left from when anyone could sign in to sync settings; only admins keep one now.
 let sessionChecked = false;
 
@@ -524,6 +518,8 @@ function closeRouting(): void {
   // The peek bar means nothing over an empty panel.
   panelMinimized = false;
   routingWanted = false;
+  // A link's unmatched text would hold the panel open.
+  forgetDestQuery();
 }
 
 // Every city change lands here: the route, search pin, graph and POIs belong to the city left.

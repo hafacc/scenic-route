@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { buildGraph } from "../src/routing/ferry.fixture";
 import { parseHouseNumber } from "../src/search/address-format";
 import { type AddressIndex, decodeAddresses } from "../src/search/addresses";
 import { unpackTokenInfo } from "../src/search/search-format";
@@ -7,6 +8,7 @@ import { type AddressRow, encodeAddresses } from "./addresses";
 import {
   buildDocs,
   encodeSearch,
+  namedStreets,
   type PlaceArea,
   type PlaceRow,
   prominenceOf,
@@ -40,6 +42,7 @@ function placeRow(overrides: Partial<PlaceRow> = {}): PlaceRow {
     ...BROOKLYN,
     street: null,
     houseNumber: null,
+    confidence: 1,
     ...overrides,
   };
 }
@@ -537,4 +540,53 @@ test("a place past the fifteenth round-trips", () => {
     (info) => unpackTokenInfo(info).placeIndex,
   );
   expect(Math.max(...places)).toBe(19);
+});
+
+test("the surest of a park filed twice leads, and the rest drop a tier but stay", () => {
+  const listing = (
+    confidence: number,
+    northMeters: number,
+    name = "Missouri Botanical Garden",
+    category = "botanical_garden",
+  ) =>
+    placeRow({
+      name,
+      category,
+      lat: BROOKLYN.lat + northMeters / 111_320,
+      confidence,
+    });
+  const { docs, summary } = buildDocs(
+    [
+      listing(0.69, 0),
+      listing(0.99, 633),
+      // A name filed far apart is many places, so the nearest still leads.
+      listing(0.9, 0, "Dog Run", "dog_park"),
+      listing(0.7, 300, "Dog Run", "dog_park"),
+      listing(0.7, 3000, "Dog Run", "dog_park"),
+      listing(0.9, 0, "Playground"),
+      listing(0.7, 100, "Playground"),
+    ],
+    addressFile([]),
+  );
+  expect(docs.map((doc) => doc.prominence)).toEqual([
+    195, 235, 195, 195, 195, 235, 235,
+  ]);
+  expect(summary.repeatedAreas).toBe(1);
+});
+
+test("a ferry route is no street, though its edge has a drawn shape", () => {
+  const nodes = [0, 0.01, 0.02].map((lng) => ({ lat: 0, lng }));
+  const walk = { ferry: false, cover: 0, durationSeconds: 0 };
+  const graph = {
+    ...buildGraph(nodes, [
+      { a: 0, b: 1, ...walk },
+      { a: 1, b: 2, ferry: true, cover: 0, durationSeconds: 600 },
+      { a: 1, b: 2, ...walk },
+    ]),
+    names: ["PIER ST", "Astoria", "COURT ST"],
+    edgeNameId: Uint16Array.of(0, 1, 2),
+    edgeGeomCount: Uint16Array.of(0, 5, 0),
+  };
+  const streets = namedStreets(graph, new Set(["COURT ST"]));
+  expect(streets.map(({ name }) => name)).toEqual(["Pier Street"]);
 });
