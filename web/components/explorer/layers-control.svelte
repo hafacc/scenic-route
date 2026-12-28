@@ -88,10 +88,7 @@ function openSettings(): void {
 </script>
 
 <!-- A snippet, so the mark touches the label. -->
-{#snippet mark(
-  lost: boolean,
-  on: boolean,
-)}
+{#snippet mark(lost: boolean, on: boolean)}
   {#if lost}
     <Icon
       icon={FiCloudOff}

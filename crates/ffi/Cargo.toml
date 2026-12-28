@@ -25,11 +25,11 @@ workspace = true
 
 [dependencies]
 # each region's wall clock for the overlays' day; the zone data is bundled, as the core carries none
-jiff = { version = "1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 scenic-core = { path = "../core" }
 serde_json = "1.0"
-uniffi = "0.32"
+uniffi = "0.33"
 
 [dev-dependencies]
 scenic-core = { path = "../core", features = ["test-graph"] }

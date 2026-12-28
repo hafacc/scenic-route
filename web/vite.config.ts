@@ -204,9 +204,11 @@ const localData: Plugin = {
 
 export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   const env = loadEnv(mode, import.meta.dirname, "NEXT_PUBLIC_");
-  // `svelte-kit sync` loads this config as a build but bundles nothing, so it needs no unit map.
-  const syncing = process.argv.includes("sync");
-  const data = syncing ? null : await dataConfig(command);
+  // `svelte-kit sync` and svelte-check load this config but bundle nothing, so they need no unit map.
+  const bundles = !process.argv.some((argument) =>
+    /^sync$|\bsvelte-check$/.test(argument),
+  );
+  const data = bundles ? await dataConfig(command) : null;
   return {
     plugins: [
       localData,

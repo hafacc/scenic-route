@@ -90,9 +90,7 @@ export function dayInRange(
 
 // What a date field's state asks for: a day to pin, today again, or nothing yet.
 export type DayPick =
-  | { kind: "day"; day: string }
-  | { kind: "today" }
-  | { kind: "wait" };
+  { kind: "day"; day: string } | { kind: "today" } | { kind: "wait" };
 
 // An empty value is a cleared field or one part-typed; the caller says which, by key press on input and `badInput` on blur.
 export function readDayPick(

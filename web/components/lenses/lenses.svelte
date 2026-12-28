@@ -409,15 +409,11 @@ function exportable(shell: ShellDeck): boolean {
 }
 </script>
 
-{#snippet controls(
-  shell: ShellDeck,
-)}
+{#snippet controls(shell: ShellDeck)}
   <LensesControls {shell} {deck} />
 {/snippet}
 
-{#snippet panels(
-  shell: ShellDeck,
-)}
+{#snippet panels(shell: ShellDeck)}
   {#snippet exportButton()}
     <!-- Narrows the two for the button; the slot is null whenever either is. -->
     {#if shell.exportOrigin && shell.dest}
@@ -436,9 +432,7 @@ function exportable(shell: ShellDeck): boolean {
   />
 {/snippet}
 
-{#snippet legend(
-  context: RoutingContext,
-)}
+{#snippet legend(context: RoutingContext)}
   <LensLayers
     city={context.city}
     overlays={lensForCity(context.city, lensId, lensDay.current).overlays}

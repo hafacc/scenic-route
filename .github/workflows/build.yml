@@ -67,7 +67,7 @@ jobs:
           lfs: false
       - uses: oven-sh/setup-bun@v2
       # Pinned to match rust-toolchain.toml; move both together.
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.101.0
         with:
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
@@ -76,7 +76,7 @@ jobs:
       # build-shell run first, writes the worker's bindings with it.
       - uses: taiki-e/install-action@v2
         with:
-          tool: wasm-bindgen@0.2.130
+          tool: wasm-bindgen@0.2.131
       - run: bun install --frozen-lockfile
       - run: bun lint
       # Before any LFS pull: the tiler's unit tests build their own fixtures.
