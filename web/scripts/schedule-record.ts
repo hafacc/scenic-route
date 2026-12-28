@@ -474,6 +474,94 @@ export function carryForward<Lane extends ServiceLane>(
   };
 }
 
+// Whether a service runs on a day, one past its last row going by the last such weekday before it.
+function runsAround(calendar: Calendar, day: number): boolean {
+  const last = Math.max(calendar.last, ...calendar.rows.keys());
+  const weeksPast = Math.max(0, Math.ceil((day - last) / DAYS_PER_WEEK));
+  return runsOn(calendar, day - weeksPast * DAYS_PER_WEEK);
+}
+
+// Each line's departures over the days.
+function lineDepartures<Lane extends ServiceLane>(
+  { lanes, services, exceptions }: LaneSchedule<Lane>,
+  days: readonly number[],
+  lineOf: (lane: Lane) => string,
+  departuresOf: (lane: Lane) => number,
+): Map<string, number> {
+  const daysOf = new Map(
+    calendarsOf(services, exceptions).map((calendar) => [
+      calendar.service.key,
+      days.filter((day) => runsAround(calendar, day)).length,
+    ]),
+  );
+  const departures = new Map<string, number>();
+  for (const lane of lanes) {
+    const count = departuresOf(lane) * (daysOf.get(lane.serviceKey) ?? 0);
+    departures.set(lineOf(lane), (departures.get(lineOf(lane)) ?? 0) + count);
+  }
+  return departures;
+}
+
+export interface DatedSchedule<Lane extends ServiceLane> {
+  firstDay: number; // YYYYMMDD
+  schedule: LaneSchedule<Lane>;
+}
+
+// A renamed stop left MetroLink's Red line 5% of its trains and the California cable car 8%.
+const STOPPED_SHARE = 0.25;
+
+// The lines left with under a quarter of the departures they had in the week before `today`, by the
+// records then in effect, newest first: a changed feed, since no holiday week drops that low.
+export function stoppedLines<Lane extends ServiceLane>(
+  published: LaneSchedule<Lane>,
+  records: readonly DatedSchedule<Lane>[],
+  today: number,
+  lineOf: (lane: Lane) => string,
+  departuresOf: (lane: Lane) => number,
+): string[] {
+  const start = ordinalOf(today);
+  const week = Array.from({ length: DAYS_PER_WEEK }, (_, index) => index);
+  const before = new Map<string, number>();
+  for (const back of week) {
+    const day = start - 1 - back;
+    const record = records.find(({ firstDay }) => ordinalOf(firstDay) <= day);
+    if (record) {
+      for (const [line, count] of lineDepartures(
+        record.schedule,
+        [day],
+        lineOf,
+        departuresOf,
+      )) {
+        before.set(line, (before.get(line) ?? 0) + count);
+      }
+    }
+  }
+  const after = lineDepartures(
+    published,
+    week.map((ahead) => start + ahead),
+    lineOf,
+    departuresOf,
+  );
+  return [...before]
+    .filter(([line, count]) => (after.get(line) ?? 0) < count * STOPPED_SHARE)
+    .map(([line]) => line)
+    .sort();
+}
+
+// The lanes with a service that runs on `today` or later.
+export function lanesFrom<Lane extends ServiceLane>(
+  { lanes, services, exceptions }: LaneSchedule<Lane>,
+  today: number,
+): Lane[] {
+  const start = ordinalOf(today);
+  const running = new Set(
+    calendarsOf(services, exceptions)
+      .filter((calendar) => lastDayOf(calendar) >= start)
+      .map(({ service }) => service.key),
+  );
+  return lanes.filter(({ serviceKey }) => running.has(serviceKey));
+}
+
 // The client's past-the-end vote reads this many same weekdays, so rows on all of them decide it
 // for good (FALLBACK_SAMPLES in crates/core/src/schedule.rs).
 const VOTE_WEEKS = 6;
@@ -674,7 +762,7 @@ export async function readRecords(
   return records.reverse();
 }
 
-function firstDayOf(record: Uint8Array): number {
+export function firstDayOf(record: Uint8Array): number {
   return new DataView(
     record.buffer,
     record.byteOffset,

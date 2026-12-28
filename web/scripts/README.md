@@ -260,7 +260,7 @@ in its own band.
 | paths | OSM pedestrian/park ways (footway/path/pedestrian/steps/cycleway/bridleway/track) plus park drives (roads closed to through motor traffic) and cemetery lanes, via Overpass | the park, greenway and car-free-drive network CSCL lacks; a separate committed source, magic `PATH` — see below and "Binary layouts" |
 | sidewalks | OSM `footway=sidewalk`/`crossing`/`traffic_island` ways via Overpass; the city's own survey — NYC's planimetric SIDEWALK polygons, Socrata `52n9-sdep` (`sub_code` 380000 = street right-of-way), or SF's 2014 Sidewalk Widths study; and the `sidewalk`/`sidewalk:left`/`sidewalk:right`/`sidewalk:both` tags OSM puts on the **road** **St. Louis**: MSD's public sidewalk lines (`IGDS_LAYER='PUBSIDEWALK'`), probed per side — see "St. Louis" under "Adding a city" | the ways are a committed source, magic `SWLK`; the three together settle the four per-side sidewalk bits of every offsetted `STRT` record, and the ways themselves are the walking network wherever they exist — see below and "Binary layouts" |
 | ferries | the two NYC ferry GTFS feeds — Staten Island Ferry (NYC DOT) and NYC Ferry (Hornblower, via Connexionz) | consolidated to a time-independent ferry graph, a committed source, magic `FERR` — OSM- and canopy-independent, read by a later phase's routing graph, not the cover pipeline; see below and "Binary layouts" |
-| subway | the MTA's subway GTFS feed, `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | the 29 routes as 93 polylines (every shape variant the feed runs that draws track nothing else does) and the 496 stations, with the colors and names the MTA publishes for each route and, per station, the set of routes that genuinely serve it and the complex `transfers.txt` puts it in; a committed source, magic `SBWY` — **display only**, it enters no routing input (the rail a route rides comes from `TRNS`); see below and "Binary layouts" |
+| subway | the MTA's subway GTFS feed, `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | the 29 routes as 91 polylines (every shape variant the feed runs that draws track nothing else does) and the 496 stations, with the colors and names the MTA publishes for each route and, per station, the set of routes that genuinely serve it and the complex `transfers.txt` puts it in; a committed source, magic `SBWY` — **display only**, it enters no routing input (the rail a route rides comes from `TRNS`); see below and "Binary layouts" |
 | transit (Bay Area) | SFMTA's Muni GTFS, `https://muni-gtfs.apps.sfmta.com/data/muni_gtfs-current.zip`, and BART's, `https://www.bart.gov/dev/schedules/google_transit.zip` — both keyless | Muni's rail (the six Metro lines, the F streetcar, the three cable cars) and **all six BART lines**, as 49 polylines drawn whole rather than cut at the region, and the 310 stations (no complexes: neither feed publishes a transfer between two of its stations), in the **same `SBWY`** blob New York's subway ships as; **display only**, it enters no routing input. Muni is San Francisco's alone; BART is what makes this a regional layer rather than a city one; see below |
 | legacy | SF Legacy Business Registry (ArcGIS, Office of Small Business) and NY State Historic Business Preservation Registry (ArcGIS, State Parks) | businesses trading 50+ years, at their register's own point; a committed POI source, magic `LGCY` — overlay only, no per-edge byte; see "Binary layouts" |
 | landmarks | **NYC**: LPC Individual Landmark Sites, Socrata `buis-pvji`. **SF**: Planning's Article 10 landmarks, `rzic-39gi`. **East Bay**: the California OHP's Built Environment Resource Directory for Alameda County, geocoded against the county's address points and parcels (`scripts/alameda.ts`). **St. Louis**: the city's `PDA/Historic_Landmarks/FeatureServer/3`, St. Louis County's `County_Landmarks` (demolished rows out) and the National Park Service's National Register points for East St. Louis (`scripts/stl-heritage.ts`) | designated historic/touristy sites as points — ~1.5k in New York, 458 in the Bay Area, 551 in St. Louis; a committed POI source, magic `LMRK` — fanned out into a per-edge routing discount, not the cover pipeline. **The East Bay's are a different kind of designation from the other two** — federal and state, not a local register, because neither Oakland's nor Berkeley's is published as data; see "Binary layouts" |
@@ -2506,7 +2506,7 @@ pattern** a route runs, in order, with the seconds from each stop to the next. T
 pattern into a chain of platform nodes and a station into one station node, and the timetable those
 board edges depart against is `public/transit-schedule/` below.
 
-**Plain git, never LFS**, and small enough to stay that way: 63,564 bytes for New York, 22,446 for
+**Plain git, never LFS**, and small enough to stay that way: 65,724 bytes for New York, 22,752 for
 the Bay Area. No `data/` pattern in `.gitattributes` matches it, so nothing has to be excluded.
 
 A **pattern** is one (route, direction) and one ordered list of stations. A route runs several: the
@@ -2514,17 +2514,31 @@ full line, the express, the short turn, and a tail of one-offs a train laying up
 the feed. A pattern is kept when it carries at least **2% of its own (route, direction)'s trips**,
 and the busiest pattern of a direction is kept whatever its share. The shares run continuously from
 a single trip upward — there is no empty band to aim at, unlike the display ingest's service floor —
-so the value is set by what it costs against what it keeps: New York keeps 138 of 218 patterns,
+so the value is set by what it costs against what it keeps: New York kept 138 of 218 patterns,
 dropping 80 that between them carry 1.3% of its trips and a third of the platform nodes (6,357 down
-to 4,084); the Bay Area keeps 81 of 96, dropping 15 that carry 0.45%.
+to 4,084); the Bay Area kept 81 of 96, dropping 15 that carry 0.45%.
 
-Each pattern's **lane id** is FNV-1a over its route id, its direction and the NAMES of its stations,
-as the feed itself writes them rather than as a rider is shown them, so renaming a station for
-display leaves every lane where it was.
-The graph bakes those ids into its board edges and the daily timetable is keyed by them, so two
-artifacts written days apart agree without either reading the other — the same reasoning that keys
-the ferry lanes by terminal name. A pattern whose stops change gets a new id and simply has no
-timetable until the graph is rebuilt; the ingest fails loudly if two patterns ever hash alike.
+Each pattern's **lane id** starts as FNV-1a over its route id, its direction and the names of its
+stations, as the feed itself writes them rather than as a rider is shown them. The graph bakes those
+ids into its board edges and the daily timetable is keyed by them, so two artifacts written days
+apart agree without either reading the other.
+
+**Once given, an id is kept.** Both the rebuild and the daily timetable read the committed file and
+give a pattern the id already there for the same run: the same route and direction, as many stops,
+and every stop within **75 m** of its counterpart. So an agency renaming a stop moves nothing. Before
+that rule the names alone decided, and three agencies' renames in the autumn of 2026 silently emptied
+eight lines: "Jamaica Center-Parsons/Archer" becoming "Jamaica Center-York College" took New York's
+E, J and Z. Matching is by place because `TRNS` carries no stop id, and Muni gives a moved stop a new
+one anyway; the farthest a renamed stop has moved is 61 m, across its intersection.
+
+A rebuild also keeps **every committed lane a train still runs on**, by the feeds or by the timetable
+that is carried until its replacement starts, whatever the 2% share says. BART's feed drops a
+timetable weeks before it ends, and a phone may hold an old graph for weeks after a deploy, so the
+daily job must go on writing those lanes. A committed lane nothing runs on is dropped.
+
+**An old graph and a new timetable, or the reverse, cannot board the wrong train.** A lane one of the
+two lacks can't be boarded, and an id names the same run in both. A run with a new list of stops gets
+a new id and has no trains on a graph built before it.
 
 A station is the feed's own: a `parent_station` where the feed publishes one (every MTA and BART
 stop), and otherwise the stop standing in for itself, with same-named stops within 100 m chained
@@ -2721,10 +2735,10 @@ its stations' names, agreeing ones ("Powell", "Powell Street") down to the short
 joined "A / B". Where a feed publishes transfers every station gets an id (a lone station its own),
 elsewhere only a joined one does, so a Muni curb stays 0.
 
-At the 2026 feeds: New York **29 routes, 496 stations in 444 complexes, 138 patterns over 4,084
+At the 2026 feeds: New York **29 routes, 496 stations in 443 complexes, 136 patterns over 4,067
 pattern stops** (the longest, the 2 from Flatbush Av to Wakefield, 61 stops and 106 minutes); the Bay
-Area **16 routes, 310 stations (239 at street level), 81 patterns over 1,496 stops**; St. Louis
-**2 routes, 39 stations (35 at street level), 17 patterns**, with no entrance rows, so every MetroLink
+Area **16 routes, 312 stations (241 at street level), 73 patterns over 1,408 stops**; St. Louis
+**2 routes, 39 stations (35 at street level), 13 patterns**, with no entrance rows, so every MetroLink
 station is entered at its own point.
 
 ### `public/ferry-schedule/` — the ferry timetable, magic `FSCH` (v1, derived, **committed**)
@@ -2899,6 +2913,13 @@ published record that covers it (`carryForward` in `scripts/schedule-record.ts`)
 keep their own calendar and holidays and stop the day before the replacement starts. Where no record
 covers the day and the whole feed is silent, what ran last goes on. A route the feed no longer has at
 all has ended and is not carried.
+
+**A line that loses its trains fails the job.** `transit-schedule.ts` compares each line's
+departures, per direction, over the coming week with those of the week before, and one left with
+under a quarter of them is named in an error and fails the step (`stoppedLines`). The timetables are
+written first and the later steps run regardless, so everything is still published. On the records
+from September to December 2026 it fires for the four real breaks and nothing else, and it stops
+after a week, once the week before is as empty.
 
 **A service its feed outlasts is closed here, not left to the client.** Past a service's own end the
 client keeps it running if it ran on most of its last six same weekdays, which is right for a feed

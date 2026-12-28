@@ -13,6 +13,7 @@ import {
   carryForward,
   closeEndedServices,
   collectServices,
+  type DatedSchedule,
   dayNumber,
   dayString,
   decodeExceptions,
@@ -21,7 +22,9 @@ import {
   type Exception,
   encodeExceptions,
   encodeServices,
+  firstDayOf,
   type LaneSchedule,
+  lanesFrom,
   localDay,
   type PublishedHistory,
   publishRecord,
@@ -29,6 +32,7 @@ import {
   SERVICE_BYTES,
   type Service,
   type ServiceLane,
+  stoppedLines,
 } from "./schedule-record";
 import {
   buildTopology,
@@ -61,6 +65,12 @@ export interface Band {
   start: number; // seconds from midnight of the service day; GTFS allows past 86400
   end: number;
   headway: number;
+}
+
+export function bandDepartures({ start, end, headway }: Band): number {
+  return headway === SINGLE_DEPARTURE_HEADWAY
+    ? 1
+    : Math.ceil((end - start) / headway) + 1;
 }
 
 export interface ScheduleLane {
@@ -165,7 +175,14 @@ export function buildTimetable(
   committed: TransitTopology,
   history?: PublishedHistory<KeyedLane>, // omitted, nothing is carried forward
 ): Timetable {
-  const { topology } = buildTopology(loaded, 0);
+  const { topology } = buildTopology(
+    loaded,
+    0,
+    undefined,
+    undefined,
+    undefined,
+    committed,
+  );
   const feeds = loaded.map(({ source, feed }) => ({ feedId: source.id, feed }));
   const frequencies = frequencyBands(feeds);
 
@@ -182,16 +199,6 @@ export function buildTimetable(
   committed.patterns.forEach((committedPattern, patternIndex) => {
     const pattern = running.get(committedPattern.laneId);
     if (!pattern) {
-      const route = committed.routes[committedPattern.routeIndex];
-      const ends = [
-        committedPattern.stops[0],
-        committedPattern.stops[committedPattern.stops.length - 1],
-      ].map((stop) => committed.stations[stop]?.name ?? "?");
-      console.error(
-        `transit-schedule: WARNING lane ${committedPattern.laneId} ` +
-          `(${route?.shortName ?? "?"}: ${ends[0]} to ${ends[1]}) runs no trips in the feed; ` +
-          "the deployed graph can board it and no train will ever come. Rebuild the graph.",
-      );
       return;
     }
     const departuresOf = new Map<string, number[]>();
@@ -265,6 +272,20 @@ export function buildTimetable(
       left.patternIndex - right.patternIndex ||
       left.serviceIndex - right.serviceIndex,
   );
+
+  const ridden = new Set(lanes.map(({ patternIndex }) => patternIndex));
+  committed.patterns.forEach(({ laneId, routeIndex, stops }, patternIndex) => {
+    if (!ridden.has(patternIndex)) {
+      const [from, to] = [stops[0], stops[stops.length - 1]].map(
+        (stop) => committed.stations[stop]?.name ?? "?",
+      );
+      console.error(
+        `transit-schedule: WARNING lane ${laneId} ` +
+          `(${committed.routes[routeIndex]?.shortName ?? "?"}: ${from} to ${to}) has no trips in ` +
+          "the feed; rebuilding data/transit drops it.",
+      );
+    }
+  });
 
   return { patterns, lanes, services, exceptions };
 }
@@ -433,7 +454,55 @@ export function encodeTimetable(
   return bytes;
 }
 
+// Every published record, its lanes matched to `committed`, newest first.
+async function publishedRecords(
+  cityId: string,
+  committed: TransitTopology,
+): Promise<DatedSchedule<KeyedLane>[]> {
+  const records = await readRecords(SCHEDULE_DIR, cityId, (view) =>
+    view.getUint32(RECORD_BYTES_OFFSET, true),
+  );
+  return records.map((record) => ({
+    firstDay: firstDayOf(record),
+    schedule: decodeTimetable(record, cityId, committed),
+  }));
+}
+
+function keyedSchedule(timetable: Timetable): LaneSchedule<KeyedLane> {
+  const { services, exceptions } = timetable;
+  return {
+    lanes: timetable.lanes.map(({ patternIndex, serviceIndex, bands }) => ({
+      patternIndex,
+      serviceKey: services[serviceIndex].key,
+      bands,
+    })),
+    services,
+    exceptions,
+  };
+}
+
+// The committed lanes a train still runs on, by the feeds or by the timetable they have yet to replace.
+export async function runningLanes(
+  cityId: string,
+  loaded: readonly LoadedFeed[],
+  committed: TransitTopology,
+): Promise<Set<number>> {
+  const today = dayNumber(localDay(new Date()));
+  const records = await publishedRecords(cityId, committed);
+  const timetable = buildTimetable(loaded, committed, {
+    records: records.map(({ schedule }) => schedule),
+    today,
+  });
+  return new Set(
+    lanesFrom(keyedSchedule(timetable), today).map(
+      ({ patternIndex }) => committed.patterns[patternIndex].laneId,
+    ),
+  );
+}
+
 export interface ScheduleUpdate {
+  // Lines that have lost most of last week's departures, each in one direction.
+  stopped: string[];
   changed: boolean;
   firstDay: number;
   patterns: number;
@@ -455,15 +524,21 @@ export async function updateTransitSchedule(
     new Uint8Array(await readFile(topologyPath)),
   );
   const day = dayNumber(today);
-  const records = await readRecords(SCHEDULE_DIR, cityId, (view) =>
-    view.getUint32(RECORD_BYTES_OFFSET, true),
-  );
+  const records = await publishedRecords(cityId, committed);
   const timetable = buildTimetable(await loadFeeds(cityId), committed, {
-    records: records.map((record) =>
-      decodeTimetable(record, cityId, committed),
-    ),
+    records: records.map(({ schedule }) => schedule),
     today: day,
   });
+  const stopped = stoppedLines(
+    keyedSchedule(timetable),
+    records,
+    day,
+    ({ patternIndex }) => {
+      const { routeIndex, direction } = committed.patterns[patternIndex];
+      return `${committed.routes[routeIndex].id} (direction ${direction})`;
+    },
+    ({ bands }) => bands.reduce((sum, band) => sum + bandDepartures(band), 0),
+  );
   const { changed, firstDay, record } = await publishRecord({
     directory: SCHEDULE_DIR,
     cityId,
@@ -485,6 +560,7 @@ export async function updateTransitSchedule(
   );
 
   return {
+    stopped,
     changed,
     firstDay,
     patterns: timetable.patterns.length,
@@ -508,7 +584,16 @@ if (import.meta.main) {
   });
   const cities = values.city === undefined ? TRANSIT_CITIES : [values.city];
   const today = localDay(new Date());
+  const stopped: string[] = [];
   for (const cityId of cities) {
-    await updateTransitSchedule(cityId, today);
+    const update = await updateTransitSchedule(cityId, today);
+    stopped.push(...update.stopped.map((line) => `${cityId} ${line}`));
+  }
+  if (stopped.length > 0) {
+    // Fails the step once everything is written; the daily job publishes all the same.
+    console.log(
+      `::error title=Lines with few or no trains::${stopped.join(", ")}: under a quarter of last week's departures. Unless the service really stopped, rebuild data/transit and deploy.`,
+    );
+    process.exitCode = 1;
   }
 }

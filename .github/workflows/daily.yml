@@ -94,6 +94,7 @@ jobs:
         if: ${{ !cancelled() }}
 
       # Writes only web/public/transit-schedule/; data/transit/ is a graph input rebuilt by hand.
+      # Fails, once the timetables are written, when a line has lost its trains; the rest still runs.
       - run: bun run update-transit-schedule
         if: ${{ !cancelled() }}
 

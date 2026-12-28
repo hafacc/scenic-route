@@ -19,6 +19,7 @@ import {
   readRecords,
   type Service,
   type ServiceLane,
+  stoppedLines,
 } from "./schedule-record";
 
 const HEADER_BYTES = 16;
@@ -399,6 +400,39 @@ test("one route's early replacement is carried while the others run", () => {
   // A route the feed no longer has at all has ended.
   const ended = publishSchedule(blue, [before], 20261223);
   expect(ended.services.map(({ key }) => key)).toEqual(["b:blue"]);
+});
+
+test("a line is reported once most of last week's departures are gone", () => {
+  const EVERY_DAY = 0b1111111;
+  const running = (green: number, red: number): LaneSchedule<RouteLane> => {
+    const lanes = [
+      ...Array(green).fill("Green"),
+      ...Array(red).fill("Red"),
+    ].map((route) => ({ serviceKey: "f:daily", route }));
+    const daily = {
+      key: "f:daily",
+      mask: EVERY_DAY,
+      startDay: 20260801,
+      endDay: 20260810,
+    };
+    return { lanes, services: [daily], exceptions: [] };
+  };
+  const report = (after: LaneSchedule<RouteLane>, today: number): string[] =>
+    stoppedLines(
+      after,
+      [
+        { firstDay: 20260903, schedule: running(10, 1) },
+        { firstDay: 20260801, schedule: running(10, 10) },
+      ],
+      today,
+      ({ route }) => route,
+      () => 1,
+    );
+
+  expect(report(running(10, 1), 20260903)).toEqual(["Red"]);
+  expect(report(running(10, 5), 20260903)).toEqual([]);
+  // A week on, one departure a day is what it had last week.
+  expect(report(running(10, 1), 20260910)).toEqual([]);
 });
 
 test("published records are read back newest first", async () => {
