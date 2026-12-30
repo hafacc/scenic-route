@@ -25,8 +25,10 @@ import {
   routeKey,
   SOUTHBOUND_SIDE,
   TRANSIT_DIR,
+  type TransitTopology,
   type UndergroundStation,
 } from "./transit";
+import { bandDepartures, buildTimetable } from "./transit-schedule";
 
 // The fixture's trunk runs due north up longitude -74.
 const DEEP = { lat: 40.72, lng: -74.0 };
@@ -555,4 +557,94 @@ test("the committed MetroLink topology enters only its four tunnel stations from
     "Skinker",
     "University City-Big Bend",
   ]);
+});
+
+// The fixture's feed with one stop renamed, and moved north if asked.
+function renamedFeeds(
+  stopId: string,
+  name: string,
+  northDegrees = 0,
+): LoadedFeed[] {
+  return fixtureFeeds().map(({ source, feed }) => ({
+    source,
+    feed: {
+      ...feed,
+      stops: feed.stops.map((stop) =>
+        stop.stop_id === stopId
+          ? {
+              ...stop,
+              stop_name: name,
+              stop_lat: String(Number(stop.stop_lat) + northDegrees),
+            }
+          : stop,
+      ),
+    },
+  }));
+}
+
+const laneIds = ({ patterns }: TransitTopology): number[] =>
+  patterns.map(({ laneId }) => laneId);
+
+test("a renamed stop keeps its lanes' ids, and a stop elsewhere does not", () => {
+  const { topology: committed } = buildTopology(fixtureFeeds());
+  const rebuild = (feeds: LoadedFeed[]): TransitTopology =>
+    buildTopology(feeds, undefined, undefined, undefined, undefined, committed)
+      .topology;
+
+  const renamed = rebuild(renamedFeeds("D", "Delta College", 0.0004));
+  expect(laneIds(renamed)).toEqual(laneIds(committed));
+  expect(renamed.stations.map(({ name }) => name)).toContain("Delta College");
+  expect(
+    laneIds(rebuild(renamedFeeds("D", "Delta College", 0.004))),
+  ).not.toEqual(laneIds(committed));
+});
+
+test("a timetable built after a rename runs every train on the committed lanes", () => {
+  const { topology: committed } = buildTopology(fixtureFeeds());
+  const departures = (feeds: LoadedFeed[]): number[] =>
+    buildTimetable(feeds, committed).lanes.map(({ bands }) =>
+      bands.reduce((sum, band) => sum + bandDepartures(band), 0),
+    );
+  expect(departures(renamedFeeds("D", "Delta College"))).toEqual(
+    departures(fixtureFeeds()),
+  );
+});
+
+test("a lane its feed has dropped is kept while it runs and has its stops", () => {
+  const { topology: committed } = buildTopology(fixtureFeeds(), 0);
+  const laneEndingAt = (name: string): number =>
+    committed.patterns.find(
+      ({ stops }) => committed.stations[stops[stops.length - 1]].name === name,
+    )?.laneId ?? 0;
+  const oneOff = laneEndingAt("Bay");
+  const branch = laneEndingAt("Echo");
+  const feeds = fixtureFeeds().map(({ source, feed }) => ({
+    source,
+    feed: {
+      ...feed,
+      stopTimes: feed.stopTimes.filter(
+        ({ trip_id: id }) => id !== "one-off" && !id.startsWith("branch"),
+      ),
+    },
+  }));
+  const rebuild = (running: number[]): TransitTopology =>
+    buildTopology(
+      feeds,
+      0,
+      undefined,
+      undefined,
+      undefined,
+      committed,
+      new Set(running),
+    ).topology;
+
+  expect(laneIds(rebuild([]))).not.toContain(oneOff);
+  const kept = rebuild([oneOff, branch]);
+  expect(laneIds(kept)).toContain(oneOff);
+  expect(laneIds(kept)).not.toContain(branch);
+  expect(
+    kept.patterns
+      .find(({ laneId }) => laneId === oneOff)
+      ?.stops.map((stop) => kept.stations[stop].name),
+  ).toEqual(["Alpha", "Bay"]);
 });

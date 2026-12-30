@@ -81,6 +81,9 @@ const DEFAULT_TEXT_COLOR = "000000";
 // Min share of its (route, direction)'s trips a pattern needs; the busiest is always kept.
 const MIN_PATTERN_SHARE = 0.02;
 
+// How far a renamed stop may also move, across its intersection at most (61 m, Muni in 2026).
+const SAME_STOP_METERS = 75;
+
 export interface TransitFeedSource {
   id: string; // namespaces stop and service ids across feeds
   name: string;
@@ -778,7 +781,7 @@ function median(values: readonly number[]): number {
   }
 }
 
-// FNV-1a over station names, so the graph and a timetable built days later agree without sharing.
+// FNV-1a over station names: the id a pattern gets when it is first seen, and keeps from then on.
 export function laneIdOf(
   routeId: string,
   direction: number,
@@ -1122,12 +1125,79 @@ function tripStopTimes(feed: GtfsFeed): Map<string, GtfsRow[]> {
 }
 
 interface RawPattern {
+  laneId: number;
   routeIndex: number;
   direction: number;
   stops: number[];
-  stopNames: string[];
   samples: number[][]; // per stop, one cumulative-seconds sample per trip
   trips: PatternTrip[];
+}
+
+// How far the worst-placed stop of one pattern is from the other's, or null for different runs.
+function stopDrift(
+  left: readonly Coord[],
+  right: readonly Coord[],
+): number | null {
+  if (left.length !== right.length) {
+    return null;
+  } else {
+    const drift = Math.max(
+      ...left.map((stop, index) => haversineMeters(stop, right[index])),
+    );
+    return drift <= SAME_STOP_METERS ? drift : null;
+  }
+}
+
+// Gives each pattern the id `committed` has for the same run, so a renamed stop moves no lane id: the
+// graphs already on people's phones board by it. By where the stops are, since TRNS has no stop ids.
+function keepLaneIds(
+  patterns: readonly RawPattern[],
+  routes: readonly TransitRoute[],
+  stations: readonly Coord[],
+  committed: TransitTopology,
+): void {
+  const hashed = new Set(patterns.map(({ laneId }) => laneId));
+  const known = new Set(committed.patterns.map(({ laneId }) => laneId));
+  const matches: { pattern: RawPattern; laneId: number; drift: number }[] = [];
+  for (const pattern of patterns) {
+    if (known.has(pattern.laneId)) {
+      continue;
+    }
+    const stops = pattern.stops.map((stop) => stations[stop]);
+    for (const lane of committed.patterns) {
+      const sameRoute =
+        committed.routes[lane.routeIndex].id === routes[pattern.routeIndex].id;
+      if (
+        !sameRoute ||
+        lane.direction !== pattern.direction ||
+        hashed.has(lane.laneId)
+      ) {
+        continue;
+      }
+      const drift = stopDrift(
+        stops,
+        lane.stops.map((stop) => committed.stations[stop]),
+      );
+      if (drift !== null) {
+        matches.push({ pattern, laneId: lane.laneId, drift });
+      }
+    }
+  }
+  matches.sort(
+    (left, right) =>
+      left.drift - right.drift ||
+      right.pattern.trips.length - left.pattern.trips.length ||
+      left.laneId - right.laneId,
+  );
+  const matched = new Set<RawPattern>();
+  const taken = new Set<number>();
+  for (const { pattern, laneId } of matches) {
+    if (!matched.has(pattern) && !taken.has(laneId)) {
+      matched.add(pattern);
+      taken.add(laneId);
+      pattern.laneId = laneId;
+    }
+  }
 }
 
 // Meters east and north.
@@ -1472,6 +1542,43 @@ function placeEntrances(
   };
 }
 
+// A committed lane the feed has stopped listing though its trains still run, on today's stations.
+function carriedPattern(
+  lane: TransitPattern,
+  committed: TransitTopology,
+  indexOfRoute: ReadonlyMap<string, number>,
+  stations: readonly RawStation[],
+  tables: readonly FeedStationTable[],
+): TransitPattern[] {
+  const routeId = committed.routes[lane.routeIndex].id;
+  const routeIndex = indexOfRoute.get(routeId);
+  const table = tables.find(({ source }) =>
+    routeId.startsWith(source.routePrefix),
+  );
+  const own = new Set(table?.stations.map(({ key }) => key));
+  const stops = lane.stops.map((stop) => {
+    const wanted = committed.stations[stop];
+    const { index } = stations.reduce(
+      (nearest, station, at) => {
+        const meters = own.has(station.key)
+          ? haversineMeters(station, wanted)
+          : Number.POSITIVE_INFINITY;
+        return meters < nearest.meters ? { index: at, meters } : nearest;
+      },
+      { index: -1, meters: SAME_STOP_METERS },
+    );
+    return index;
+  });
+  if (routeIndex === undefined || stops.includes(-1)) {
+    console.warn(
+      `transit: WARNING lane ${lane.laneId} (${routeId}) still runs, but the feed has dropped its route or a stop; leaving it out`,
+    );
+    return [];
+  } else {
+    return [{ ...lane, routeIndex, stops, trips: [] }];
+  }
+}
+
 // Shared by the topology and the timetable, so the two can't describe different patterns.
 export function buildTopology(
   loaded: readonly LoadedFeed[],
@@ -1480,6 +1587,8 @@ export function buildTopology(
   feedEntrances: ReadonlyMap<string, FeedEntrances> = new Map(),
   tracks: RouteTracks = new Map(),
   complexGroups: readonly ComplexGroup[] = [],
+  committed: TransitTopology | null = null, // whose lane ids carry over
+  stillRunning: ReadonlySet<number> = new Set(), // kept whatever the feed or share says
 ): {
   topology: TransitTopology;
   counts: PatternCounts;
@@ -1610,10 +1719,10 @@ export function buildTopology(
       let pattern = raw.get(key);
       if (!pattern) {
         pattern = {
+          laneId: laneIdOf(routeId, direction, stopNames),
           routeIndex,
           direction,
           stops,
-          stopNames,
           samples: stops.map(() => []),
           trips: [],
         };
@@ -1629,6 +1738,10 @@ export function buildTopology(
         departure,
       });
     }
+  }
+
+  if (committed !== null) {
+    keepLaneIds([...raw.values()], routes, rawStations, committed);
   }
 
   const tripsPerDirection = new Map<string, number>();
@@ -1654,7 +1767,8 @@ export function buildTopology(
     const share = pattern.trips.length / total;
     if (
       share < minPatternShare &&
-      pattern.trips.length < (busiest.get(direction) ?? 0)
+      pattern.trips.length < (busiest.get(direction) ?? 0) &&
+      !stillRunning.has(pattern.laneId)
     ) {
       droppedTrips += pattern.trips.length;
       continue;
@@ -1666,11 +1780,7 @@ export function buildTopology(
       running = Math.max(running, median(samples));
       return running;
     });
-    const laneId = laneIdOf(
-      routes[pattern.routeIndex].id,
-      pattern.direction,
-      pattern.stopNames,
-    );
+    const { laneId } = pattern;
     // Catches hash collisions and distinct patterns with identical station names.
     const seen = laneKeys.get(laneId);
     if (seen !== undefined && seen !== key) {
@@ -1692,6 +1802,18 @@ export function buildTopology(
       offsets,
       trips: pattern.trips,
     });
+  }
+
+  if (committed !== null) {
+    patterns.push(
+      ...committed.patterns
+        .filter(
+          ({ laneId }) => stillRunning.has(laneId) && !laneKeys.has(laneId),
+        )
+        .flatMap((lane) =>
+          carriedPattern(lane, committed, indexOfRoute, rawStations, perFeed),
+        ),
+    );
   }
 
   // By lane id, as the timetable orders them.
@@ -2085,16 +2207,26 @@ export function decodeTopology(bytes: Uint8Array): TransitTopology {
 export async function buildTransit(cityId: string): Promise<void> {
   const started = performance.now();
   await mkdir(TRANSIT_DIR, { recursive: true });
+  const path = join(TRANSIT_DIR, `${cityId}.bin`);
+  const committed = existsSync(path)
+    ? decodeTopology(new Uint8Array(readFileSync(path)))
+    : null;
   const loaded = await loadFeeds(cityId);
+  // Imported here because the timetable imports this module.
+  const { runningLanes } = await import("./transit-schedule");
   const { topology, counts, entranceCounts } = buildTopology(
     loaded,
     MIN_PATTERN_SHARE,
     await loadEntrances(loaded),
     readRouteTracks(cityId),
     await loadComplexGroups(loaded),
+    committed,
+    committed === null
+      ? undefined
+      : await runningLanes(cityId, loaded, committed),
   );
   const bytes = encodeTopology(topology);
-  await writeFile(join(TRANSIT_DIR, `${cityId}.bin`), bytes);
+  await writeFile(path, bytes);
 
   const { stations, entrances, routes, patterns, transfers } = topology;
   for (const complex of topology.complexes) {
