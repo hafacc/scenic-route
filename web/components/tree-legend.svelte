@@ -1,5 +1,6 @@
 <script lang="ts">
 import { FiChevronDown, FiChevronRight } from "../src/icons/glyphs";
+import type { IconData } from "../src/icons/types";
 import { updateSettings } from "../src/settings/store";
 import { canopySwatch } from "../src/theme/palette";
 import { genusCss, OTHER_GENUS_ID } from "../src/tree-cover/genus";
@@ -13,6 +14,7 @@ import manifest from "../src/tree-cover/manifest.json";
 import { useCity } from "./city-context";
 import { fromStore } from "./external-store.svelte";
 import Icon from "./icon.svelte";
+import { LEGEND_GRID } from "./legend-grid";
 import { useMapTheme } from "./use-map-theme.svelte";
 import { useSettings } from "./use-settings.svelte";
 
@@ -43,6 +45,16 @@ const rows = $derived.by(() => {
 const anyOn = $derived(enabled.current.size > 0);
 </script>
 
+{#snippet arrow(
+  icon: IconData,
+)}
+  <Icon
+    {icon}
+    class="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400"
+    aria-hidden="true"
+  />
+{/snippet}
+
 {#if genus}
   <div
     class="max-w-full rounded-2xl bg-white/85 px-3 py-2.5 shadow-lg ring-1 ring-black/5 backdrop-blur-md dark:bg-slate-800/80 dark:ring-white/10"
@@ -62,20 +74,18 @@ const anyOn = $derived(enabled.current.size > 0);
             : "before:-left-1 before:right-0 before:-inset-y-1.5"
         }`}
       >
-        <Icon
-          icon={collapsed ? FiChevronRight : FiChevronDown}
-          class="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400"
-          aria-hidden="true"
-        />
         {#if collapsed}
+          <!-- The square and the word stand in the columns of the squares and names above. -->
           <span
             class="h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10 dark:ring-white/10"
             style="background-color: {canopySwatch(theme.current)}"
             aria-hidden="true"
           ></span>
-          <span class={`flex-1 truncate ${TITLE}`}>Trees</span>
-          <span class={`shrink-0 ${ACTION}`}>By genus</span>
+          <span class={`truncate ${TITLE}`}>Trees</span>
+          {@render arrow(FiChevronRight)}
+          <span class={`ml-auto shrink-0 ${ACTION}`}>By genus</span>
         {:else}
+          {@render arrow(FiChevronDown)}
           <span class={`truncate ${TITLE}`}>Genus canopy</span>
         {/if}
       </button>
@@ -90,7 +100,7 @@ const anyOn = $derived(enabled.current.size > 0);
       {/if}
     </div>
     {#if !collapsed}
-      <ul class="grid grid-cols-2 gap-x-3 gap-y-0.5">
+      <ul class={`${LEGEND_GRID} gap-y-0.5`}>
         {#each rows as row (row.id)}
           <li>
             <button

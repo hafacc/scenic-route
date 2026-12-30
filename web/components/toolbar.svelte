@@ -42,6 +42,8 @@ interface ToolbarProps {
   logHereBusy: boolean;
   logHereHint: string | null;
   onSelectCity: (city: City) => void;
+  // On a phone, a column under the follow button rather than a row.
+  stacked: boolean;
   composeShareUrl: () => string;
 }
 
@@ -63,6 +65,7 @@ const {
   logHereBusy,
   logHereHint,
   onSelectCity,
+  stacked,
   composeShareUrl,
 }: ToolbarProps = $props();
 
@@ -131,7 +134,13 @@ function openAbout(): void {
 </script>
 
 <!-- Gap 4px on a phone, where 8px can't fit eight circles; z-1200 clears every z-1000 layer. -->
-<div class="absolute top-3 right-3 z-[1200] flex items-center gap-1 sm:gap-2">
+<div
+  class={`absolute right-3 z-[1200] flex items-center ${
+    stacked
+      ? "top-3 gap-2 max-md:portrait:top-[3.75rem] max-md:portrait:flex-col"
+      : "top-3 gap-1 sm:gap-2"
+  }`}
+>
   {#if cityDialogOpen}
     <CityDialog
       {city}

@@ -13,6 +13,7 @@ import {
   subscribeRouteTime,
 } from "../src/route-time/store";
 import { fromStore } from "./external-store.svelte";
+import { LEGEND_GRID } from "./legend-grid";
 import { useMapTheme } from "./use-map-theme.svelte";
 
 interface Props {
@@ -55,7 +56,7 @@ const rows = $derived(
     >
       Layers
     </p>
-    <ul class="grid grid-cols-2 gap-x-3 gap-y-0.5">
+    <ul class={`${LEGEND_GRID} gap-y-0.5`}>
       {#each rows as row (row.id)}
         <li class="flex items-center gap-2 px-1 py-0.5 text-xs">
           <span

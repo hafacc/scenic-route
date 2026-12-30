@@ -125,6 +125,7 @@ function composeShareUrl(): string {
   {shell}
   otherPage={EXPLORER_PAGE}
   clock={false}
+  stacked
   controls={null}
   {composeShareUrl}
 />

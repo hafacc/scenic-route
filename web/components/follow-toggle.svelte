@@ -4,10 +4,15 @@ import Icon from "./icon.svelte";
 
 interface FollowToggleProps {
   active: boolean;
+  // On a phone, the first of the toolbar's column rather than alone in the other corner.
+  stacked: boolean;
   onToggle: () => void;
 }
 
-const { active, onToggle }: FollowToggleProps = $props();
+const { active, stacked, onToggle }: FollowToggleProps = $props();
+
+// A phone on its side has no height for a column, so there it leads the toolbar's row.
+const STACKED = "max-md:right-3 max-md:landscape:right-[9.75rem] md:left-3";
 </script>
 
 <button
@@ -16,7 +21,7 @@ const { active, onToggle }: FollowToggleProps = $props();
   aria-pressed={active}
   aria-label={active ? "Following your location" : "Follow your location"}
   title={active ? "Following your location" : "Follow your location"}
-  class="absolute top-3 left-3 z-[1000] grid h-10 w-10 place-items-center rounded-full bg-white/85 shadow-lg ring-1 ring-black/5 backdrop-blur-md transition hover:bg-white dark:bg-slate-800/80 dark:ring-white/10 dark:hover:bg-slate-800"
+  class={`${stacked ? STACKED : "left-3"} absolute top-3 z-[1000] grid h-10 w-10 place-items-center rounded-full bg-white/85 shadow-lg ring-1 ring-black/5 backdrop-blur-md transition hover:bg-white dark:bg-slate-800/80 dark:ring-white/10 dark:hover:bg-slate-800`}
 >
   <Icon
     icon={FiNavigation}
