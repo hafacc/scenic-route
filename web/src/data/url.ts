@@ -24,7 +24,7 @@ export function dataRoot(): string {
   return root;
 }
 
-/** Tests and bench-alternatives.ts only, which read public/ off the disk. */
+/** Tests only, which serve the data from a fake origin. */
 export function setDataBase(href: string): void {
   root = href;
 }

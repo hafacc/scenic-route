@@ -33,6 +33,7 @@ import GhostCard from "./ghost-card.svelte";
 import LensBar from "./lens-bar.svelte";
 import type { CardView } from "./route-cards";
 import RouteCards from "./route-cards.svelte";
+import SubwayWarning from "./subway-warning.svelte";
 
 const HEADER_BUTTON =
   "grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 disabled:pointer-events-none disabled:opacity-40 dark:hover:bg-slate-700";
@@ -70,6 +71,7 @@ interface LensesPanelProps {
   // Cards are replaced only when the sweep lands, so this marks the ones on screen as stale.
   planning: boolean;
   planningLine: string | null;
+  transitMissing: boolean;
   cards: readonly CardView[];
   selected: number | null;
   directions: Maneuver[] | null;
@@ -79,6 +81,7 @@ interface LensesPanelProps {
   onSelect: (index: number) => void;
   onHover: (index: number | null) => void;
   onBack: () => void;
+  onRetry: () => void;
   onStartSelect: (result: GeocodeResult) => void;
   onDestSelect: (result: GeocodeResult) => void;
   onStartClear: () => void;
@@ -116,6 +119,7 @@ const {
   errorMessage,
   planning,
   planningLine,
+  transitMissing,
   cards,
   selected,
   directions,
@@ -125,6 +129,7 @@ const {
   onSelect,
   onHover,
   onBack,
+  onRetry,
   onStartSelect,
   onDestSelect,
   onStartClear,
@@ -320,6 +325,10 @@ const liveText = $derived(
         >
           {errorMessage}
         </p>
+      {/if}
+
+      {#if chosen === null && status !== "error" && !ghost && transitMissing}
+        <SubwayWarning {onRetry} />
       {/if}
 
       {#if chosen === null && status !== "error" && (cards.length > 0 || ghost)}

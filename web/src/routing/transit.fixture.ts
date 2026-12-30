@@ -3,7 +3,7 @@
 import type { GtfsFeed, GtfsRow } from "../../scripts/gtfs";
 import type { LoadedFeed, TransitFeedSource } from "../../scripts/transit";
 
-export const FIXTURE_SOURCE: TransitFeedSource = {
+const FIXTURE_SOURCE: TransitFeedSource = {
   id: "test",
   name: "Test Rail",
   url: "",
@@ -49,19 +49,17 @@ const SHUTTLE: readonly [string, number][] = [
   ["G", 240],
 ];
 
-export const TRUNK_STATIONS = ["Alpha", "Bay", "Deep", "Delta"] as const;
-export const TRUNK_OFFSETS = [0, 120, 300, 540] as const;
-export const FIRST_TRUNK_DEPARTURE = 6 * 3600; // 06:00, the first weekday trunk train
-export const TRUNK_HEADWAY = 300;
-export const TRUNK_TRIPS = 49; // 06:00 to 10:00 every five minutes
-export const SATURDAY_TRUNK_DEPARTURE = 8 * 3600;
-export const SATURDAY_TRUNK_HEADWAY = 1800;
-export const SATURDAY_TRUNK_TRIPS = 5;
-export const SHUTTLE_HEADWAY = 600;
-export const SHUTTLE_BAND_START = 6 * 3600;
-export const SHUTTLE_BAND_END = 9 * 3600;
+const FIRST_TRUNK_DEPARTURE = 6 * 3600; // 06:00, the first weekday trunk train
+const TRUNK_HEADWAY = 300;
+const TRUNK_TRIPS = 49; // 06:00 to 10:00 every five minutes
+const SATURDAY_TRUNK_DEPARTURE = 8 * 3600;
+const SATURDAY_TRUNK_HEADWAY = 1800;
+const SATURDAY_TRUNK_TRIPS = 5;
+const SHUTTLE_HEADWAY = 600;
+const SHUTTLE_BAND_START = 6 * 3600;
+const SHUTTLE_BAND_END = 9 * 3600;
 // calendar_dates swaps the weekday service for the Saturday one.
-export const HOLIDAY = 20260904;
+const HOLIDAY = 20260904;
 
 function clock(seconds: number): string {
   const parts = [
@@ -102,7 +100,7 @@ function trip(
   });
 }
 
-export function fixtureFeed(): GtfsFeed {
+function fixtureFeed(): GtfsFeed {
   const trips: GtfsRow[] = [];
   const stopTimes: GtfsRow[] = [];
 

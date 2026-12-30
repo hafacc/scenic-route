@@ -11,6 +11,7 @@
       "components/**/*.ts",
       "scripts/**/*.ts",
       "src/**/*.ts",
+      "!src/routing/wasm",
       "src/app.css",
       "tests/**/*.ts",
       "vite.config.ts"

@@ -209,7 +209,7 @@ async function solve(request: SolveRequest): Promise<SolveReply | null> {
   }
   const count = swept.routes.length;
   const leaned = swept.wind
-    ? `; wind: ${swept.wind.nearEdges} near edges, ${swept.wind.tilesFetched} tiles fetched, ${Math.round(swept.wind.windMs)} ms on windy values, ${swept.wind.plans} plans`
+    ? `; wind: ${swept.wind.nearEdges} near edges, ${swept.wind.tilesFetched} tiles fetched, ${swept.wind.plans} plans`
     : "";
   console.info(
     `plan: ${count} routes from ${swept.searches} searches in ${Math.round(performance.now() - started)} ms${leaned}`,
@@ -230,7 +230,7 @@ async function solve(request: SolveRequest): Promise<SolveReply | null> {
 }
 
 const routes = $derived(landed?.plan.routes ?? NO_ROUTES);
-// Cards run most scenic first (`CARD_ORDER`), so the first is the route already on the map.
+// Cards run most scenic first, so the first is the route already on the map.
 const highlighted = $derived(hovered ?? alt ?? 0);
 
 const colors = $derived(landed ? cardColors(landed.lens, routes) : []);
@@ -388,6 +388,9 @@ const deck: LensesState = {
       ? cardLine(summaryOf(pending.preview))
       : null;
   },
+  get transitMissing() {
+    return landed?.plan.transitMissing ?? false;
+  },
   get directionsOpen() {
     return directionsOpen;
   },
@@ -396,6 +399,7 @@ const deck: LensesState = {
   onSelect: handleSelect,
   onHover: handleHover,
   onBack: handleBack,
+  onRetry: recapture,
   onClose: handleClose,
   onEndpoints: handleEndpoints,
 };

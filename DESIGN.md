@@ -838,8 +838,8 @@ under a shed (BC 3307.6.2; BC 3307.6.3 has the deck cover the whole pavement bar
 the frame's posts and bracing stand outside that path either side, and 8 ft is where the standard
 shed frame starts — so a measurement under 2.4 m is a lot line or a curb estimate that is off rather
 than a sliver of a shed. **23% of spans** are under it. The correction belongs to the measurement,
-not to the drawing: `deckDepth` in `web/src/routing/sheds.ts` raises the number the band, the shadow it
-throws and `shedShade`'s falloff all read. It goes on the CURB side — the lot line is evidence and
+not to the drawing: `deckDepth` in `web/src/routing/sheds.ts` (`deck_depth` in `crates/core/src/sheds.rs`
+for the router) raises the number the band, the shadow it throws and `shed_shade`'s falloff all read. It goes on the CURB side — the lot line is evidence and
 the curb is a fixed inset off a CSCL centerline — so a floored deck keeps the building line it was
 measured from and reaches further over what the graph took for roadway. 18% of spans overhang the
 curb that way, by a median 0.8 m and at most 2 m; the 3.7% measured under 0.5 m had their building
@@ -1010,7 +1010,7 @@ overlay of its own, "Tree cover", beside "Tree canopy": in the Rain lens of both
 layer Rain has in the Bay Area — and in Explorer's layers menu.
 
 **Opacity is the shelter weight.** A layer is drawn at exactly the number the router shelters by
-(`shelterAttrOf` in `web/src/routing/cost.ts`), with no scaling: `alpha = weight`
+(`shelter_attr` in `crates/core/src/cost.rs`), with no scaling: `alpha = weight`
 (`web/src/overlays/shelter.ts`). A deck's weight is 1, so scaffolding is drawn at 100%; a crown's is
 `rainTau`, so tree cover is 35% in leaf and 15% bare (35% all year in the Bay Area) and
 follows the curve between, day by day, off the route-time store. The width and the geometry are the

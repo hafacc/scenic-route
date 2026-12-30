@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/tiler"]
+members = ["crates/core", "crates/ffi", "crates/tiler", "crates/wasm"]
 resolver = "3"
 
 [workspace.package]
@@ -17,3 +17,11 @@ all = { level = "deny", priority = -1 }
 opt-level = 3
 lto = true
 codegen-units = 1
+
+# The golden-route test plans thousands of trips over the full graphs; unoptimized, a plain
+# `cargo test` takes many minutes.
+[profile.dev.package.scenic-core]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3

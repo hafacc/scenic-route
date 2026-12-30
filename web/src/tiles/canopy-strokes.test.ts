@@ -1,11 +1,7 @@
-import { beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { decodeCanopyRuns, edgeOrderHash } from "../routing/canopy-runs";
 import { fixtureBuffer, GRAPH_KEY_HASH } from "../routing/canopy-runs.fixture";
-import {
-  clearEdgePathCache,
-  NO_GEOMETRY,
-  type RoutingGraph,
-} from "../routing/graph";
+import { NO_GEOMETRY, type RoutingGraph } from "../routing/graph";
 import { canopyStrokes } from "./canopy-strokes";
 import { projectX, projectY } from "./mercator";
 import { HEAD_ROUND, type PathStrokes, TAIL_ROUND } from "./path-strokes";
@@ -15,8 +11,6 @@ import { HEAD_ROUND, type PathStrokes, TAIL_ROUND } from "./path-strokes";
 const SCALE = 1e-6;
 const STEP = 0.0005; // degrees
 const WORLD = { x: 0, y: 0, z: 0 };
-
-beforeEach(clearEdgePathCache);
 
 function lineGraph(keyHash: string): RoutingGraph {
   const edgeCount = 4;

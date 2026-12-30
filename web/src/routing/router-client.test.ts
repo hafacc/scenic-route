@@ -1,36 +1,19 @@
 // A fake port wired straight to the dispatcher: the app's code minus the Worker.
 
 import { expect, test } from "bun:test";
-import { planRoutes } from "./alternatives";
-import { minMultiplier } from "./cost";
+import {
+  CITY,
+  CLOCK,
+  dest,
+  graph,
+  graphBytes,
+  PLAN_WEIGHTS,
+  start,
+} from "./core.fixture";
 import { createDispatch } from "./dispatch";
-import { graphFactorMax, RoutingEngine } from "./engine";
-import { buildGraph, snapAtNode, weights } from "./ferry.fixture";
-import { clearEdgePathCache } from "./graph";
 import type { RouteRequest, RouterRequest, RouterResponse } from "./protocol";
 import { RouterClient, type RouterPort } from "./router-client";
-import { findRoute, type RouteResult } from "./search";
-
-const CITY = "nyc";
-const CLOCK = { tick: 0, dateMs: Date.UTC(2026, 5, 21, 16, 0, 0) };
-
-const graph = buildGraph(
-  [
-    { lat: 40.75, lng: -73.99 },
-    { lat: 40.75, lng: -73.98 },
-    { lat: 40.76, lng: -73.985 },
-    { lat: 40.75, lng: -73.97 },
-  ],
-  [
-    { a: 0, b: 1, ferry: false, cover: 0.05, durationSeconds: 0 },
-    { a: 1, b: 3, ferry: false, cover: 0.05, durationSeconds: 0 },
-    { a: 0, b: 2, ferry: false, cover: 0.95, durationSeconds: 0 },
-    { a: 2, b: 3, ferry: false, cover: 0.95, durationSeconds: 0 },
-  ],
-);
-const start = snapAtNode(graph, 0, 0);
-const dest = snapAtNode(graph, 3, 1);
-const PLAN_WEIGHTS = weights(1, 0, false);
+import type { RouteResult } from "./search";
 
 const routeRequest: RouteRequest = {
   cityId: CITY,
@@ -40,17 +23,9 @@ const routeRequest: RouteRequest = {
   dest,
 };
 
-const request: RouteRequest = {
-  cityId: CITY,
-  clock: CLOCK,
-  start,
-  dest,
-  weights: PLAN_WEIGHTS,
-};
+const request: RouteRequest = routeRequest;
 
 function client(): RouterClient {
-  const engine = new RoutingEngine();
-  engine.load(CITY, graph);
   const port: RouterPort = {
     onmessage: null,
     onerror: null,
@@ -59,31 +34,36 @@ function client(): RouterClient {
       void dispatch.receive(message);
     },
   };
-  const dispatch = createDispatch(engine, (response: RouterResponse) => {
-    port.onmessage?.({ data: response } as MessageEvent<RouterResponse>);
+  const dispatch = createDispatch(
+    {
+      started: Promise.resolve(),
+      read: async () => null,
+      readTile: async () => null,
+    },
+    (response: RouterResponse) => {
+      port.onmessage?.({ data: response } as MessageEvent<RouterResponse>);
+    },
+  );
+  void dispatch.receive({
+    type: "load",
+    id: -1,
+    cityId: CITY,
+    buffer: graphBytes(),
+    identity: { hash: "", keyHash: "" },
   });
   return new RouterClient(port);
 }
 
 test("a plan resolves with the planned set, having previewed its first route", async () => {
-  clearEdgePathCache();
-  const expected = await planRoutes({
-    weights: PLAN_WEIGHTS,
-    search: (candidate) => findRoute(graph, start, dest, candidate),
-    minMultiplier: (candidate) => minMultiplier(graph, candidate),
-    factorMax: graphFactorMax(graph),
-  });
-  clearEdgePathCache();
-
+  const router = client();
+  const routed = await router.route(routeRequest);
   const previewed: RouteResult[] = [];
-  const plan = await client().plan(request, (result) => previewed.push(result));
-  expect(plan).toEqual(expected);
+  const plan = await router.plan(request, (result) => previewed.push(result));
+  expect(plan?.routes).toHaveLength(2);
+  expect(plan?.superseded).toBe(false);
   expect(previewed).toHaveLength(1);
-  expect(previewed[0].steps.map((step) => step.edge)).toEqual(
-    findRoute(graph, start, dest, PLAN_WEIGHTS)?.steps.map(
-      (step) => step.edge,
-    ) ?? [],
-  );
+  expect(previewed[0].steps).toEqual(routed?.result?.steps ?? []);
+  expect(plan?.routes[0].result.steps).toEqual(previewed[0].steps);
 });
 
 test("a plan a newer one overtakes resolves null", async () => {

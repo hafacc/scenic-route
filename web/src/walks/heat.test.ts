@@ -81,13 +81,15 @@ test("a walked street is hot where it runs and cold away from it, at every pyram
   expect(Math.abs(strengths[0] - strengths[1])).toBeLessThan(60);
 });
 
-test("more walks read hotter, and no walks draw nothing", () => {
-  const once = walked(1);
-  const often = walked(6);
+test("a newer walk reads hotter, and no walks draw nothing", () => {
+  const old = walked(0.3);
+  const recent = walked(1);
   const { x, y, column, row } = tileOf(2, 13);
   const at = row * HEAT_TILE_SIZE + column;
-  const faint = heatAlpha(heatPoints(once.graph, once.field), 13, x, y)[at];
-  const strong = heatAlpha(heatPoints(often.graph, often.field), 13, x, y)[at];
+  const faint = heatAlpha(heatPoints(old.graph, old.field), 13, x, y)[at];
+  const strong = heatAlpha(heatPoints(recent.graph, recent.field), 13, x, y)[
+    at
+  ];
   expect(strong).toBeGreaterThan(faint);
   expect(heatAlpha(new Float64Array(0), 13, x, y).every((v) => v === 0)).toBe(
     true,
@@ -97,21 +99,21 @@ test("more walks read hotter, and no walks draw nothing", () => {
 test("the version follows the points, so unchanged history keeps its tiles", () => {
   const { graph, field } = walked(1);
   const again = walked(1);
-  const more = walked(3);
+  const faded = walked(0.5);
   expect(heatVersion(heatPoints(graph, field))).toBe(
     heatVersion(heatPoints(again.graph, again.field)),
   );
   expect(heatVersion(heatPoints(graph, field))).not.toBe(
-    heatVersion(heatPoints(more.graph, more.field)),
+    heatVersion(heatPoints(faded.graph, faded.field)),
   );
   expect(heatVersion(heatPoints(graph, field))).toMatch(/^[0-9a-f]{8}$/);
 });
 
 test("strokes land walked edges in the band their familiarity reads", () => {
-  expect(walkBand(familiarByte(1) / 255)).toBe(0);
-  expect(walkBand(familiarByte(2) / 255)).toBe(1);
-  expect(walkBand(familiarByte(5) / 255)).toBe(2);
-  const { graph, field } = walked(1);
+  expect(walkBand(familiarByte(0.4) / 255)).toBe(0);
+  expect(walkBand(familiarByte(0.6) / 255)).toBe(1);
+  expect(walkBand(familiarByte(1) / 255)).toBe(2);
+  const { graph, field } = walked(0.4);
   const bands = walkStrokes(graph, field);
   // The bowed way's two edges join through its midpoint into one stroke.
   expect(bands[0].starts.length - 1).toBe(1);

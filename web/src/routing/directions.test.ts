@@ -1,28 +1,22 @@
-import { beforeEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { cardLine, ferrySummaries, rideSummaries } from "../lenses/cards";
-import { BOARDING_SECONDS } from "./cost";
+import { transitFeed } from "./core.fixture";
+import type { RouteWeights } from "./cost";
 import {
   buildDirections,
   durationMinutes,
   formatDuration,
   type Maneuver,
 } from "./directions";
-import type { FerryTimetable } from "./ferry-schedule";
 import {
-  clearEdgePathCache,
   type EdgeKind,
   NO_GEOMETRY,
   type RoutingGraph,
   type SideLabel,
 } from "./graph";
 import type { PassedPoi } from "./pois";
-import {
-  type FerryLeg,
-  ferryLegs,
-  findRoute,
-  type RouteResult,
-  type RouteStep,
-} from "./search";
+import type { FerryLeg, RouteResult, RouteStep } from "./search";
+import type { Snap } from "./snap";
 import {
   ACCESS_SECONDS,
   COMPLEX_NORTH_DOOR_NODE,
@@ -32,7 +26,8 @@ import {
   complexGraph,
   departureReaching,
   EAST_SIDEWALK,
-  fixtureTimetable,
+  fixtureRoute,
+  fixtureSchedule,
   HEADWAY,
   snapAtNode,
   transitGraph,
@@ -41,9 +36,8 @@ import {
 } from "./transit-graph.fixture";
 
 const SCALE = 1e-6;
-
-// The path cache is keyed by edge id only, and other test files' graphs reuse the same ids.
-beforeEach(clearEdgePathCache);
+// The Rust core's charge for stepping aboard, which a train's wait includes.
+const BOARDING_SECONDS = 60;
 
 // Straight edges between node coordinates are all buildDirections needs for bearings.
 function makeGraph(nodes: ReadonlyArray<[number, number]>): RoutingGraph {
@@ -84,7 +78,7 @@ interface EdgeSpec {
 function makeResult(
   graph: RoutingGraph,
   specs: ReadonlyArray<EdgeSpec>,
-  timetable: FerryTimetable | null = null,
+  sailing: Sailing | null = null,
 ) {
   const edgeCount = specs.length;
   const edgeNodeA = new Uint32Array(edgeCount);
@@ -92,7 +86,6 @@ function makeResult(
   const edgeGeomOffset = new Uint32Array(edgeCount).fill(NO_GEOMETRY);
   const edgeGeomCount = new Uint16Array(edgeCount);
   const edgeDurationSeconds = new Uint16Array(edgeCount);
-  // ferryLegs runs the ETA clock to pick sailings, so it needs what rawSeconds reads.
   const edgeLength = new Float32Array(edgeCount);
   const edgeKindSide = new Uint8Array(edgeCount);
   const kindByte: Record<EdgeKind, number> = {
@@ -176,10 +169,53 @@ function makeResult(
   wired.edgeNameId = edgeNameId;
   wired.names = names;
   wired.ferryEndpointNames = ferryEndpointNames;
-  graph.ferries = timetable;
-  // The legs the search itself would record, which is where the boats' rows are read from.
-  const ferries = ferryLegs(graph, steps, []);
-  return { steps, rides: [], ferries } as unknown as RouteResult;
+  return {
+    steps,
+    rides: [],
+    ferries: ferryLegsOf(graph, steps, sailing),
+  } as unknown as RouteResult;
+}
+
+// The boat a timetable put each ferry step on; without one, the graph's baked figure.
+interface Sailing {
+  departure: number;
+  wait: number;
+  crossing: number;
+  route: string | null;
+}
+
+// The legs a search records, which is where the boats' rows are read from: one boat per run of a line.
+function ferryLegsOf(
+  graph: RoutingGraph,
+  steps: readonly RouteStep[],
+  sailing: Sailing | null,
+): FerryLeg[] {
+  const legs: FerryLeg[] = [];
+  let boat: FerryLeg | null = null;
+  for (const step of steps) {
+    if (step.kind !== "ferry") {
+      boat = null;
+      continue;
+    }
+    const wait = sailing?.wait ?? 0;
+    const crossing = sailing?.crossing ?? graph.edgeDurationSeconds[step.edge];
+    const route = sailing?.route ?? step.name;
+    if (boat && wait === 0 && boat.route === route) {
+      boat.crossingSeconds += crossing;
+      boat.hops += 1;
+    } else {
+      boat = {
+        route,
+        waitSeconds: wait,
+        crossingSeconds: crossing,
+        ridesBefore: 0,
+        hops: 1,
+        departureSeconds: sailing?.departure ?? null,
+      };
+      legs.push(boat);
+    }
+  }
+  return legs;
 }
 
 test("start, cross with suppressed continuation, left turn, arrive", () => {
@@ -649,15 +685,11 @@ function ferryTrip(
     [40.72, -73.98],
   ]);
   const walk = { kind: "sidewalk", side: null, lengthMeters: 120 } as const;
-  const timetable: FerryTimetable = {
-    covers: () => true,
-    board: () => ({
-      departure: 12 * 3600 + 15 * 60,
-      wait: waitSeconds,
-      crossing: crossingSeconds,
-      route: "Staten Island Ferry",
-    }),
-    minRideSeconds: () => crossingSeconds,
+  const sailing: Sailing = {
+    departure: 12 * 3600 + 15 * 60,
+    wait: waitSeconds,
+    crossing: crossingSeconds,
+    route: "Staten Island Ferry",
   };
   const result = makeResult(
     graph,
@@ -676,11 +708,9 @@ function ferryTrip(
       },
       { ...walk, a: 2, b: 3, name: "PIER ST" },
     ],
-    timetable,
+    sailing,
   );
   const [leg] = result.ferries;
-  // The page's timetable is gone or changed by the time the rows are built, and they must not care.
-  graph.ferries = null;
   const maneuvers = buildDirections(graph, result, { passed });
   return { maneuvers, result, leg };
 }
@@ -964,25 +994,42 @@ test("a wait step adds nothing to the steps the Google Maps export plans from", 
   ]);
 });
 
+// The cross-town line with its timetable, leaving at `departure`.
+function transitRoute(
+  graph: RoutingGraph,
+  start: Snap,
+  dest: Snap,
+  routeWeights: RouteWeights,
+  departure: Date,
+): Promise<RouteResult | null> {
+  return fixtureRoute(
+    graph,
+    start,
+    dest,
+    routeWeights,
+    departure,
+    transitFeed(fixtureSchedule()),
+  );
+}
+
 function railSteps(maneuvers: Maneuver[]): Maneuver[] {
   return maneuvers.filter(
     (maneuver) => maneuver.kind === "wait" || maneuver.kind === "transit",
   );
 }
 
-test("the platform wait, boarding minute included, is a step ahead of the train from two minutes up", () => {
+test("the platform wait, boarding minute included, is a step ahead of the train from two minutes up", async () => {
   // Up to the wait past which this fixture's walk beats the train.
   for (let waitSeconds = 0; waitSeconds <= 280; waitSeconds += 10) {
     const graph = transitGraph();
-    graph.transit = fixtureTimetable(
-      departureReaching(ACCESS_SECONDS + waitSeconds - HEADWAY),
-    );
-    const route = findRoute(
+    const departure = departureReaching(ACCESS_SECONDS + waitSeconds - HEADWAY);
+    const route = (await transitRoute(
       graph,
       snapAtNode(graph, 0, WEST_SIDEWALK),
       snapAtNode(graph, 2, EAST_SIDEWALK),
       transitWeights({ transit: 0 }),
-    ) as RouteResult;
+      departure,
+    )) as RouteResult;
     const [leg] = route.rides;
     expect(leg.waitSeconds).toBeCloseTo(waitSeconds + BOARDING_SECONDS, 6);
     const steps = railSteps(buildDirections(graph, route));
@@ -1004,15 +1051,16 @@ test("the platform wait, boarding minute included, is a step ahead of the train 
   }
 });
 
-test("a train stepped straight onto has no wait row, its boarding minute left to the total", () => {
+test("a train stepped straight onto has no wait row, its boarding minute left to the total", async () => {
   const graph = transitGraph();
-  graph.transit = fixtureTimetable(departureReaching(ACCESS_SECONDS));
-  const route = findRoute(
+  const departure = departureReaching(ACCESS_SECONDS);
+  const route = (await transitRoute(
     graph,
     snapAtNode(graph, 0, WEST_SIDEWALK),
     snapAtNode(graph, 2, EAST_SIDEWALK),
     transitWeights({ transit: 0 }),
-  ) as RouteResult;
+    departure,
+  )) as RouteResult;
   expect(route.rides[0].waitSeconds).toBe(BOARDING_SECONDS);
   expect(
     railSteps(buildDirections(graph, route)).map((maneuver) => [
@@ -1022,15 +1070,16 @@ test("a train stepped straight onto has no wait row, its boarding minute left to
   ).toEqual([["Take the Q at 8:00 AM toward East Street (1 stop)", "3 min"]]);
 });
 
-test("a train waited for reads as its wait and then its ride", () => {
+test("a train waited for reads as its wait and then its ride", async () => {
   const graph = transitGraph();
-  graph.transit = fixtureTimetable(departureReaching(ACCESS_SECONDS - 400));
-  const route = findRoute(
+  const departure = departureReaching(ACCESS_SECONDS - 400);
+  const route = (await transitRoute(
     graph,
     snapAtNode(graph, 0, WEST_SIDEWALK),
     snapAtNode(graph, 2, EAST_SIDEWALK),
     transitWeights({ transit: 0 }),
-  ) as RouteResult;
+    departure,
+  )) as RouteResult;
   expect(
     railSteps(buildDirections(graph, route)).map((maneuver) => [
       maneuver.text,
@@ -1042,33 +1091,35 @@ test("a train waited for reads as its wait and then its ride", () => {
   ]);
 });
 
-test("a train with no line name is waited for as the train", () => {
+test("a train with no line name is waited for as the train", async () => {
   const graph = transitGraph();
-  graph.transit = fixtureTimetable(departureReaching(ACCESS_SECONDS - 400));
+  const departure = departureReaching(ACCESS_SECONDS - 400);
   for (const route of graph.transitRoutes) {
     route.shortName = "";
   }
-  const route = findRoute(
+  const route = (await transitRoute(
     graph,
     snapAtNode(graph, 0, WEST_SIDEWALK),
     snapAtNode(graph, 2, EAST_SIDEWALK),
     transitWeights({ transit: 0 }),
-  ) as RouteResult;
+    departure,
+  )) as RouteResult;
   expect(
     railSteps(buildDirections(graph, route)).map((maneuver) => maneuver.text),
   ).toEqual(["Wait for the train", "Take the train at 8:10 AM (1 stop)"]);
 });
 
 // A boat tacked on after the train, over a pavement edge standing in for the water.
-test("a train and then a boat each read in their rows what the card says of them", () => {
+test("a train and then a boat each read in their rows what the card says of them", async () => {
   const graph = transitGraph();
-  graph.transit = fixtureTimetable(departureReaching(ACCESS_SECONDS - 400));
-  const route = findRoute(
+  const departure = departureReaching(ACCESS_SECONDS - 400);
+  const route = (await transitRoute(
     graph,
     snapAtNode(graph, 0, WEST_SIDEWALK),
     snapAtNode(graph, 2, EAST_SIDEWALK),
     transitWeights({ transit: 0 }),
-  ) as RouteResult;
+    departure,
+  )) as RouteResult;
   graph.ferryEndpointNames.set(EAST_SIDEWALK, {
     a: "East Street Pier",
     b: "Main Street Ferry Terminal",
@@ -1115,14 +1166,14 @@ test("a train and then a boat each read in their rows what the card says of them
   expectRowsMatchCard(maneuvers, result, "3 min on the Q · 10 min by ferry");
 });
 
-test("each of two trains is waited for on its own, and the change between them is counted once", () => {
+test("each of two trains is waited for on its own, and the change between them is counted once", async () => {
   const graph = complexGraph();
-  const route = findRoute(
+  const route = (await fixtureRoute(
     graph,
     snapAtNode(graph, COMPLEX_SOUTH_DOOR_NODE, COMPLEX_SOUTH_SIDEWALK),
     snapAtNode(graph, COMPLEX_NORTH_DOOR_NODE, COMPLEX_NORTH_SIDEWALK),
     transitWeights(),
-  ) as RouteResult;
+  )) as RouteResult;
   const maneuvers = buildDirections(graph, route);
   expect(
     maneuvers

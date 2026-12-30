@@ -1,7 +1,9 @@
 // Two ways between the same corners, close to even, so a walk history can tip which one wins.
 
+import { decodeFixture } from "../routing/core.fixture";
 import { buildGraph, snapAtNode } from "../routing/ferry.fixture";
 import type { RoutingGraph } from "../routing/graph";
+import { encodeGraph } from "../routing/graph-bytes.fixture";
 import type { Snap } from "../routing/snap";
 
 // Near the equator, where the snap index's reference latitude is exact.
@@ -58,7 +60,6 @@ export function straightGraph(
   );
   graph.edgeOrdinal = new Uint8Array(graph.edgeCount);
   graph.nodeComponent = new Uint16Array(graph.nodeCount);
-  graph.familiar = null;
   return graph;
 }
 
@@ -69,6 +70,29 @@ export function walkGraph(): RoutingGraph {
     [0, 2],
     [2, 3],
   ]);
+}
+
+/** `walkGraph` as a graph file the Rust core routes on, edge for edge. */
+export function walkGraphFile(): RoutingGraph {
+  const graph = walkGraph();
+  return decodeFixture(
+    encodeGraph({
+      originLng: graph.originLng,
+      originLat: graph.originLat,
+      scale: graph.scale,
+      nodes: Array.from(graph.nodeQx, (qx, node) => ({
+        qx,
+        qy: graph.nodeQy[node],
+      })),
+      edges: Array.from(graph.edgeNodeA, (a, edge) => ({
+        a,
+        b: graph.edgeNodeB[edge],
+        kind: 0,
+        length: graph.edgeLength[edge],
+        sourceId: graph.edgeSourceId[edge],
+      })),
+    }),
+  );
 }
 
 // An avenue running north, crossed by a street, met by a dead-end side street, with a short block and a stub.

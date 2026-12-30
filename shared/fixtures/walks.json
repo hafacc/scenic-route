@@ -1,0 +1,3252 @@
+{
+  "constants": {
+    "familiar": { "FAMILIAR_REACH": 0.5, "FORGOTTEN_WEIGHT": 0.05, "WALK_HALF_LIFE_MS": 2592000000 },
+    "gap": { "FILL_AFTER_MS": 10000, "MAX_GAP_MS": 600000, "MIN_GAP_METERS_PER_SECOND": 0.65, "PLAUSIBLE_DETOUR": 1.25 },
+    "tracker": {
+      "COVER_SHARE": 0.5,
+      "MATCH_METERS": 20,
+      "MAX_ACCURACY_METERS": 30,
+      "MAX_WALK_METERS_PER_SECOND": 3,
+      "MIN_COVER_METERS": 15,
+      "PASS_MS": 600000
+    }
+  },
+  "familiar": {
+    "bytes": [
+      { "byte": 0, "weight": 0 },
+      { "byte": 13, "weight": 0.05 },
+      { "byte": 64, "weight": 0.25 },
+      { "byte": 128, "weight": 0.5 },
+      { "byte": 191, "weight": 0.75 },
+      { "byte": 254, "weight": 1 },
+      { "byte": 254, "weight": 2 },
+      { "byte": 254, "weight": 5 },
+      { "byte": 254, "weight": 100 }
+    ],
+    "decay": [
+      { "days": 0, "weight": 1 },
+      { "days": 1, "weight": 0.9771599684342459 },
+      { "days": 15, "weight": 0.7071067811865475 },
+      { "days": 30, "weight": 0.5 },
+      { "days": 60, "weight": 0.25 },
+      { "days": 130, "weight": 0.049606282874006244 },
+      { "days": 300, "weight": 0.0009765625 }
+    ]
+  },
+  "gaps": [
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": null },
+      "graph": "bridged",
+      "keys": [2050048],
+      "last": 2,
+      "meters": 445,
+      "metersPerSecond": 1.3,
+      "name": "a single connecting street",
+      "to": { "accuracy": 8, "at": 1791936342307.6924, "lat": 0.001, "lng": 0.006, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.00091, "lng": 0.002, "speed": null },
+      "graph": "sided",
+      "keys": [10240256, 10240768],
+      "last": 5,
+      "meters": 445,
+      "metersPerSecond": 1.3,
+      "name": "both sides of a two-sided street",
+      "to": { "accuracy": 8, "at": 1791936342307.6924, "lat": 0.00091, "lng": 0.006, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.00091, "lng": 0.002, "speed": null },
+      "graph": "sidedWayRound",
+      "keys": [],
+      "last": 5,
+      "meters": 445,
+      "metersPerSecond": 1.3,
+      "name": "a plausible parallel way round",
+      "to": { "accuracy": 8, "at": 1791936342307.6924, "lat": 0.00091, "lng": 0.006, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.0015, "speed": null },
+      "graph": "even",
+      "keys": [2050048, 2060288],
+      "last": 7,
+      "meters": 650,
+      "metersPerSecond": 1.3,
+      "name": "equally short ways share two stretches",
+      "to": { "accuracy": 8, "at": 1791936500000, "lat": 0.001, "lng": 0.0065, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": null },
+      "graph": "long",
+      "keys": [2050048],
+      "last": 2,
+      "meters": 1280,
+      "metersPerSecond": 2.3703703703703702,
+      "name": "a nine-minute gap",
+      "to": { "accuracy": 8, "at": 1791936540000, "lat": 0.001, "lng": 0.0135, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": null },
+      "graph": "long",
+      "keys": [],
+      "last": 2,
+      "meters": 1280,
+      "metersPerSecond": 1.9393939393939394,
+      "name": "an eleven-minute gap",
+      "to": { "accuracy": 8, "at": 1791936660000, "lat": 0.001, "lng": 0.0135, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": null },
+      "graph": "bridged",
+      "keys": [],
+      "last": 2,
+      "meters": 445,
+      "metersPerSecond": 10,
+      "name": "faster than a walk",
+      "to": { "accuracy": 8, "at": 1791936044500, "lat": 0.001, "lng": 0.006, "speed": null }
+    },
+    {
+      "first": 0,
+      "from": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": null },
+      "graph": "bridged",
+      "keys": [],
+      "last": 2,
+      "meters": 445,
+      "metersPerSecond": 0.2,
+      "name": "slower than a walk",
+      "to": { "accuracy": 8, "at": 1791938225000, "lat": 0.001, "lng": 0.006, "speed": null }
+    }
+  ],
+  "graphs": {
+    "bridged": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "key": 2050048,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1001
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "key": 2052096,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1002
+        },
+        {
+          "a": 0,
+          "b": 4,
+          "key": 2054144,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1003
+        },
+        {
+          "a": 4,
+          "b": 5,
+          "key": 2056192,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1004
+        },
+        {
+          "a": 5,
+          "b": 1,
+          "key": 2058240,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1005
+        }
+      ],
+      "nodes": [
+        [1000, 1000],
+        [3000, 1000],
+        [5000, 1000],
+        [7000, 1000],
+        [1000, 3000],
+        [3000, 3000]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    },
+    "even": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "key": 2050048,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1001
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "key": 2052096,
+          "kind": "sidewalk",
+          "lengthMeters": 157.2533721923828,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1002
+        },
+        {
+          "a": 3,
+          "b": 5,
+          "key": 2054144,
+          "kind": "sidewalk",
+          "lengthMeters": 157.2533721923828,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1003
+        },
+        {
+          "a": 2,
+          "b": 4,
+          "key": 2056192,
+          "kind": "sidewalk",
+          "lengthMeters": 157.2533721923828,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1004
+        },
+        {
+          "a": 4,
+          "b": 5,
+          "key": 2058240,
+          "kind": "sidewalk",
+          "lengthMeters": 157.2533721923828,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1005
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "key": 2060288,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1006
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "key": 2062336,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1007
+        }
+      ],
+      "nodes": [
+        [1000, 1000],
+        [2000, 1000],
+        [3000, 1000],
+        [4000, 2000],
+        [4000, 0],
+        [5000, 1000],
+        [6000, 1000],
+        [7000, 1000]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    },
+    "grid": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "key": 2050048,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1001
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "key": 2052096,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1002
+        },
+        {
+          "a": 4,
+          "b": 1,
+          "key": 2054144,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1003
+        },
+        {
+          "a": 1,
+          "b": 5,
+          "key": 2056192,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1004
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "key": 2058240,
+          "kind": "sidewalk",
+          "lengthMeters": 33.35847854614258,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1005
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "key": 2060288,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1006
+        },
+        {
+          "a": 8,
+          "b": 2,
+          "key": 2062336,
+          "kind": "sidewalk",
+          "lengthMeters": 111.1949234008789,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1007
+        },
+        {
+          "a": 5,
+          "b": 9,
+          "key": 2064384,
+          "kind": "sidewalk",
+          "lengthMeters": 12.009052276611328,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1008
+        }
+      ],
+      "nodes": [
+        [2000, 1000],
+        [2000, 2000],
+        [2000, 3000],
+        [2000, 4000],
+        [1000, 2000],
+        [3000, 2000],
+        [3300, 2000],
+        [4300, 2000],
+        [1000, 3000],
+        [3000, 2108]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    },
+    "long": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "key": 2050048,
+          "kind": "sidewalk",
+          "lengthMeters": 1056.351806640625,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1001
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "key": 2052096,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1002
+        }
+      ],
+      "nodes": [
+        [1000, 1000],
+        [3000, 1000],
+        [12500, 1000],
+        [14500, 1000]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    },
+    "sided": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 2,
+          "b": 4,
+          "key": 10240256,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": "north",
+          "sourceId": 5000
+        },
+        {
+          "a": 1,
+          "b": 3,
+          "key": 10240768,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": "south",
+          "sourceId": 5000
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "key": -1,
+          "kind": "sidewalk",
+          "lengthMeters": 20.015087127685547,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 4294967295
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "key": -1,
+          "kind": "sidewalk",
+          "lengthMeters": 20.015087127685547,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 4294967295
+        },
+        {
+          "a": 3,
+          "b": 5,
+          "key": 2058240,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1005
+        }
+      ],
+      "nodes": [
+        [1000, 910],
+        [3000, 910],
+        [3000, 1090],
+        [5000, 910],
+        [5000, 1090],
+        [7000, 910]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    },
+    "sidedWayRound": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 2,
+          "b": 4,
+          "key": 10240256,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": "north",
+          "sourceId": 5000
+        },
+        {
+          "a": 1,
+          "b": 3,
+          "key": 10240768,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": "south",
+          "sourceId": 5000
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "key": -1,
+          "kind": "sidewalk",
+          "lengthMeters": 20.015087127685547,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 4294967295
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "key": -1,
+          "kind": "sidewalk",
+          "lengthMeters": 20.015087127685547,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 4294967295
+        },
+        {
+          "a": 3,
+          "b": 5,
+          "key": 2058240,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1005
+        },
+        {
+          "a": 1,
+          "b": 6,
+          "key": 2060288,
+          "kind": "sidewalk",
+          "lengthMeters": 135.0961151123047,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1006
+        },
+        {
+          "a": 6,
+          "b": 3,
+          "key": 2062336,
+          "kind": "sidewalk",
+          "lengthMeters": 135.0961151123047,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1007
+        }
+      ],
+      "nodes": [
+        [1000, 910],
+        [3000, 910],
+        [3000, 1090],
+        [5000, 910],
+        [5000, 1090],
+        [7000, 910],
+        [4000, 1600]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    },
+    "walk": {
+      "edges": [
+        {
+          "a": 0,
+          "b": 1,
+          "key": 2048000,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1000
+        },
+        {
+          "a": 1,
+          "b": 3,
+          "key": 2050048,
+          "kind": "sidewalk",
+          "lengthMeters": 222.3898468017578,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1001
+        },
+        {
+          "a": 0,
+          "b": 2,
+          "key": 2052096,
+          "kind": "sidewalk",
+          "lengthMeters": 224.87782287597656,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1002
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "key": 2054144,
+          "kind": "sidewalk",
+          "lengthMeters": 224.87782287597656,
+          "ordinal": 0,
+          "side": null,
+          "sourceId": 1003
+        }
+      ],
+      "nodes": [
+        [1000, 1000],
+        [3000, 1000],
+        [3000, 1300],
+        [5000, 1000]
+      ],
+      "originLat": 0,
+      "originLng": 0,
+      "scale": 0.000001
+    }
+  },
+  "walks": [
+    {
+      "graph": "walk",
+      "name": "a street counts once about half of it is walked",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.00103, "lng": 0.0012000000000000001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015000, "lat": 0.00109, "lng": 0.0015999999999999999, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.00115, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936045000, "lat": 0.00121, "lng": 0.0024000000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2052096]
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "11 m off the straight way still lands on it",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.0009, "lng": 0.0034000000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.0009, "lng": 0.004, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.0009, "lng": 0.0046, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2050048]
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "a sharp walk along a street",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.001, "lng": 0.0015, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.001, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2048000]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.001, "lng": 0.0025, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.001, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "a vague fix covers nothing",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 45, "at": 1791936000000, "lat": 0.001, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 45, "at": 1791936060000, "lat": 0.001, "lng": 0.0015, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 45, "at": 1791936120000, "lat": 0.001, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 45, "at": 1791936180000, "lat": 0.001, "lng": 0.0025, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 45, "at": 1791936240000, "lat": 0.001, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "a fast fix covers nothing",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.001, "speed": 9 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.001, "lng": 0.0015, "speed": 9 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.001, "lng": 0.002, "speed": 9 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.001, "lng": 0.0025, "speed": 9 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.001, "lng": 0.003, "speed": 9 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "a fix 100 m from any street covers nothing",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.00010000000000000005, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.00010000000000000005, "lng": 0.0015, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.00010000000000000005, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.00010000000000000005, "lng": 0.0025, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.00010000000000000005, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "with no reported speed, the pace between fixes rules out a ride",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.0012000000000000001, "speed": null },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936010000, "lat": 0.001, "lng": 0.0028000000000000004, "speed": null },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936200000, "lat": 0.001, "lng": 0.0028000000000000004, "speed": null },
+          "gap": [],
+          "tracked": [2048000]
+        }
+      ]
+    },
+    {
+      "graph": "walk",
+      "name": "a street walked, then jittered back onto, counts once per pass",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.0012000000000000001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015000, "lat": 0.001, "lng": 0.0015999999999999999, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.001, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936045000, "lat": 0.001, "lng": 0.0024000000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2048000]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.001, "lng": 0.0028000000000000004, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936075000, "lat": 0.001, "lng": 0.0014, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936090000, "lat": 0.001, "lng": 0.0026, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936800000, "lat": 0.001, "lng": 0.0012000000000000001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936830000, "lat": 0.001, "lng": 0.0018, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936860000, "lat": 0.001, "lng": 0.0024000000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2048000]
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "crossing an avenue counts the street, not the avenue",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015384.6155, "lat": 0.002, "lng": 0.001179864202527092, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030769.231, "lat": 0.002, "lng": 0.0013597284050541841, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936046153.8464, "lat": 0.002, "lng": 0.0015395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2054144]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936061538.462, "lat": 0.002, "lng": 0.0017194568101083683, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936076923.0774, "lat": 0.002, "lng": 0.0018993210126354602, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936092307.6929, "lat": 0.002, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936107692.3083, "lat": 0.002, "lng": 0.002179864202527092, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936123076.9238, "lat": 0.002, "lng": 0.002359728405054184, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936138461.5393, "lat": 0.002, "lng": 0.0025395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2056192]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936153846.1548, "lat": 0.002, "lng": 0.0027194568101083683, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936169230.7703, "lat": 0.002, "lng": 0.0028993210126354602, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936184615.3857, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "walking past a side street's end counts the avenue alone",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015384.6155, "lat": 0.001179864202527092, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030769.231, "lat": 0.0013597284050541841, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936046153.8464, "lat": 0.0015395926075812763, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2048000]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936061538.462, "lat": 0.0017194568101083683, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936076923.0774, "lat": 0.0018993210126354602, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936092307.6929, "lat": 0.002, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936107692.3083, "lat": 0.002179864202527092, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936123076.9238, "lat": 0.002359728405054184, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936138461.5393, "lat": 0.0025395926075812763, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2050048]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936153846.1548, "lat": 0.0027194568101083683, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936169230.7703, "lat": 0.0028993210126354602, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936184615.3857, "lat": 0.003, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936200000.0012, "lat": 0.003179864202527092, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936215384.6167, "lat": 0.003359728405054184, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936230769.2322, "lat": 0.0035395926075812763, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2052096]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936246153.8477, "lat": 0.0037194568101083683, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936261538.4631, "lat": 0.0038993210126354602, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936276923.0786, "lat": 0.004, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "a third of a block back and forth",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.002, "lng": 0.001066, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.002, "lng": 0.001132, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936090000, "lat": 0.002, "lng": 0.001198, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.002, "lng": 0.001264, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936150000, "lat": 0.002, "lng": 0.00133, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.002, "lng": 0.001264, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936210000, "lat": 0.002, "lng": 0.001198, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.002, "lng": 0.001132, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936270000, "lat": 0.002, "lng": 0.001066, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936300000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "over half a block back and forth",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.002, "lng": 0.00111, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.002, "lng": 0.0012200000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936090000, "lat": 0.002, "lng": 0.00133, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936150000, "lat": 0.002, "lng": 0.0015500000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2054144]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936210000, "lat": 0.002, "lng": 0.00133, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.002, "lng": 0.00122, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936270000, "lat": 0.002, "lng": 0.00111, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936300000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "most of a block back and forth",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.002, "lng": 0.00118, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.002, "lng": 0.00136, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936090000, "lat": 0.002, "lng": 0.0015400000000000001, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2054144]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.002, "lng": 0.0017200000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936150000, "lat": 0.002, "lng": 0.0019000000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.002, "lng": 0.0017200000000000002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936210000, "lat": 0.002, "lng": 0.0015400000000000001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.002, "lng": 0.0013599999999999999, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936270000, "lat": 0.002, "lng": 0.00118, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936300000, "lat": 0.002, "lng": 0.001, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "a short block counts with fixes every 20 m",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015384.6155, "lat": 0.002, "lng": 0.002179864202527092, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030769.231, "lat": 0.002, "lng": 0.002359728405054184, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936046153.8464, "lat": 0.002, "lng": 0.0025395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2056192]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936061538.462, "lat": 0.002, "lng": 0.0027194568101083683, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936076923.0774, "lat": 0.002, "lng": 0.0028993210126354602, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936092307.6929, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936107692.3083, "lat": 0.002, "lng": 0.003179864202527092, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2058240]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936123076.9238, "lat": 0.002, "lng": 0.0033, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936138461.5393, "lat": 0.002, "lng": 0.003479864202527092, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936153846.1548, "lat": 0.002, "lng": 0.003659728405054184, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936169230.7703, "lat": 0.002, "lng": 0.0038395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2060288]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936184615.3857, "lat": 0.002, "lng": 0.004019456810108368, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936200000.0012, "lat": 0.002, "lng": 0.00419932101263546, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936215384.6167, "lat": 0.002, "lng": 0.0043, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "a short block counts with fixes every 30 m",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936023076.923, "lat": 0.002, "lng": 0.002269796303790638, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936046153.8462, "lat": 0.002, "lng": 0.0025395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2056192]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936069230.7693, "lat": 0.002, "lng": 0.002809388911371914, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936092307.6924, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936115384.6155, "lat": 0.002, "lng": 0.003269796303790638, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2058240]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936138461.5386, "lat": 0.002, "lng": 0.0033, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936161538.4617, "lat": 0.002, "lng": 0.003569796303790638, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936184615.3848, "lat": 0.002, "lng": 0.0038395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2060288]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936207692.3079, "lat": 0.002, "lng": 0.004109388911371914, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936230769.231, "lat": 0.002, "lng": 0.0043, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "a stub walked end to end counts",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.002, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936003846.1538, "lat": 0.002, "lng": 0.002044966050631773, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936007692.3076, "lat": 0.002, "lng": 0.0020899321012635462, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936011538.4614, "lat": 0.002, "lng": 0.002134898151895319, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015384.6152, "lat": 0.002, "lng": 0.002179864202527092, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936019230.769, "lat": 0.002, "lng": 0.002224830253158865, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936023076.9229, "lat": 0.002, "lng": 0.002269796303790638, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936026923.0767, "lat": 0.002, "lng": 0.0023147623544224113, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030769.2305, "lat": 0.002, "lng": 0.002359728405054184, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936034615.3843, "lat": 0.002, "lng": 0.002404694455685957, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936038461.538, "lat": 0.002, "lng": 0.00244966050631773, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936042307.692, "lat": 0.002, "lng": 0.0024946265569495032, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936046153.8457, "lat": 0.002, "lng": 0.0025395926075812763, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2056192]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936049999.9995, "lat": 0.002, "lng": 0.002584558658213049, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936053846.1533, "lat": 0.002, "lng": 0.002629524708844822, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936057692.3071, "lat": 0.002, "lng": 0.002674490759476595, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936061538.461, "lat": 0.002, "lng": 0.0027194568101083683, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936065384.6147, "lat": 0.002, "lng": 0.0027644228607401414, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936069230.7686, "lat": 0.002, "lng": 0.002809388911371914, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936073076.9224, "lat": 0.002, "lng": 0.002854354962003687, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936076923.0762, "lat": 0.002, "lng": 0.0028993210126354602, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936080769.23, "lat": 0.002, "lng": 0.0029442870632672333, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936084615.3838, "lat": 0.002, "lng": 0.0029892531138990064, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936088461.5376, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936092307.6914, "lat": 0.002044966050631773, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936096153.8452, "lat": 0.0020899321012635462, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936099999.999, "lat": 0.002108, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2064384]
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "the short block walked back",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.0033, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936003846.1538, "lat": 0.002, "lng": 0.003255033949368227, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936007692.3076, "lat": 0.002, "lng": 0.003210067898736454, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936011538.4614, "lat": 0.002, "lng": 0.003165101848104681, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015384.6152, "lat": 0.002, "lng": 0.003120135797472908, "speed": 1.3 },
+          "gap": [],
+          "tracked": [2058240]
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936019230.769, "lat": 0.002, "lng": 0.003075169746841135, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936023076.9229, "lat": 0.002, "lng": 0.003030203696209362, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936026923.0767, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "jitter along a third of the cross street adds up to nothing",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936005000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936010000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936020000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936025000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936035000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936040000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936045000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936050000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936055000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936065000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936070000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936075000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936080000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936085000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936090000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936095000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936100000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936105000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936110000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936115000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936125000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936130000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936135000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936140000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936145000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936150000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936155000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936160000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936165000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936170000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936175000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936185000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936190000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936195000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936200000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936205000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936210000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936215000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936220000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936225000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936230000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936235000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936245000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936250000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936255000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936260000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936265000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936270000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936275000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936280000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936285000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936290000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936295000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936300000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936305000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936310000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936315000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936320000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936325000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936330000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936335000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936340000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936345000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936350000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936355000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936360000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936365000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936370000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936375000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936380000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936385000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936390000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936395000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936400000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936405000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936410000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936415000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936420000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936425000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936430000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936435000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936440000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936445000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936450000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936455000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936460000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936465000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936470000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936475000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936480000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936485000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936490000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936495000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936500000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936505000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936510000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936515000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936520000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936525000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936530000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936535000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936540000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936545000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936550000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936555000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936560000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936565000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936570000, "lat": 0.002, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936575000, "lat": 0.00202, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936580000, "lat": 0.00204, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936585000, "lat": 0.002, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936590000, "lat": 0.00202, "lng": 0.00144, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936595000, "lat": 0.00204, "lng": 0.00126, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "grid",
+      "name": "waiting at a corner, wandering up the stub and back",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936005000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936010000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936015000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936020000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936025000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936030000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936035000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936040000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936045000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936050000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936055000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936060000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936065000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936070000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936075000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936080000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936085000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936090000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936095000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936100000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936105000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936110000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936115000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936120000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936125000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936130000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936135000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936140000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936145000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936150000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936155000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936160000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936165000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936170000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936175000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936180000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936185000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936190000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936195000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936200000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936205000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936210000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936215000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936220000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936225000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936230000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936235000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936240000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936245000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936250000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936255000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936260000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936265000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936270000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936275000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936280000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936285000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936290000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936295000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936300000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936305000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936310000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936315000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936320000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936325000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936330000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936335000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936340000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936345000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936350000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936355000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936360000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936365000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936370000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936375000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936380000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936385000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936390000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936395000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936400000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936405000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936410000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936415000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936420000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936425000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936430000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936435000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936440000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936445000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936450000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936455000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936460000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936465000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936470000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936475000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936480000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936485000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936490000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936495000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936500000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936505000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936510000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936515000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936520000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936525000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936530000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936535000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936540000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936545000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936550000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936555000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936560000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936565000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936570000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936575000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936580000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936585000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936590000, "lat": 0.002, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936595000, "lat": 0.002081, "lng": 0.003, "speed": 1.3 },
+          "gap": [],
+          "tracked": []
+        }
+      ]
+    },
+    {
+      "graph": "bridged",
+      "name": "the gap runs from the last fix sharp enough to place",
+      "steps": [
+        {
+          "filled": [],
+          "fix": { "accuracy": 8, "at": 1791936000000, "lat": 0.001, "lng": 0.002, "speed": null },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [],
+          "fix": { "accuracy": 45, "at": 1791936100000, "lat": 0.001, "lng": 0.006, "speed": null },
+          "gap": [],
+          "tracked": []
+        },
+        {
+          "filled": [2050048],
+          "fix": { "accuracy": 8, "at": 1791936400000, "lat": 0.001, "lng": 0.006, "speed": null },
+          "gap": [2050048],
+          "tracked": []
+        }
+      ]
+    }
+  ]
+}

@@ -2,23 +2,20 @@
 
 import { describe, expect, test } from "bun:test";
 import {
-  clearEdgePathCache,
   decodeGraph,
   edgeDurableKey,
   edgeKind,
   FORMAT_VERSION,
   isTransitEdge,
-  isTunnel,
-  laneOf,
-  markMidRoadwayNodes,
   NO_SOURCE_ID,
+  type RoutingGraph,
   routeOf,
-  TUNNEL_FLAG,
 } from "./graph";
 import {
   encodeGraph,
   type GraphSection,
   NAME_NONE,
+  TUNNEL_FLAG,
 } from "./graph-bytes.fixture";
 import { buildSnapIndex, snapCandidates } from "./snap";
 
@@ -152,6 +149,13 @@ function graphBytes(
 
 const identity = { hash: "0", keyHash: "0" };
 
+const isTunnel = (graph: RoutingGraph, edge: number): boolean =>
+  (graph.edgeFlags[edge] & TUNNEL_FLAG) !== 0;
+
+// -1 off a board edge.
+const laneOf = (graph: RoutingGraph, edge: number): number =>
+  graph.transitLaneOf.get(edge) ?? -1;
+
 describe("the v13 graph decoder", () => {
   const graph = decodeGraph(graphBytes(true), identity);
 
@@ -259,7 +263,6 @@ describe("the v13 graph decoder", () => {
   });
 
   test("never snaps a walker onto a platform", () => {
-    clearEdgePathCache(); // the polyline cache keys on the edge id alone, across graphs
     const index = buildSnapIndex(graph);
     // Station A shares its point with a platform node; only pavement is indexed.
     const snaps = snapCandidates(graph, index, {
@@ -268,16 +271,6 @@ describe("the v13 graph decoder", () => {
     });
     expect(snaps.length).toBeGreaterThan(0);
     expect(snaps.map((snap) => snap.edge)).toEqual([0]);
-  });
-
-  test("a station on a traffic island does not pave it", () => {
-    // A crossing chained through an island (nodes 0-1-2), with a station node 3 hung off the island.
-    const csr = Uint32Array.from([0, 1, 4, 5, 6]);
-    const adjacency = Uint32Array.from([0, 0, 1, 2, 1, 2]);
-    const kinds = Uint8Array.from([1, 1, 5]); // crossing, crossing, access
-    expect([...markMidRoadwayNodes(4, csr, adjacency, kinds)]).toEqual([
-      1, 1, 1, 0,
-    ]);
   });
 
   test("names an edge durably, which is what places the sheds", () => {

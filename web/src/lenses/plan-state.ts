@@ -1,7 +1,7 @@
 import type { Plan } from "../routing/alternatives";
-import type { RouteClock } from "../routing/contexts";
 import type { RouteWeights } from "../routing/cost";
 import type { RoutingGraph } from "../routing/graph";
+import type { RouteClock } from "../routing/route-time";
 import type { RouteResult } from "../routing/search";
 import type { Lens } from "./lenses";
 

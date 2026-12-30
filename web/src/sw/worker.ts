@@ -15,6 +15,7 @@ import {
   writeConfig,
 } from "./ledger";
 import {
+  anyFeedCopy,
   chunked,
   dropsMost,
   type Filed,
@@ -392,7 +393,9 @@ async function serveFeed(
 ): Promise<Response> {
   const asked = await fetch(event.request).catch(() => null);
   if (asked?.ok) {
-    event.waitUntil(store("routing", event.request.url, asked.clone()));
+    event.waitUntil(
+      store("routing", event.request.url, asked.clone()).then(pruneFeeds),
+    );
     return asked;
   }
   const pointer = await cache.match(`${DATA_ROOT}${POINTER_PATH}`);
@@ -411,9 +414,19 @@ async function serveFeed(
     }
     const fetched = await fetch(url).catch(() => null);
     if (fetched?.ok) {
-      event.waitUntil(store("routing", url, fetched.clone()));
+      event.waitUntil(store("routing", url, fetched.clone()).then(pruneFeeds));
       return fetched;
     }
+  }
+  // An older copy of the file, kept until a newer one is stored, beats none.
+  const older = anyFeedCopy(
+    (await cache.keys()).map(({ url }) => url),
+    DATA_ROOT,
+    path,
+  );
+  const kept = older === undefined ? undefined : await cache.match(older);
+  if (kept) {
+    return kept;
   }
   if (asked === null) {
     throw new Error(`${path}: no network and no stored version`);
@@ -452,18 +465,28 @@ function checkGone(path: string, hash: string): Promise<void> {
   return pending;
 }
 
-// A changed pointer orphans the feed copies it stopped naming, so they go as it is stored.
+// A changed pointer orphans the feed copies it stopped naming, so they go as their successors are stored.
 async function storePointer(url: string, response: Response): Promise<void> {
   const cache = await caches.open(STORES.routing);
   const before = await (await cache.match(url))?.text().catch(() => null);
   const body = await response.clone().text();
   await store("routing", url, response);
-  if (before === body) {
+  if (before !== body) {
+    await pruneFeeds();
+  }
+}
+
+// Drops each feed copy the stored pointer no longer names once one it names of that file is stored.
+async function pruneFeeds(): Promise<void> {
+  const cache = await caches.open(STORES.routing);
+  const pointer = await cache.match(`${DATA_ROOT}${POINTER_PATH}`);
+  if (!pointer) {
     return;
   }
   const pointed = new Set(
     Object.values(
-      (JSON.parse(body) as { feeds?: Record<string, string> }).feeds ?? {},
+      ((await pointer.json()) as { feeds?: Record<string, string> }).feeds ??
+        {},
     ),
   );
   const urls = (await cache.keys()).map(({ url: key }) => key);

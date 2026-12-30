@@ -1,5 +1,5 @@
-// The wind's tail, shared by the map's shader (src/tiles/pollen.ts) and the router
-// (src/routing/pollen-wind.ts), so what a route is charged is what the map draws.
+// The wind's tail the map's shader draws (src/tiles/pollen.ts); the router's copy in
+// crates/core/src/pollen_wind.rs must match, so what a route is charged is what the map draws.
 
 /** Distance of each tap upwind, in meters. */
 export const TAP_METERS: readonly number[] = [

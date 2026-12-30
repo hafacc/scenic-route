@@ -1,0 +1,1825 @@
+{
+  "carriesState": [
+    { "carries": false, "hash": "#at=40.7,-73.9,14&layers=canopy&city=nyc" },
+    { "carries": false, "hash": "#about" },
+    { "carries": true, "hash": "#tree=0.5" },
+    { "carries": true, "hash": "#lens=quiet&about" }
+  ],
+  "decode": {
+    "lenses": [
+      {
+        "hash": "",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#to=40.75,-73.98&time=14&date=2026-12-21",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.75, "lng": -73.98 },
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=rain&sun=sun",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "rain",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "sun" }
+        }
+      },
+      {
+        "hash": "#ferries=0",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": false, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#from=40.7,-74&to=40.75,-73.98&tree=0.9&shade=-1&crossings=1",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.75, "lng": -73.98 },
+          "lens": "naturalist",
+          "pin": null,
+          "start": { "lat": 40.7, "lng": -74 },
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=cartographer&sun=moonlight&hills=lots&alt=third",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#alt=",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#to=40.785091,-73.968285&lens=naturalist&alt=2&sun=neutral&hills=any&ferries=1",
+        "state": {
+          "alt": 2,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=naturalist",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=rain",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "rain",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=historic",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "historic",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=streetlife",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "streetlife",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=pollen",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "pollen",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#to=40.75,-73.98",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.75, "lng": -73.98 },
+          "lens": "streetlife",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": false, "hills": "none", "sun": "shade" }
+        },
+        "stored": true
+      },
+      {
+        "hash": "#to=40.785091,-73.968285&lens=naturalist&alt=2&sun=neutral&hills=any&ferries=1",
+        "state": {
+          "alt": 2,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        },
+        "stored": true
+      }
+    ],
+    "route": [
+      {
+        "hash": "",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#pin=40.741895,-73.989308",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#shade=-0.5",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": -0.5,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=40.712776,-74.005973&tree=0.12",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.712776, "lng": -74.005973 },
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.12
+          }
+        }
+      },
+      {
+        "hash": "#to=nowhere&tree=lots&time=x",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#tree=9&shade=-4",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": -1,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 1
+          }
+        }
+      },
+      {
+        "hash": "#crossings=0",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": true,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#crossings=1",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": true,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#at=40.7,-74,15",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#ferries=0",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": false,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#sheds=0",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": false,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#bridge=0.75",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.75,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=,",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=,-73.9",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=40.7,",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to= , ",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#from=,&pin=,",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=abc,def",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=91,0",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=0,181",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=0,0",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 0, "lng": 0 },
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#tree=",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#time=abc",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#time=",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#time=9.5",
+        "state": {
+          "customDay": null,
+          "customHour": 9.5,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#time=30",
+        "state": {
+          "customDay": null,
+          "customHour": 24,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#date=2026-13-45",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#date=2026-02-30",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#date=2027-02-29",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#date=2028-02-29",
+        "state": {
+          "customDay": "2028-02-29",
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#date=tomorrow",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#from=40.7,-74&to=40.75,-73.98&tree=0.9&shade=-1&crossings=1",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.75, "lng": -73.98 },
+          "pin": null,
+          "start": { "lat": 40.7, "lng": -74 },
+          "weights": {
+            "allowCrossings": true,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": -1,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.9
+          }
+        }
+      },
+      {
+        "hash": "#ninth=0.5&art=0.9",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.9,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.25
+          }
+        },
+        "stored": true
+      },
+      {
+        "hash": "#to=40.75,-73.98",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.75, "lng": -73.98 },
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.25
+          }
+        },
+        "stored": true
+      }
+    ],
+    "view": [
+      {
+        "hash": "#tree=0.5",
+        "state": { "camera": null, "city": null, "overlays": null, "pollenOff": null }
+      },
+      {
+        "hash": "#at=40.7128,-74.006,15.5&layers=shade&city=nyc",
+        "state": {
+          "camera": {
+            "center": { "lat": 40.7128, "lng": -74.006 },
+            "zoom": 15.5
+          },
+          "city": "nyc",
+          "overlays": ["shade"],
+          "pollenOff": null
+        }
+      },
+      {
+        "hash": "#at=40.7128,-74.006,15.5&layers&city=nyc",
+        "state": {
+          "camera": {
+            "center": { "lat": 40.7128, "lng": -74.006 },
+            "zoom": 15.5
+          },
+          "city": "nyc",
+          "overlays": [],
+          "pollenOff": null
+        }
+      },
+      {
+        "hash": "#at=40.7128,-74.006,15.5&layers=pollen&city=nyc&pollen-off=Quercus,unnamed",
+        "state": {
+          "camera": {
+            "center": { "lat": 40.7128, "lng": -74.006 },
+            "zoom": 15.5
+          },
+          "city": "nyc",
+          "overlays": ["pollen"],
+          "pollenOff": ["Quercus", "unnamed"]
+        }
+      },
+      {
+        "hash": "#at=,,14",
+        "state": { "camera": null, "city": null, "overlays": null, "pollenOff": null }
+      },
+      {
+        "hash": "#at=40.7,-73.9,",
+        "state": { "camera": null, "city": null, "overlays": null, "pollenOff": null }
+      }
+    ]
+  },
+  "defaults": {
+    "lenses": {
+      "alt": null,
+      "customDay": null,
+      "customHour": null,
+      "dest": null,
+      "lens": "naturalist",
+      "pin": null,
+      "start": null,
+      "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+    },
+    "route": {
+      "customDay": null,
+      "customHour": null,
+      "dest": null,
+      "pin": null,
+      "start": null,
+      "weights": {
+        "allowCrossings": false,
+        "allowFerries": true,
+        "allowSheds": true,
+        "allowTransit": true,
+        "art": 0.1,
+        "bridge": 0.1,
+        "commercial": 0.1,
+        "familiar": 0,
+        "ferry": 0.1,
+        "highway": 0.45,
+        "hill": 0,
+        "historic": 0.1,
+        "industrial": 1,
+        "landmark": 0.1,
+        "pollen": 0,
+        "shade": 0,
+        "shelter": 0,
+        "transit": 3,
+        "tree": 0.8
+      }
+    }
+  },
+  "encode": {
+    "lenses": [
+      {
+        "hash": "",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "",
+        "state": {
+          "alt": null,
+          "customDay": "2026-12-21",
+          "customHour": 14.25,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=rain&sun=sun",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "rain",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "sun" }
+        }
+      },
+      {
+        "hash": "#ferries=0",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": false, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#to=40.785091,-73.968285&lens=naturalist&alt=2&sun=neutral&hills=any&ferries=1",
+        "state": {
+          "alt": 2,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#from=40.712776,-74.005974&to=40.785091,-73.968285&pin=40.741895,-73.989308&lens=historic&alt=2&sun=shade&hills=some&ferries=0",
+        "state": {
+          "alt": 2,
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "lens": "historic",
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": { "lat": 40.712776, "lng": -74.005974 },
+          "toggles": { "familiar": "neutral", "ferries": false, "hills": "some", "sun": "shade" }
+        }
+      },
+      {
+        "hash": "",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "naturalist",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=rain",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "rain",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=historic",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "historic",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=streetlife",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "streetlife",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      },
+      {
+        "hash": "#lens=pollen",
+        "state": {
+          "alt": null,
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "lens": "pollen",
+          "pin": null,
+          "start": null,
+          "toggles": { "familiar": "neutral", "ferries": true, "hills": "any", "sun": "neutral" }
+        }
+      }
+    ],
+    "route": [
+      {
+        "hash": "",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#pin=40.741895,-73.989308",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#shade=-0.5",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": -0.5,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#to=40.712776,-74.005973&tree=0.12",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": { "lat": 40.7127763456, "lng": -74.0059731111 },
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.1,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.123456
+          }
+        }
+      },
+      {
+        "hash": "#bridge=0.75",
+        "state": {
+          "customDay": null,
+          "customHour": null,
+          "dest": null,
+          "pin": null,
+          "start": null,
+          "weights": {
+            "allowCrossings": false,
+            "allowFerries": true,
+            "allowSheds": true,
+            "allowTransit": true,
+            "art": 0.1,
+            "bridge": 0.75,
+            "commercial": 0.1,
+            "familiar": 0,
+            "ferry": 0.1,
+            "highway": 0.45,
+            "hill": 0,
+            "historic": 0.1,
+            "industrial": 1,
+            "landmark": 0.1,
+            "pollen": 0,
+            "shade": 0,
+            "shelter": 0,
+            "transit": 3,
+            "tree": 0.8
+          }
+        }
+      },
+      {
+        "hash": "#from=40.712776,-74.005974&to=40.785091,-73.968285&pin=40.741895,-73.989308&tree=0.42&ferry=0.9&landmark=0.75&art=0.3&highway=0.05&hill=0.4&commercial=0.6&industrial=0.35&historic=0.55&bridge=0.65&shade=-0.85&shelter=0.25&transit=1.5&ferries=0&sheds=0&crossings=1&time=14.25&date=2026-12-21",
+        "state": {
+          "customDay": "2026-12-21",
+          "customHour": 14.25,
+          "dest": { "lat": 40.785091, "lng": -73.968285 },
+          "pin": { "lat": 40.741895, "lng": -73.989308 },
+          "start": { "lat": 40.712776, "lng": -74.005974 },
+          "weights": {
+            "allowCrossings": true,
+            "allowFerries": false,
+            "allowSheds": false,
+            "allowTransit": true,
+            "art": 0.3,
+            "bridge": 0.65,
+            "commercial": 0.6,
+            "familiar": 0,
+            "ferry": 0.9,
+            "highway": 0.05,
+            "hill": 0.4,
+            "historic": 0.55,
+            "industrial": 0.35,
+            "landmark": 0.75,
+            "pollen": 0,
+            "shade": -0.85,
+            "shelter": 0.25,
+            "transit": 1.5,
+            "tree": 0.42
+          }
+        }
+      }
+    ],
+    "view": [
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#at=40.7128,-74.006,15.5&layers=shade&city=nyc",
+        "overlays": ["shade"],
+        "pollenOff": []
+      },
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#at=40.7128,-74.006,15.5&layers&city=nyc",
+        "overlays": [],
+        "pollenOff": []
+      },
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#at=40.7128,-74.006,15.5&layers=pollen&city=nyc&pollen-off=Quercus,unnamed",
+        "overlays": ["pollen"],
+        "pollenOff": ["unnamed", "Quercus"]
+      },
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#at=40.7128,-74.006,15.5&layers=pollen&city=nyc&pollen-off",
+        "overlays": ["pollen"],
+        "pollenOff": []
+      },
+      {
+        "camera": {
+          "center": { "lat": 40.7128, "lng": -74.006 },
+          "zoom": 15.5
+        },
+        "city": "nyc",
+        "hash": "#at=40.7128,-74.006,15.5&layers=shade&city=nyc",
+        "overlays": ["shade"],
+        "pollenOff": ["Quercus"]
+      },
+      {
+        "camera": {
+          "center": { "lat": 37.7749123456, "lng": -122.4194 },
+          "zoom": 12.345
+        },
+        "city": "sf",
+        "hash": "#at=37.774912,-122.4194,12.35&layers=canopy,elevation&city=sf",
+        "overlays": ["canopy", "elevation"],
+        "pollenOff": []
+      }
+    ]
+  },
+  "stored": {
+    "lenses": {
+      "alt": null,
+      "customDay": null,
+      "customHour": null,
+      "dest": null,
+      "lens": "streetlife",
+      "pin": null,
+      "start": null,
+      "toggles": { "familiar": "neutral", "ferries": false, "hills": "none", "sun": "shade" }
+    },
+    "route": {
+      "customDay": null,
+      "customHour": null,
+      "dest": null,
+      "pin": null,
+      "start": null,
+      "weights": {
+        "allowCrossings": false,
+        "allowFerries": true,
+        "allowSheds": true,
+        "allowTransit": true,
+        "art": 0.1,
+        "bridge": 0.1,
+        "commercial": 0.1,
+        "familiar": 0,
+        "ferry": 0.1,
+        "highway": 0.45,
+        "hill": 0,
+        "historic": 0.1,
+        "industrial": 1,
+        "landmark": 0.1,
+        "pollen": 0,
+        "shade": 0,
+        "shelter": 0,
+        "transit": 3,
+        "tree": 0.25
+      }
+    }
+  }
+}

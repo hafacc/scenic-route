@@ -1,9 +1,8 @@
 <script lang="ts">
 import {
   MdDirectionsBoat,
-  MdDirectionsWalk,
   MdExplore,
-  MdOutlineDirectionsWalk,
+  MdHistory,
   MdOutlineTerrain,
   MdTerrain,
   MdWbShade,
@@ -68,19 +67,19 @@ const FERRY_FACES: Readonly<Record<"on" | "off", ToggleFace>> = {
 
 const FAMILIAR_FACES: Readonly<Record<Toggles["familiar"], ToggleFace>> = {
   familiar: {
-    icon: MdDirectionsWalk,
+    icon: MdHistory,
     tint: "text-indigo-600 dark:text-indigo-400",
-    label: "Prefer streets you've walked",
+    label: "Prefer streets in your history",
   },
   new: {
     icon: MdExplore,
     tint: "text-indigo-600 dark:text-indigo-400",
-    label: "Prefer streets you haven't walked",
+    label: "Prefer streets not in your history",
   },
   neutral: {
-    icon: MdOutlineDirectionsWalk,
+    icon: MdHistory,
     tint: GRAY,
-    label: "Walked streets ignored",
+    label: "History ignored",
   },
 };
 

@@ -1602,8 +1602,8 @@ ferries and tunnels are 0. It fails if more than 0.1% of straight walking edges 
 off by over 2%; shaped edges are only logged, since a sidewalk's stored geometry is its street's line
 and about 4% of NYC's differ from the baked length (the client's decoder rebuilds the same). The
 pass writes plain `.bin`; `scripts/gzip-pollen-edges.ts` gzips them, and `build-tiles:pollen`,
-`dev` and `data-units` run it. Its stamp folds the `pollen-field` and `graph` stamps. The client
-(`src/routing/pollen.ts`) fetches only the slots in flower and switched on, sums them with the
+`dev` and `data-units` run it. Its stamp folds the `pollen-field` and `graph` stamps. The router
+(`crates/core/src/pollen.rs`) fetches only the slots in flower and switched on, sums them with the
 map's formula and charges `1 + w · min(1, total / 0.5)` per meter.
 
 ### Building one pass: `--only` and `--force`
@@ -2735,7 +2735,7 @@ figure into the routing graph. This is the timetable itself, kept out of the gra
 refreshed without one. Baking it in would mean rebuilding `public/routing/<id>.bin`, which is the
 graph pass — 28 minutes for New York from cold, and a deploy only reruns it at all when that city's
 graph stamp fails. `scripts/ferry-schedule.ts` writes it,
-`src/routing/ferry-schedule.ts` reads it, and the router falls back to the baked figure whenever it
+`crates/core/src/ferry.rs` reads it, and the router falls back to the baked figure whenever it
 is missing.
 
 **In the Bay Area that fallback is not a graceful degradation, it is a wrong answer.** New York's
@@ -2808,8 +2808,8 @@ Then the sections back to back, each 4-byte aligned, their offsets implicit from
 5. **Name table**: `u32 count`, then (count+1) × `u32` byte offsets into the following UTF-8 blob —
    the GRPH name-table layout, so a name is an O(1) read. Stop names and route names share it.
 
-The client resolves a record against a departure instant in `resolveTimetable`: the services running
-on each of the **three** days around it, then per ferry edge the sailings out of each of its two
+The router resolves a record against a departure instant (`crates/core/src/ferry.rs`): the services
+running on each of the **three** days around it, then per ferry edge the sailings out of each of its two
 terminals, merged across routes and shifted into seconds from midnight of the routed day. Three days
 because a walk beginning near midnight catches a boat on the next service day, and because GTFS
 writes an after-midnight sailing as the previous day's 25:10.
@@ -2818,7 +2818,7 @@ writes an after-midnight sailing as the previous day's 25:10.
 
 The ferry timetable's twin, for the same reason and in the same shape: `TRNS` above is baked into the
 routing graph, nothing in the daily path can rebuild that graph, so the timetable that moves lives on
-its own. `scripts/transit-schedule.ts` writes it, `src/routing/transit-schedule.ts` reads it, and the
+its own. `scripts/transit-schedule.ts` writes it, `crates/core/src/transit.rs` reads it, and the
 two files per city — `<city>.bin` in effect now, `<city>-past.bin` every superseded record with the
 day range it ran for — are published by the code both timetables share (`scripts/schedule-record.ts`),
 so an unchanged feed rewrites identical bytes and the daily job's "nothing to commit" path fires.
@@ -2883,9 +2883,9 @@ Then the sections back to back, each 4-byte aligned, their offsets implicit from
    here so a client can turn a first-stop departure into a departure at the stop the walker is
    standing at without reading the graph.
 
-The client resolves a record against a departure instant in `resolveTimetable`: the services running
-on each of the **three** days around it (`src/routing/schedule-days.ts`, shared with the ferry
-reader), then per lane the bands of those days as seconds from midnight of the routed day. Three days
+The router resolves a record against a departure instant (`crates/core/src/transit.rs`): the
+services running on each of the **three** days around it (`crates/core/src/schedule.rs`, shared with
+the ferry reader), then per lane the bands of those days as seconds from midnight of the routed day. Three days
 because a walk beginning near midnight catches a train on the next service day, and because GTFS
 writes an after-midnight departure as the previous day's 25:10. `board(laneId, stopIndex, elapsed)`
 then answers with the first departure at that stop at or after `elapsed`, or null once the last train
@@ -3856,7 +3856,7 @@ entry, so the two cannot disagree about padding.
 | 0 | node longitudes, quantized | i32 | N |
 | 1 | node latitudes, quantized | i32 | N |
 | 2 | node components | u16 | N |
-| 3 | **node mid-roadway**: 1 where every WALKING edge on the node is a crossing — a traffic island, where a walker is part way through one crossing rather than at the start of another. Baked here rather than derived because it is a pass over the whole adjacency; the client keeps `markMidRoadwayNodes` as the rule it is checked against | u8 | N |
+| 3 | **node mid-roadway**: 1 where every WALKING edge on the node is a crossing — a traffic island, where a walker is part way through one crossing rather than at the start of another. Baked here rather than derived because it is a pass over the whole adjacency; the test fixtures keep `markMidRoadwayNodes` (`src/routing/graph-bytes.fixture.ts`) as the rule | u8 | N |
 | 4 | CSR offsets — node n owns half-edges `[csr[n], csr[n+1])` | u32 | N+1 |
 | 5 | adjacency — each entry an **edge id** (the neighbor is the edge's other endpoint, one indirection) | u32 | 2E |
 | 6 | edge node a | u32 | E |
@@ -4569,7 +4569,7 @@ more than twice the deck's depth out, or are parallel at different offsets, the 
 across both edges instead: a chamfer at a hairpin, and the step across a change of depth. Its chains
 join only spans that end exactly on a node, as they always did, so the shadows are unchanged.
 
-`computeEdgeSheds` (`src/routing/sheds.ts`) turns the standing set into one per-edge byte on the same
+`shed_coverage` (`crates/core/src/sheds.rs`) turns the standing set into one per-edge byte on the same
 0-254 ceiling the graph's own attributes use — the share of the edge standing under a deck — which
 three cost terms read. A placement's confidence is not one of the inputs: it stays in the file as
 a diagnostic, but nothing in the client weights by it, because being unsure whether a deck is there is

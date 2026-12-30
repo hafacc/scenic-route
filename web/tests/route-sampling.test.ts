@@ -3,8 +3,11 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { startCore } from "../scripts/core-wasm";
 import { buildLandTest } from "../scripts/land-filter";
 import { DATA_DIR } from "../scripts/paths";
+import { cityById } from "../src/cities";
+import { CoreCity, localClock } from "../src/routing/core";
 import type { RouteWeights } from "../src/routing/cost";
 import { decodeGraph, type RoutingGraph } from "../src/routing/graph";
 import {
@@ -13,11 +16,12 @@ import {
   detourRatio,
   longestCrossingRun,
 } from "../src/routing/route-metrics";
-import { findRoute } from "../src/routing/search";
+import type { RouteResult } from "../src/routing/search";
 import {
   buildSnapIndex,
   haversineMeters,
   SNAP_RADIUS_METERS,
+  type Snap,
   type SnapIndex,
   snapPair,
 } from "../src/routing/snap";
@@ -190,7 +194,7 @@ function measureBorough(
   lots: readonly Coord[],
   graph: RoutingGraph,
   index: SnapIndex,
-  weights: RouteWeights,
+  search: (start: Snap, dest: Snap) => RouteResult | null,
   count: number,
   seed: number,
 ): BoroughResult {
@@ -242,7 +246,7 @@ function measureBorough(
       pair.start.distanceMeters,
       pair.dest.distanceMeters,
     );
-    const route = findRoute(graph, pair.start, pair.dest, weights);
+    const route = search(pair.start, pair.dest);
     if (route === null) {
       result.failures.push({ reason: "no route", origin, dest });
       continue;
@@ -340,13 +344,27 @@ const WEIGHTS: RouteWeights = {
   allowTransit: false,
 };
 
+// Reads no files, so the router prices the graph's own bytes alone, with no sun, pollen or sheds.
+const nyc = cityById("nyc");
+if (!nyc) {
+  throw new Error("no nyc in cities.json");
+}
+await startCore();
+const core = new CoreCity(
+  nyc,
+  graphBytes,
+  { hash: "", keyHash: "" },
+  async () => null,
+);
+core.prepare(localClock(Date.now(), nyc.timeZone), WEIGHTS);
+
 const measured = [...lotsByBorough].map(([borough, lots], index) =>
   measureBorough(
     borough,
     lots,
     graph,
     snapIndex,
-    WEIGHTS,
+    (start, dest) => core.search(start, dest, WEIGHTS),
     TRIPS_PER_BOROUGH,
     0x5ca1ab1e + index,
   ),

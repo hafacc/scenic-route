@@ -1,0 +1,56 @@
+{
+  "overlays": [
+    {
+      "id": "commercial",
+      "label": "Commercial",
+      "swatch": { "dark": "#c28bdb", "light": "#8e3eae" }
+    },
+    {
+      "id": "historic",
+      "label": "Historic",
+      "swatch": { "dark": "#d98f75", "light": "#9c3a11" }
+    },
+    {
+      "id": "legacy",
+      "label": "Businesses",
+      "swatch": { "dark": "#e5a2b0", "light": "#c46e83" }
+    },
+    {
+      "id": "landmarks",
+      "label": "Landmarks",
+      "swatch": { "dark": "#d7b16d", "light": "#bd8c1d" }
+    },
+    {
+      "id": "art",
+      "label": "Public art",
+      "swatch": { "dark": "#92b8fd", "light": "#2552aa" }
+    },
+    {
+      "id": "ferries",
+      "label": "Ferry routes",
+      "swatch": { "dark": "#60a5fa", "light": "#2563eb" }
+    },
+    {
+      "id": "subway",
+      "label": { "nyc": "Subway", "sf": "Muni & BART", "stl": "MetroLink" },
+      "swatch": { "dark": "#4d94ff", "light": "#0062cf" }
+    },
+    {
+      "id": "treecover",
+      "label": "Tree cover",
+      "swatch": { "dark": "#a9c7b0", "light": "#56705c" }
+    },
+    {
+      "id": "scaffolding",
+      "label": "Scaffolding",
+      "swatch": { "dark": "#fb923c", "light": "#ea580c" }
+    },
+    {
+      "id": "walks",
+      "label": "History",
+      "swatch": { "dark": "#818cf8", "light": "#4f46e5" }
+    },
+    { "id": "genus", "label": "Genus canopy", "swatch": null },
+    { "id": "pollen", "label": "Tree pollen", "swatch": null }
+  ]
+}

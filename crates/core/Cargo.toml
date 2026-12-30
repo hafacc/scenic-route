@@ -1,0 +1,25 @@
+[package]
+name = "scenic-core"
+version = "0.1.0"
+description = "The scenic-route router and file formats, shared by the native apps and (later) the web"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the pollen rows ship gzipped; the pure-Rust backend keeps the wasm build free of C
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+# The platform's exp, sin and the rest differ in the last bit (Apple's from WebAssembly's), which
+# moves pins and routes; one implementation makes every build route alike (directions excepted).
+libm = "0.2.16"
+serde = { version = "1.0", features = ["derive"] }
+# exact float parsing, as JSON.parse reads a number
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+sha2 = "0.11.0"
+# the pollen-field tiles are lossless, so libwebp decodes them as the TS fixture writer's dwebp did
+webp = { version = "0.3", default-features = false }

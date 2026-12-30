@@ -7,7 +7,7 @@ export interface FixtureShed {
   spans: { edge: number; t0: number; t1: number }[];
 }
 
-export interface FixtureCoverage {
+interface FixtureCoverage {
   day: number;
   edges: [number, number][];
 }

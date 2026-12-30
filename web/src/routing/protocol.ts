@@ -2,11 +2,11 @@
 
 import type { Wind } from "../pollen/wind";
 import type { Plan } from "./alternatives";
-import type { RouteClock } from "./contexts";
 import type { RouteWeights } from "./cost";
 import type { FamiliarField } from "./familiar";
 import type { GraphIdentity } from "./graph";
 import type { WindStats } from "./pollen-wind";
+import type { RouteClock } from "./route-time";
 import type { RouteResult, RouteStep } from "./search";
 import type { Snap } from "./snap";
 import type { WaypointPlan } from "./waypoints";
@@ -69,6 +69,8 @@ export type RouterRequest =
 export type RouterResponse =
   // Answered because a decode can fail for want of memory on a phone.
   | { type: "loaded"; id: number }
+  // The core trapped and was restarted without its city, which the next request must load again.
+  | { type: "lost" }
   | {
       type: "result";
       id: number;

@@ -2,7 +2,7 @@
 
 import type { RouteWeights } from "./cost";
 import type { RoutingGraph } from "./graph";
-import { NO_GEOMETRY, TUNNEL_FLAG } from "./graph";
+import { NO_GEOMETRY } from "./graph";
 import { haversineMeters, type Snap } from "./snap";
 
 export const SCALE = 1e-6;
@@ -48,10 +48,9 @@ export interface EdgeSpec {
   ferry: boolean;
   cover: number; // 0..1, walking edges only
   durationSeconds: number; // ferry edges only
-  tunnel?: boolean; // walking edges only: sets the flags-byte tunnel bit the tiler writes
 }
 
-// Straight edges, so lengths match the coordinates the A* heuristic reads.
+// Straight edges, so lengths match the coordinates the snaps are placed by.
 export function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
   const nodeCount = nodes.length;
   const edgeCount = edges.length;
@@ -76,7 +75,6 @@ export function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
   const edgeGeomCount = new Uint16Array(edgeCount);
   const ferryEdges: number[] = [];
   const adjacency: number[][] = Array.from({ length: nodeCount }, () => []);
-  let hasTunnels = false;
   let maxCoverByte = 0;
   for (let edge = 0; edge < edgeCount; edge++) {
     const spec = edges[edge];
@@ -97,10 +95,6 @@ export function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
       const coverByte = Math.round(spec.cover * 255);
       edgeCover[edge] = coverByte;
       maxCoverByte = Math.max(maxCoverByte, coverByte);
-      if (spec.tunnel) {
-        edgeFlags[edge] = TUNNEL_FLAG;
-        hasTunnels = true;
-      }
     }
     adjacency[spec.a].push(edge);
     adjacency[spec.b].push(edge);
@@ -137,7 +131,7 @@ export function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
     edgeNameId,
     edgeKindSide,
     edgeFlags,
-    hasTunnels,
+    hasTunnels: false,
     maxCover: maxCoverByte / 255,
     edgeLandmark: new Uint8Array(edgeCount),
     edgeArt: new Uint8Array(edgeCount),
@@ -155,12 +149,8 @@ export function buildGraph(nodes: NodeSpec[], edges: EdgeSpec[]): RoutingGraph {
     maxIndustrial: 0,
     maxHistoric: 0,
     maxBridge: 0,
-    shade: null,
     edgeDurationSeconds,
     ferryEdges: Uint32Array.from(ferryEdges),
-    // An absent `transit` leaves the heuristic floor NaN, degenerating A* to Dijkstra.
-    ferries: null,
-    transit: null,
     minRideSecPerMeter: Number.POSITIVE_INFINITY,
     minAccessSecPerMeter: Number.POSITIVE_INFINITY,
     transitEdges: new Uint32Array(0),

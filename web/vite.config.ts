@@ -181,6 +181,7 @@ function exportType(path: string): string {
     ".png": "image/png",
     ".txt": "text/plain; charset=utf-8",
     ".xml": "application/xml",
+    ".wasm": "application/wasm",
   };
   return types[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream";
 }

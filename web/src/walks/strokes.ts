@@ -10,7 +10,7 @@ import {
   packStrokes,
 } from "../tiles/path-strokes";
 
-// Upper familiarity of each band: about one walk, two, and three or more (see `familiarity`).
+// Upper familiarity of each band: one walk over a month old, over two weeks, and newer (see `familiarity`).
 export const WALK_BANDS = [0.5, 0.7, 1] as const;
 /** Each band's line opacity, so strength reads as the one indigo getting stronger, as the heat does. */
 export const WALK_BAND_OPACITY = [0.4, 0.7, 1] as const;

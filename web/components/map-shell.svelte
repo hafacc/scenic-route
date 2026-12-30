@@ -49,17 +49,13 @@ import {
   setCustomHour,
   subscribeRouteTime,
 } from "../src/route-time/store";
-import {
-  followsRouteTime,
-  type RouteClock,
-  RouteContexts,
-} from "../src/routing/contexts";
 import type { RouteWeights } from "../src/routing/cost";
 import { buildDirections } from "../src/routing/directions";
 import { familiarField } from "../src/routing/familiar";
 import type { RoutingGraph } from "../src/routing/graph";
 import { navProgress } from "../src/routing/nav-progress";
 import { loadPois, type PoiSet, passedPois } from "../src/routing/pois";
+import { followsRouteTime, type RouteClock } from "../src/routing/route-time";
 import { routerClient, setRouterPollenOff } from "../src/routing/router-client";
 import type { RouteResult } from "../src/routing/search";
 import { snapPair } from "../src/routing/snap";
@@ -235,8 +231,6 @@ let panelMinimized = $state.raw<boolean>(false);
 let routeState = $state.raw<RouteState>(IDLE);
 // Last-routed endpoints, so a slider move recomputes without a loading flash.
 let routedFor: RoutedPair | null = null;
-// For the maneuver list (ferry timetable) and the Google Maps export; the worker has its own.
-let routeContexts: RouteContexts | null = new RouteContexts();
 // Holds the drawn route during a drag instead of flashing a loading state each frame.
 let midDrag = false;
 let dragWhich = $state.raw<"start" | "dest">("dest");
@@ -447,7 +441,6 @@ $effect(() => {
       const field = on
         ? familiarField(graph, walks.records(cityId), Date.now())
         : null;
-      graph.familiar = field;
       routerClient().familiar(cityId, field);
       familiarHere = field !== null;
     },
@@ -678,12 +671,6 @@ $effect(() => {
           const client = routerClient();
           // Awaited so a graph the worker can't decode reaches the panel as an error.
           await client.load(routeCity.id, graph);
-          if (canceled) {
-            return;
-          }
-          const contexts = (routeContexts ??= new RouteContexts());
-          // The timetable alone; the worker builds every costed field on its own copy.
-          await contexts.syncFerries(graph, routeCity, clock, cost);
           if (canceled) {
             return;
           }

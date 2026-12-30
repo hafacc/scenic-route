@@ -1,0 +1,23 @@
+[package]
+name = "scenic-wasm"
+version = "0.1.0"
+description = "The scenic-route core exported through wasm-bindgen to the web's routing worker"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+js-sys = "0.3.107"
+scenic-core = { path = "../core" }
+serde = { version = "1.0", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
+# Exact, because web/package.json's build-wasm runs the wasm-bindgen CLI of this same version and the
+# two refuse to work together otherwise.
+wasm-bindgen = "=0.2.130"

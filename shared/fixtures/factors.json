@@ -1,0 +1,126 @@
+{
+  "factors": [
+    {
+      "chip": true,
+      "color": "#0d9488",
+      "icon": "PiTreeEvergreenFill",
+      "key": "tree",
+      "label": "Prefer tree cover",
+      "max": 1
+    },
+    {
+      "chip": true,
+      "color": "#f59e0b",
+      "icon": "MdWbSunny",
+      "key": "shade",
+      "label": "Prefer sun or shade",
+      "max": 1
+    },
+    {
+      "chip": false,
+      "color": "#0284c7",
+      "icon": "MdWaterDrop",
+      "key": "shelter",
+      "label": "Prefer shelter",
+      "max": 1
+    },
+    {
+      "chip": true,
+      "color": "#bd8c1d",
+      "icon": "MdAccountBalance",
+      "key": "landmark",
+      "label": "Pass landmarks",
+      "max": 1,
+      "overlay": "landmarks"
+    },
+    {
+      "chip": true,
+      "color": "#2552aa",
+      "icon": "MdPalette",
+      "key": "art",
+      "label": "Pass public art",
+      "max": 1,
+      "overlay": "art"
+    },
+    {
+      "chip": true,
+      "color": "#9c3a11",
+      "icon": "MdMapsHomeWork",
+      "key": "historic",
+      "label": "Prefer historic areas",
+      "max": 1,
+      "overlay": "historic"
+    },
+    {
+      "chip": true,
+      "color": "#ef4444",
+      "icon": "MdDirectionsCar",
+      "key": "highway",
+      "label": "Avoid highways",
+      "max": 3
+    },
+    {
+      "chip": true,
+      "color": "#db2777",
+      "icon": "MdFactory",
+      "key": "industrial",
+      "label": "Avoid industrial areas",
+      "max": 5,
+      "overlay": "industrial"
+    },
+    {
+      "chip": true,
+      "color": "#d5b455",
+      "icon": "MdGrain",
+      "key": "pollen",
+      "label": "Avoid pollen",
+      "max": 5,
+      "overlay": "pollen"
+    },
+    {
+      "chip": true,
+      "color": "#966c5c",
+      "icon": "MdTerrain",
+      "key": "hill",
+      "label": "Avoid hills",
+      "max": 5,
+      "overlay": "elevation"
+    },
+    {
+      "chip": true,
+      "color": "#8e3eae",
+      "icon": "MdStorefront",
+      "key": "commercial",
+      "label": "Prefer commercial streets",
+      "max": 1,
+      "overlay": "commercial"
+    },
+    { "chip": true, "color": "#0891b2", "icon": "PiBridgeFill", "key": "bridge", "label": "Cross bridges", "max": 1 },
+    {
+      "chip": false,
+      "color": "#475569",
+      "icon": "PiTrainSimpleFill",
+      "key": "transit",
+      "label": "Avoid the subway",
+      "max": 3,
+      "overlay": "subway"
+    },
+    {
+      "chip": false,
+      "color": "#2563eb",
+      "icon": "PiBoatFill",
+      "key": "ferry",
+      "label": "Prefer ferries",
+      "max": 1,
+      "overlay": "ferries"
+    },
+    {
+      "chip": false,
+      "color": "#4f46e5",
+      "icon": "MdHistory",
+      "key": "familiar",
+      "label": "Prefer new streets or your history",
+      "max": 1
+    }
+  ]
+}
