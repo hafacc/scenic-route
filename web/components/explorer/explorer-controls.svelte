@@ -69,6 +69,7 @@ function encodeHash(clock: {
   {shell}
   otherPage={LENSES_PAGE}
   clock
+  stacked={false}
   {controls}
   {composeShareUrl}
 />

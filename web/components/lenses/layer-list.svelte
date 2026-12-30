@@ -13,12 +13,13 @@ import {
   subscribeRouteTime,
 } from "../../src/route-time/store";
 import { fromStore } from "../external-store.svelte";
+import { LEGEND_GRID } from "../legend-grid";
 import { useMapTheme } from "../use-map-theme.svelte";
 
 interface Props {
   city: City;
   overlays: readonly OverlayId[];
-  extras: readonly OverlayId[]; // listed after the lens's own, on a line to themselves
+  extras: readonly OverlayId[]; // listed after the lens's own
   hidden: ReadonlySet<OverlayId>;
   onToggle: (id: OverlayId) => void;
   onToggleExtra: (id: OverlayId) => void;
@@ -58,45 +59,36 @@ function rowsOf(ids: readonly OverlayId[]): Row[] {
       : [];
   });
 }
-const rows = $derived(rowsOf(overlays));
-const extraRows = $derived(rowsOf(extras));
+const rows = $derived([
+  ...rowsOf(overlays).map((row) => ({ ...row, toggle: onToggle })),
+  ...rowsOf(extras).map((row) => ({ ...row, toggle: onToggleExtra })),
+]);
 </script>
 
-{#snippet list(
-  entries: readonly Row[],
-  toggle: (id: OverlayId) => void,
-)}
-  <!-- Two columns while they fit in two lines; one layer has no second column to fill. -->
-  <ul
-    class={`grid gap-x-3 ${entries.length > 1 && entries.length <= 4 ? "grid-cols-2" : "grid-cols-1"}`}
-  >
-    {#each entries as row (row.id)}
-      <li>
-        <button
-          type="button"
-          onclick={() => toggle(row.id)}
-          aria-pressed={!hidden.has(row.id)}
-          class={`flex h-6 w-full items-center gap-2 rounded-md px-1 text-left text-xs transition hover:bg-black/5 dark:hover:bg-white/10 ${!hidden.has(row.id) ? "" : "opacity-40"}`}
-        >
-          <span
-            class="h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10 dark:ring-white/10"
-            style="background-color:{row.swatch};opacity:{row.opacity}"
-            aria-hidden="true"
-          ></span>
-          <span class="truncate text-slate-700 dark:text-slate-200"
-            >{row.label}</span
-          >
-        </button>
-      </li>
-    {/each}
-  </ul>
-{/snippet}
-
-{#if rows.length + extraRows.length > 0}
+{#if rows.length > 0}
   <div
     class="rounded-2xl bg-white/85 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-md dark:bg-slate-800/80 dark:ring-white/10"
   >
-    {@render list(rows, onToggle)}
-    {@render list(extraRows, onToggleExtra)}
+    <ul class={LEGEND_GRID}>
+      {#each rows as row (row.id)}
+        <li>
+          <button
+            type="button"
+            onclick={() => row.toggle(row.id)}
+            aria-pressed={!hidden.has(row.id)}
+            class={`flex min-h-6 w-full items-center gap-2 rounded-md px-1 text-left text-xs transition hover:bg-black/5 dark:hover:bg-white/10 ${!hidden.has(row.id) ? "" : "opacity-40"}`}
+          >
+            <span
+              class="h-3 w-3 shrink-0 rounded-sm ring-1 ring-black/10 dark:ring-white/10"
+              style="background-color:{row.swatch};opacity:{row.opacity}"
+              aria-hidden="true"
+            ></span>
+            <span class="line-clamp-2 text-slate-700 dark:text-slate-200"
+              >{row.label}</span
+            >
+          </button>
+        </li>
+      {/each}
+    </ul>
   </div>
 {/if}

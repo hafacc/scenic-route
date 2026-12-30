@@ -1444,20 +1444,23 @@ const shell: ShellDeck = {
   onSearchDirections: handleSearchDirections,
 };
 
-// One column under the toolbar, so the keys sit right below the banner whatever its height.
+// One column under the toolbar, or beside its buttons on a phone where they stand in a column of
+// their own, so the keys sit right below the banner whatever its height.
 const columnClass = $derived(
-  `pointer-events-none absolute inset-x-3 top-16 flex flex-col items-start gap-2 ${
+  `pointer-events-none absolute left-3 flex flex-col items-start gap-2 ${
     legends === "top-left-on-phone"
-      ? "bottom-[calc(50dvh+0.5rem)] md:bottom-[max(0.75rem,env(safe-area-inset-bottom))]"
-      : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"
+      ? "top-3 right-16 max-md:landscape:right-[12.75rem] md:top-16 md:right-3 bottom-[calc(50dvh+0.5rem)] md:bottom-[max(0.75rem,env(safe-area-inset-bottom))]"
+      : "top-16 right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]"
   }`,
 );
 // Scrolls once the column runs out; the padding keeps the cards' shadows unclipped. On a phone
 // the cards stop at 304px, wide enough for New York's genus names on one line.
 const keysClass = $derived(
-  `pointer-events-auto relative z-[900] -m-2 min-h-0 max-w-[min(20rem,calc(100vw-1.5rem))] space-y-2 overflow-y-auto overscroll-contain p-2 sm:max-w-[70vw] ${
-    legends === "top-left" ? "" : "md:z-[1000] md:mt-auto"
-  }`,
+  `pointer-events-auto relative z-[900] -m-2 min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2 ${
+    legends === "top-left-on-phone"
+      ? "max-w-[calc(100%+1rem)] w-80 md:w-auto md:min-w-80 md:max-w-[70vw]"
+      : "max-w-[min(20rem,calc(100vw-1.5rem))] sm:max-w-[70vw]"
+  } ${legends === "top-left" ? "" : "md:z-[1000] md:mt-auto"}`,
 );
 </script>
 
@@ -1512,8 +1515,13 @@ const keysClass = $derived(
     <!-- The banner says why; nothing can be drawn without the map's code. -->
     <div class="h-dvh w-full"></div>
   {/await}
+  <!-- First, so the keyboard meets it where the eye does. -->
+  <FollowToggle
+    active={followShown}
+    stacked={legends === "top-left-on-phone"}
+    onToggle={handleToggleFollow}
+  />
   {@render controls(shell)}
-  <FollowToggle active={followShown} onToggle={handleToggleFollow} />
   <div class={columnClass}>
     <!-- Under the dialogs' 1100, over the map's own chrome. -->
     {#if banner}

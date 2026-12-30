@@ -9,6 +9,7 @@ interface ShellToolbarProps {
   // The other deck, as a menu row; neither page knows the other's URL.
   otherPage: AppPage;
   clock: boolean;
+  stacked: boolean;
   controls: Snippet | null;
   composeShareUrl: () => string;
 }
@@ -18,6 +19,7 @@ const {
   shell,
   otherPage,
   clock,
+  stacked,
   controls,
   composeShareUrl,
 }: ShellToolbarProps = $props();
@@ -29,6 +31,7 @@ const {
   city={shell.city}
   {otherPage}
   {clock}
+  {stacked}
   {controls}
   onAbout={shell.onAbout}
   onSettings={(section) => shell.onSettings(section ?? "")}

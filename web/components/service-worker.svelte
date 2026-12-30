@@ -163,7 +163,7 @@ onMount(() => {
 
 {#if parked}
   <div
-    class="fixed inset-x-3 top-16 z-[1050] mx-auto flex w-fit items-center gap-3 rounded-2xl bg-slate-900/90 px-4 py-2.5 text-sm font-medium text-white shadow-xl backdrop-blur-md dark:bg-slate-100/95 dark:text-slate-900"
+    class="fixed left-3 right-3 top-16 max-md:right-16 z-[1050] mx-auto flex w-fit items-center gap-3 rounded-2xl bg-slate-900/90 px-4 py-2.5 text-sm font-medium text-white shadow-xl backdrop-blur-md dark:bg-slate-100/95 dark:text-slate-900"
   >
     <span>A new version of Scenic Route is ready.</span>
     <button
