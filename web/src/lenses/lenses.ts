@@ -19,11 +19,7 @@ import type { RoutingGraph } from "../routing/graph";
 import { CANOPY_HEX } from "../theme/palette";
 
 export type LensId =
-  | "naturalist"
-  | "rain"
-  | "historic"
-  | "streetlife"
-  | "pollen";
+  "naturalist" | "rain" | "historic" | "streetlife" | "pollen";
 
 export interface Lens {
   id: LensId;

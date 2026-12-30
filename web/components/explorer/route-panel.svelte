@@ -405,9 +405,7 @@ const hiddenLabel = $derived(
 );
 </script>
 
-{#snippet glyph(
-  factor: PanelFactor,
-)}
+{#snippet glyph(factor: PanelFactor)}
   <Icon icon={factor.icon.glyph} class="h-3.5 w-3.5" aria-hidden="true" />
 {/snippet}
 

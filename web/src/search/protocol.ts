@@ -66,7 +66,4 @@ export interface ReverseResultMessage {
 }
 
 export type FromSearchWorker =
-  | ReadyMessage
-  | ErrorMessage
-  | ResultsMessage
-  | ReverseResultMessage;
+  ReadyMessage | ErrorMessage | ResultsMessage | ReverseResultMessage;

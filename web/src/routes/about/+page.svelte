@@ -57,9 +57,7 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
 });
 </script>
 
-{#snippet sourceList(
-  sources: readonly DataSource[],
-)}
+{#snippet sourceList(sources: readonly DataSource[])}
   <ul class="mt-3 space-y-2 text-sm">
     {#each sources as { label, detail, license } (label)}
       <li class="flex flex-col">

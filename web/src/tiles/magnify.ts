@@ -14,8 +14,7 @@ const CACHE_LIMIT = 256;
 
 // Absent (sparse pyramid) and failed (network) differ, so a failed overlay doesn't look merely empty.
 export type Source =
-  | { bitmap: ImageBitmap }
-  | { bitmap: null; failed: boolean };
+  { bitmap: ImageBitmap } | { bitmap: null; failed: boolean };
 
 // `users` counts draws still assembling, so an entry evicted mid-draw closes once they let go.
 export interface CacheEntry {

@@ -196,9 +196,7 @@ function handleLink(params: URLSearchParams): PlaceUrlState {
 }
 </script>
 
-{#snippet controls(
-  shell: ShellDeck,
-)}
+{#snippet controls(shell: ShellDeck)}
   <ExplorerControls
     {shell}
     {weights}
@@ -206,9 +204,7 @@ function handleLink(params: URLSearchParams): PlaceUrlState {
     onToggleOverlay={handleToggleOverlay}
   />
 {/snippet}
-{#snippet panels(
-  shell: ShellDeck,
-)}
+{#snippet panels(shell: ShellDeck)}
   <ExplorerPanels
     {shell}
     {weights}

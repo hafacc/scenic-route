@@ -113,10 +113,10 @@ async function indexEdges(
     for (let vertex = 1; vertex < vertices; vertex++) {
       const x = scratch.xs[vertex];
       const y = scratch.ys[vertex];
-      west = x < west ? x : west;
-      east = x > east ? x : east;
-      south = y < south ? y : south;
-      north = y > north ? y : north;
+      west = Math.min(x, west);
+      east = Math.max(x, east);
+      south = Math.min(y, south);
+      north = Math.max(y, north);
     }
     boxes[record * 4] = west;
     boxes[record * 4 + 1] = south;

@@ -30,9 +30,7 @@ export type RouteState =
   | { kind: "error"; message: string };
 
 export type Editing =
-  | { mode: "create"; draft: PinDraft }
-  | { mode: "edit"; pin: Pin }
-  | null;
+  { mode: "create"; draft: PinDraft } | { mode: "edit"; pin: Pin } | null;
 
 export interface Endpoint extends LatLng {
   label: string | null;

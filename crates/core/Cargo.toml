@@ -18,8 +18,8 @@ test-graph = []
 crc32fast = "1.5"
 # the pollen rows ship gzipped; the pure-Rust backend keeps the wasm build free of C
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
-i_overlay = "9.2.1"
-image-webp = "0.2.4"
+i_overlay = "9.5.0"
+image-webp = "0.2.5"
 # The platform's exp, sin and the rest differ in the last bit (Apple's from WebAssembly's), which
 # moves pins and routes; one implementation makes every build route alike (directions excepted).
 libm = "0.2.16"

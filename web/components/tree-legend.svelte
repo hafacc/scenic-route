@@ -45,9 +45,7 @@ const rows = $derived.by(() => {
 const anyOn = $derived(enabled.current.size > 0);
 </script>
 
-{#snippet arrow(
-  icon: IconData,
-)}
+{#snippet arrow(icon: IconData)}
   <Icon
     {icon}
     class="h-3 w-3 shrink-0 text-slate-500 dark:text-slate-400"

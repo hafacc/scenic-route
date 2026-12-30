@@ -1447,9 +1447,7 @@ const keysClass = $derived(
 );
 </script>
 
-{#snippet overlayKey(
-  Legend: Component | undefined,
-)}
+{#snippet overlayKey(Legend: Component | undefined)}
   {#if Legend}
     <div><Legend /></div>
   {/if}

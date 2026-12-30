@@ -93,7 +93,7 @@ const BUILDING_COLUMNS = `ST_AsGeoJSON(building.geometry) AS geometry,
       len(
         list_filter(
           building.sources,
-          source -> source.property = '/properties/height'
+          lambda source: source.property = '/properties/height'
             AND source.dataset <> 'OpenStreetMap'
         )
       ) = 0 AS surveyed`;

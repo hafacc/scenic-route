@@ -26,7 +26,7 @@ its `wasm32-unknown-unknown` target and the wasm-bindgen CLI at the version `cra
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130 --locked
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
 cd web
 bun install
 bun run dev      # http://localhost:5173

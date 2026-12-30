@@ -25,12 +25,7 @@ import {
 import { prettifyStreetName } from "./street-names";
 
 export type Turn =
-  | "left"
-  | "right"
-  | "slight left"
-  | "slight right"
-  | "around"
-  | null;
+  "left" | "right" | "slight left" | "slight right" | "around" | null;
 
 export interface Maneuver {
   kind:
