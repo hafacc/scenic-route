@@ -34,6 +34,18 @@ bun run lint     # svelte-check + biome
 bun run export   # static export to web/out; `bun start` serves it with web/public/ on :4173
 ```
 
+The iPhone app is in `apple/`. It needs XcodeGen, the iOS Rust targets and the Rust core built as
+an xcframework, which git does not hold:
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+cd apple
+scripts/build-xcframework.sh   # PROFILE=dev builds faster; the default, release, is what ships
+xcodegen generate              # after editing project.yml; commit Scenic.xcodeproj, Xcode Cloud builds it
+swift format lint --recursive --strict App Tests UITests AppCore/Package.swift AppCore/Sources/AppCore/*.swift
+xcodebuild test -project Scenic.xcodeproj -scheme Scenic -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
+```
+
 ## Firebase
 
 Configuration is hard-coded in `web/src/firebase.ts` (no env files). See

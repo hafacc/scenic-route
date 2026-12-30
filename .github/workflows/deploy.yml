@@ -7,8 +7,9 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  # build.yml's changed-files check asks for it; a called workflow can't ask for more than this grants.
+  # build.yml's jobs ask for these two, even those skipped here; a called workflow can't ask for more than this grants.
   pull-requests: read
+  checks: read
 
 concurrency:
   group: pages

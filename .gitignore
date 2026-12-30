@@ -26,6 +26,16 @@
 /android/.idea/
 local.properties
 
+# Apple: the xcframework and the Swift bindings, both built from crates/ffi by apple/scripts/build-xcframework.sh
+/apple/AppCore/ScenicFFI.xcframework/
+/apple/AppCore/Sources/AppCore/Generated/
+/apple/build/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
 # signing keys
 *.jks
 *.keystore
