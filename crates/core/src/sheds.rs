@@ -271,6 +271,64 @@ pub(crate) fn shed_coverage(
         .collect()
 }
 
+/// One stretch of a shed standing on a day, on an edge of the graph its history was placed on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StandingSpan {
+    /// The edge.
+    pub edge: usize,
+    /// Where the stretch starts, as a fraction of the edge.
+    pub t0: f64,
+    /// Where it ends.
+    pub t1: f64,
+}
+
+/// The shed day number of a local date: days since the shed file's first day, 2026-03-02.
+pub fn shed_day_of(clock: &LocalClock) -> i64 {
+    shed_day(clock)
+}
+
+/// Each shed standing on `day`, as its spans this graph has an edge for, in the file's order;
+/// none when the history was placed against another graph.
+pub fn standing_sheds(graph: &Graph, history: &ShedHistory, day: i64) -> Vec<Vec<StandingSpan>> {
+    if graph.identity().key_hash != history.key_space {
+        return Vec::new();
+    }
+    let standing: Vec<&Job> = history
+        .jobs
+        .iter()
+        .filter(|job| standing_on(job, history.seen, day))
+        .collect();
+    let mut wanted: HashMap<u64, Option<usize>> = HashMap::new();
+    for job in &standing {
+        for span in &job.spans {
+            wanted.insert(span.key, None);
+        }
+    }
+    for edge in 0..graph.edge_count() {
+        if let Some(key) = graph.durable_key(edge)
+            && let Some(slot) = wanted.get_mut(&key)
+        {
+            *slot = Some(edge);
+        }
+    }
+    standing
+        .iter()
+        .map(|job| {
+            job.spans
+                .iter()
+                .filter_map(|span| {
+                    let edge = wanted.get(&span.key).copied().flatten()?;
+                    Some(StandingSpan {
+                        edge,
+                        t0: span.t0,
+                        t1: span.t1,
+                    })
+                })
+                .collect()
+        })
+        .collect()
+}
+
 /// The per-edge deck coverage and the day's rain interception, for the shelter and avoid-shed terms.
 pub struct ShedField {
     pub(crate) coverage: Vec<u8>,

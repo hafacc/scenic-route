@@ -1,0 +1,50 @@
+{
+  "params": {
+    "colors": [8, 2, 3, 4, 7, 1, 9, 0, 5, 6, 10, 11],
+    "kind": "pollen",
+    "layers": [0, 3],
+    "levels": [0.8213938048432696, 0.5313952597646567, 0, 0, 0, 0, 0, 0, 0, 0, 0.0013981014094099353, 0.009896211730313152],
+    "maxNativeZoom": 14,
+    "url": "tiles/pollen-field/{layer}/{z}/{x}/{y}.webp",
+    "wind": { "fromDeg": 250, "speed": 4 }
+  },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 1,
+      "region": "nyc",
+      "sources": [
+        "tiles/pollen-field/0/12/1205/1538.webp", "tiles/pollen-field/0/12/1205/1539.webp",
+        "tiles/pollen-field/0/12/1205/1540.webp", "tiles/pollen-field/0/12/1206/1538.webp",
+        "tiles/pollen-field/0/12/1206/1539.webp", "tiles/pollen-field/0/12/1206/1540.webp",
+        "tiles/pollen-field/0/12/1207/1538.webp", "tiles/pollen-field/0/12/1207/1539.webp",
+        "tiles/pollen-field/0/12/1207/1540.webp", "tiles/pollen-field/3/12/1205/1538.webp",
+        "tiles/pollen-field/3/12/1205/1539.webp", "tiles/pollen-field/3/12/1205/1540.webp",
+        "tiles/pollen-field/3/12/1206/1538.webp", "tiles/pollen-field/3/12/1206/1539.webp",
+        "tiles/pollen-field/3/12/1206/1540.webp", "tiles/pollen-field/3/12/1207/1538.webp",
+        "tiles/pollen-field/3/12/1207/1539.webp", "tiles/pollen-field/3/12/1207/1540.webp"
+      ],
+      "x": 1206,
+      "y": 1539,
+      "z": 12
+    },
+    {
+      "ratio": 2,
+      "region": "nyc",
+      "sources": [
+        "tiles/pollen-field/0/14/4824/6154.webp", "tiles/pollen-field/0/14/4824/6155.webp",
+        "tiles/pollen-field/0/14/4824/6156.webp", "tiles/pollen-field/0/14/4825/6154.webp",
+        "tiles/pollen-field/0/14/4825/6155.webp", "tiles/pollen-field/0/14/4825/6156.webp",
+        "tiles/pollen-field/0/14/4826/6154.webp", "tiles/pollen-field/0/14/4826/6155.webp",
+        "tiles/pollen-field/0/14/4826/6156.webp", "tiles/pollen-field/3/14/4824/6154.webp",
+        "tiles/pollen-field/3/14/4824/6155.webp", "tiles/pollen-field/3/14/4824/6156.webp",
+        "tiles/pollen-field/3/14/4825/6154.webp", "tiles/pollen-field/3/14/4825/6155.webp",
+        "tiles/pollen-field/3/14/4825/6156.webp", "tiles/pollen-field/3/14/4826/6154.webp",
+        "tiles/pollen-field/3/14/4826/6155.webp", "tiles/pollen-field/3/14/4826/6156.webp"
+      ],
+      "x": 19302,
+      "y": 24622,
+      "z": 16
+    }
+  ]
+}

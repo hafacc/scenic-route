@@ -6,7 +6,14 @@ import { hashData } from "./data-units";
 import { FakeBucket } from "./fake-bucket";
 import { publishFeeds } from "./feeds";
 import { putObject } from "./r2";
-import { finishDeploy, type Manifest, uploadUnits } from "./r2-deploy";
+import {
+  DATA_GENERATION,
+  type DataPointer,
+  dataPointerKey,
+  finishDeploy,
+  type Manifest,
+  uploadUnits,
+} from "./r2-deploy";
 
 const roots: string[] = [];
 afterAll(async () => {
@@ -182,6 +189,102 @@ describe("uploading a deploy", () => {
       "manifests/20261128T000000Z-111111111111.json",
       "manifests/20261129T000000Z-222222222222.json",
     ]);
+  });
+});
+
+describe("the data generation's pointer", () => {
+  // Uploads the tree with sf's graph as `graph` and finishes it as a deploy of `generation`.
+  async function deploy(
+    bucket: FakeBucket,
+    root: string,
+    graph: string,
+    generation: number,
+    day: number,
+  ): Promise<Manifest> {
+    await write(root, { "routing/sf.bin": `graph sf ${graph}` });
+    const units = await hashData(root);
+    await uploadUnits(bucket, root, units, quiet);
+    const manifest: Manifest = {
+      sha: `${day}`.repeat(40),
+      at: new Date(Date.UTC(2026, 10, 27 + day)).toISOString(),
+      base: "https://data.test/",
+      generation,
+      units: units.deploy,
+    };
+    await finishDeploy(
+      bucket,
+      manifest,
+      new Date(Date.UTC(2026, 10, 27 + day)),
+      quiet,
+    );
+    return manifest;
+  }
+
+  function readPointer(
+    bucket: FakeBucket,
+    generation: number,
+  ): DataPointer | null {
+    const stored = bucket.objects.get(dataPointerKey(generation));
+    return stored
+      ? (JSON.parse(new TextDecoder().decode(stored.body)) as DataPointer)
+      : null;
+  }
+
+  test("finish writes the generation's pointer: the shell's unit map, the base and the feed pointer", async () => {
+    const root = await tree(DATA);
+    const bucket = new FakeBucket();
+    const manifest = await deploy(bucket, root, "one", DATA_GENERATION, 0);
+    expect(dataPointerKey(DATA_GENERATION)).toBe(
+      `live/data-${DATA_GENERATION}.json`,
+    );
+    expect(readPointer(bucket, DATA_GENERATION)).toEqual({
+      generation: DATA_GENERATION,
+      base: "https://data.test/",
+      units: Object.fromEntries(
+        Object.entries(manifest.units).map(([unit, { hash }]) => [unit, hash]),
+      ),
+      feeds: "live/feeds.json",
+      at: manifest.at,
+    });
+    expect(bucket.objects.get(dataPointerKey(DATA_GENERATION))).toMatchObject({
+      contentType: "application/json",
+      cacheControl: "no-cache",
+    });
+  });
+
+  test("the newest pointer of each of the last two generations keeps its units; older pointers go", async () => {
+    const root = await tree(DATA);
+    const bucket = new FakeBucket();
+    const sf = (manifest: Manifest): string =>
+      manifest.units["routing/sf.bin"].hash;
+    const firstOld = await deploy(bucket, root, "old a", 1, 0);
+    const frozen = await deploy(bucket, root, "old b", 1, 1);
+    // Three deploys of the next generation push generation 1 out of the kept manifests.
+    const next = [
+      await deploy(bucket, root, "new a", 2, 2),
+      await deploy(bucket, root, "new b", 2, 3),
+      await deploy(bucket, root, "new c", 2, 4),
+    ];
+    // Generation 1's pointer stopped at its last deploy, whose graph stays for the apps reading it.
+    expect(readPointer(bucket, 1)?.units["routing/sf.bin"]).toBe(sf(frozen));
+    expect(bucket.objects.has(`d/${sf(frozen)}/routing/sf.bin`)).toBe(true);
+    expect(bucket.objects.has(`done/${sf(frozen)}`)).toBe(true);
+    // An older deploy of that generation, and one its own pointer moved past, go.
+    expect(bucket.objects.has(`d/${sf(firstOld)}/routing/sf.bin`)).toBe(false);
+    expect(bucket.objects.has(`d/${sf(next[0])}/routing/sf.bin`)).toBe(false);
+    for (const manifest of next.slice(1)) {
+      expect(bucket.objects.has(`d/${sf(manifest)}/routing/sf.bin`)).toBe(true);
+    }
+
+    // A third generation leaves only the last two generations' pointers keeping units.
+    const third = await deploy(bucket, root, "newest", 3, 5);
+    expect(bucket.objects.has(`d/${sf(frozen)}/routing/sf.bin`)).toBe(false);
+    // Its pointer goes with them, so an app that old finds none rather than one naming deleted files.
+    expect(bucket.objects.has(dataPointerKey(1))).toBe(false);
+    expect(readPointer(bucket, 2)?.units["routing/sf.bin"]).toBe(sf(next[2]));
+    for (const manifest of [next[2], third]) {
+      expect(bucket.objects.has(`d/${sf(manifest)}/routing/sf.bin`)).toBe(true);
+    }
   });
 });
 

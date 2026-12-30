@@ -460,6 +460,30 @@ export function encodeView(
   return params;
 }
 
+/**
+ * A lens-mode share link's keys: the lens state, then where to look with the region, and for a
+ * lens that routes on pollen the trees switched off, which change its route. Never the layers:
+ * they are the lens's, so the link names the lens rather than listing them.
+ */
+export function encodeLensShare(
+  state: LensUrlState,
+  camera: Camera | null,
+  city: string,
+  pricesPollen: boolean,
+  pollenOff: readonly string[],
+): URLSearchParams {
+  const params = encodeLenses(state);
+  if (camera) {
+    const pollen = pricesPollen ? ["pollen"] : [];
+    for (const [key, value] of encodeView(camera, pollen, city, pollenOff)) {
+      if (key !== "layers") {
+        params.append(key, value);
+      }
+    }
+  }
+  return params;
+}
+
 export function decodeDestQuery(params: URLSearchParams): string | null {
   const text = params.get(DEST_QUERY_KEY)?.trim() ?? "";
   return text === "" ? null : text;

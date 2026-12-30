@@ -40,8 +40,11 @@ export function readyStrokes(sets: readonly TaggedStrokes[]): StrokeSource {
   return { prepare: () => false, strokes: () => all };
 }
 
-// Traces a tile's lines into its own units; a ring repeats its first point to close.
-function lineCollector(features: TileFeature[], tags: TileTags): StrokeSink {
+/** Traces a tile's lines into its own units, tagged `tags`; a ring repeats its first point to close. */
+export function lineCollector(
+  features: TileFeature[],
+  tags: TileTags,
+): StrokeSink {
   const scale = VECTOR_EXTENT / TILE_PIXELS;
   let line: [number, number][] = [];
   const add = (x: number, y: number): void => {

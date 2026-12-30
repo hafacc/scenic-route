@@ -6967,6 +6967,7 @@
     "routing/shade/nyc/46.bin": { "bytes": 1318800, "sha256": "ec8708d8f0dee04ded02754a29ca9e8472ae0fcd1c7c2891a58ac3f2768ba9d9" },
     "routing/shade/nyc/bins.json": { "bytes": 5757, "sha256": "e1855d45b292beeca873d05cc85f330c061dee282a3a460c87e5af16b31aef68" },
     "sheds/nyc/sheds.tsv": { "bytes": 1849218, "sha256": "257c239d8f8f3504ff37d69c28ed40c20a30d4b3f05946c8c9e222b90fc1e269" },
+    "subway/nyc.bin": { "bytes": 171667, "sha256": "61e804cd7f06679679766abe273e9ebf535b62e638ce785d83696da91287fb1a" },
     "tiles/pollen-field/0/14/4812/6171.webp": { "bytes": 238, "sha256": "8c8d8aefc01d220a1d881641b3daa9fc042b68af6a4fe403d81d49551fd4392d" },
     "tiles/pollen-field/0/14/4812/6172.webp": { "bytes": 7088, "sha256": "a4a3303a82874801fcd648351cb05a71288a47bdce9ae8eed3159fb0a22f2649" },
     "tiles/pollen-field/0/14/4813/6169.webp": { "bytes": 394, "sha256": "7a5cc15dd26fe999e5f371270eef9baf21c406e6c4cc208ce6139c46df91cdb5" },

@@ -1,0 +1,43 @@
+{
+  "params": {
+    "colors": [3, 0, 2, 4, 5, 6, 1, 7, 9, 8, 10, 11],
+    "kind": "pollen",
+    "layers": [0, 3],
+    "levels": [
+      0.4347369038899742, 0.9251085678648071, 0.009607359798384785, 0, 0, 0, 0, 0, 0, 0, 0.33099156079574865,
+      0.022374251537095022
+    ],
+    "maxNativeZoom": 14,
+    "url": "tiles/pollen-field/{layer}/{z}/{x}/{y}.webp",
+    "wind": null
+  },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 1,
+      "region": "stl",
+      "sources": ["tiles/pollen-field/0/11/510/785.webp", "tiles/pollen-field/3/11/510/785.webp"],
+      "x": 510,
+      "y": 785,
+      "z": 11
+    },
+    {
+      "ratio": 1,
+      "region": "stl",
+      "sources": [
+        "tiles/pollen-field/0/13/2042/3140.webp", "tiles/pollen-field/0/13/2042/3141.webp",
+        "tiles/pollen-field/0/13/2042/3142.webp", "tiles/pollen-field/0/13/2043/3140.webp",
+        "tiles/pollen-field/0/13/2043/3141.webp", "tiles/pollen-field/0/13/2043/3142.webp",
+        "tiles/pollen-field/0/13/2044/3140.webp", "tiles/pollen-field/0/13/2044/3141.webp",
+        "tiles/pollen-field/0/13/2044/3142.webp", "tiles/pollen-field/3/13/2042/3140.webp",
+        "tiles/pollen-field/3/13/2042/3141.webp", "tiles/pollen-field/3/13/2042/3142.webp",
+        "tiles/pollen-field/3/13/2043/3140.webp", "tiles/pollen-field/3/13/2043/3141.webp",
+        "tiles/pollen-field/3/13/2043/3142.webp", "tiles/pollen-field/3/13/2044/3140.webp",
+        "tiles/pollen-field/3/13/2044/3141.webp", "tiles/pollen-field/3/13/2044/3142.webp"
+      ],
+      "x": 2043,
+      "y": 3141,
+      "z": 13
+    }
+  ]
+}

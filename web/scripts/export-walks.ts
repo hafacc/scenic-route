@@ -1,12 +1,16 @@
 // Walk-matching cases for the apps: small graphs, fix sequences taken from src/walks/*.test.ts, and
-// what the web's tracker, gap filler and familiarity decay make of them. Every output is computed here.
+// what the web's tracker, gap filler, history, familiarity decay, joins and glow make of
+// them. Every output is computed here.
 
 import {
   decayedWeight,
   FAMILIAR_REACH,
+  type FamiliarField,
   FORGOTTEN_WEIGHT,
   familiarByte,
+  familiarField,
   WALK_HALF_LIFE_MS,
+  type WalkRecord,
 } from "../src/routing/familiar";
 import {
   edgeDurableKey,
@@ -16,6 +20,7 @@ import {
   type RoutingGraph,
 } from "../src/routing/graph";
 import { buildSnapIndex } from "../src/routing/snap";
+import { projectX, projectY } from "../src/tiles/mercator";
 import {
   crossed,
   FILL_AFTER_MS,
@@ -24,6 +29,10 @@ import {
   PLAUSIBLE_DETOUR,
   WalkGaps,
 } from "../src/walks/gap";
+import { heatLines } from "../src/walks/heat";
+import { HEAT_TILE_SIZE, heatAlpha } from "../src/walks/heat-raster";
+import { WalkHistory } from "../src/walks/history";
+import { joinWalks } from "../src/walks/joins";
 import {
   COVER_SHARE,
   type Fix,
@@ -35,9 +44,13 @@ import {
   WalkTracker,
 } from "../src/walks/tracker";
 import {
+  BOWED,
+  cornerGraph,
   GRID_NODES,
   gridGraph,
+  JOIN_CASES,
   NODES,
+  STRAIGHT,
   straightGraph,
   walkGraph,
 } from "../src/walks/walks.fixture";
@@ -134,6 +147,7 @@ function longGraph(): RoutingGraph {
 
 const GRAPHS: Readonly<Record<string, () => RoutingGraph>> = {
   walk: walkGraph,
+  corner: cornerGraph,
   grid: gridGraph,
   bridged: bridgedGraph,
   sided: () => sidedGraph([], []),
@@ -464,6 +478,140 @@ const GAPS: readonly Gap[] = [
   },
 ];
 
+interface HistoryCase {
+  name: string;
+  // Each sighting in turn: [durable key, epoch ms].
+  writes: [number, number][];
+}
+
+const HISTORY_CASES: readonly HistoryCase[] = [
+  {
+    name: "a street walked again a half-life later",
+    writes: [
+      [42, NOW],
+      [42, NOW + WALK_HALF_LIFE_MS],
+    ],
+  },
+  {
+    name: "a faded street is dropped on the next write",
+    writes: [
+      [1, NOW],
+      [2, NOW + 10 * WALK_HALF_LIFE_MS],
+    ],
+  },
+  {
+    name: "a street four half-lives old is still kept",
+    writes: [
+      [1, NOW],
+      [2, NOW + 4 * WALK_HALF_LIFE_MS],
+    ],
+  },
+  {
+    name: "a walk through three streets and back",
+    writes: [
+      [1, NOW],
+      [2, NOW + 60_000],
+      [3, NOW + 120_000],
+      [2, NOW + 2 * WALK_HALF_LIFE_MS],
+      [1, NOW + 2 * WALK_HALF_LIFE_MS + 60_000],
+    ],
+  },
+];
+
+// One region's records after each case's sightings, as the web's history keeps them.
+function historyCases(): unknown[] {
+  return HISTORY_CASES.map(({ name, writes }) => {
+    const items = new Map<string, string>();
+    const history = new WalkHistory(() => ({
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => {
+        items.set(key, value);
+      },
+      removeItem: (key) => {
+        items.delete(key);
+      },
+    }));
+    for (const [key, at] of writes) {
+      history.record("nyc", key, at);
+    }
+    return {
+      name,
+      writes,
+      records: [...history.records("nyc")]
+        .sort(([left], [right]) => left - right)
+        .map(([key, { weight, at }]) => [key, weight, at]),
+    };
+  });
+}
+
+// The walk graph with its bowed way walked once, six weeks ago, and its straight way often.
+function walkedField(): {
+  graph: RoutingGraph;
+  records: Map<number, WalkRecord>;
+  field: FamiliarField;
+} {
+  const graph = walkGraph();
+  const records = new Map<number, WalkRecord>([
+    ...BOWED.map((edge): [number, WalkRecord] => [
+      edgeDurableKey(graph, edge),
+      { weight: 1, at: NOW - 1.5 * WALK_HALF_LIFE_MS },
+    ]),
+    ...STRAIGHT.map((edge): [number, WalkRecord] => [
+      edgeDurableKey(graph, edge),
+      { weight: 5, at: NOW },
+    ]),
+  ]);
+  const field = familiarField(graph, records, NOW);
+  if (field === null) {
+    throw new Error("the walked graph has no familiar edge");
+  }
+  return { graph, records, field };
+}
+
+// Each record as [durable key, weight, epoch ms], the field's bytes per edge, then the lines the
+// glow is drawn from and the nonzero pixels of its tiles over the bowed way's midpoint.
+function heatCase(): unknown {
+  const { graph, records, field } = walkedField();
+  const lines = heatLines(graph, field);
+  return {
+    graph: "walk",
+    now: NOW,
+    records: [...records].map(([key, { weight, at }]) => [key, weight, at]),
+    bytes: Array.from(field.edges),
+    lines: Array.from(lines),
+    tiles: [11, 13, 16].map((z) => {
+      const x = Math.floor(projectX(NODES[2].lng, z) / HEAT_TILE_SIZE);
+      const y = Math.floor(projectY(NODES[2].lat, z) / HEAT_TILE_SIZE);
+      const alpha = heatAlpha(lines, z, x, y);
+      const pixels: [number, number][] = [];
+      alpha.forEach((value, pixel) => {
+        if (value !== 0) {
+          pixels.push([pixel, value]);
+        }
+      });
+      return { z, x, y, pixels };
+    }),
+  };
+}
+
+// What each walk over the corner graph is drawn at, per edge.
+function joinCases(): unknown {
+  return {
+    graph: "corner",
+    cases: JOIN_CASES.map(({ name, walked }) => {
+      const strengths = new Uint8Array(cornerGraph().edgeCount);
+      for (const [edge, strength] of walked) {
+        strengths[edge] = strength;
+      }
+      return {
+        name,
+        walked: Array.from(strengths),
+        drawn: Array.from(joinWalks(cornerGraph(), strengths)),
+      };
+    }),
+  };
+}
+
 const FAMILIAR_WEIGHTS = [0, 0.05, 0.25, 0.5, 0.75, 1, 2, 5, 100];
 const DECAY_DAYS = [0, 1, 15, 30, 60, 130, 300];
 
@@ -529,6 +677,10 @@ export function exportWalks(): unknown {
         ),
       };
     }),
+    // One region's records after each case's sightings: [durable key, weight, epoch ms], by key.
+    history: historyCases(),
+    heat: heatCase(),
+    joins: joinCases(),
     familiar: {
       // The familiarity byte (0..254) for a decayed walk count.
       bytes: FAMILIAR_WEIGHTS.map((weight) => ({

@@ -107,5 +107,6 @@
       "timeZone": "America/Chicago"
     }
   ],
+  "cityZoom": 13,
   "manifestVersion": 5
 }

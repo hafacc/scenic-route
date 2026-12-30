@@ -1,11 +1,12 @@
 <script lang="ts">
 // Prerendered on purpose: the one page a reader without JavaScript, or a crawler, can read.
 
+import BrandMark from "../../../components/brand-mark.svelte";
 import Icon from "../../../components/icon.svelte";
 import PageHead from "../../../components/page-head.svelte";
 import { CITIES } from "../../cities";
 import { CITY_SOURCES, type DataSource, SHARED_SOURCES } from "../../credits";
-import { FiExternalLink, FiMapPin, SiGithub } from "../../icons/glyphs";
+import { FiExternalLink, SiGithub } from "../../icons/glyphs";
 import type { LensId } from "../../lenses/lenses";
 import { EXPLORER_PAGE, LENSES_PAGE } from "../../pages";
 import { pageMetadata, REPO_URL } from "../../site";
@@ -85,11 +86,7 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
 
 <main class="mx-auto max-w-2xl px-5 py-10 md:py-16">
   <header class="flex items-start gap-3">
-    <span
-      class="scenic-logo-pin grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg"
-    >
-      <Icon icon={FiMapPin} class="h-6 w-6" aria-hidden="true" />
-    </span>
+    <BrandMark class="scenic-logo h-12 w-12 shrink-0 rounded-[22%] shadow-lg" />
     <div class="min-w-0">
       <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">
         Scenic Route

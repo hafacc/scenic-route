@@ -253,7 +253,7 @@ html.scenic-marker-dragging .maplibregl-canvas-container * {
     linear-gradient(180deg, #0b1220 0%, #0f172a 100%);
 }
 
-.scenic-logo-pin {
+.scenic-logo {
   animation: scenic-logo-bob 2.4s ease-in-out infinite;
 }
 @keyframes scenic-logo-bob {

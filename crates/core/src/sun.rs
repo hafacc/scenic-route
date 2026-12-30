@@ -142,6 +142,13 @@ pub(crate) fn season_band(decl_deg: f64) -> i64 {
     ((fraction * SEASON_BANDS).floor() as i64).clamp(0, SEASON_BANDS as i64 - 1)
 }
 
+/// The shade bins' season band (0 to 5) the sun is in at an instant, in milliseconds since the
+/// epoch.
+pub fn season_at(epoch_ms: i64) -> u32 {
+    let (_, declination) = sun_coords(to_days_tt(to_days(epoch_ms as f64)));
+    season_band(declination / RAD) as u32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,5 +166,12 @@ mod tests {
         assert_eq!(season_band(-DECL_MAX_DEG), 0);
         assert_eq!(season_band(DECL_MAX_DEG), 5);
         assert_eq!(season_band(0.0), 3);
+    }
+
+    #[test]
+    fn the_solstices_are_the_outer_bands() {
+        // 2026-06-21 and 2026-12-21, noon UTC.
+        assert_eq!(season_at(1_782_043_200_000), 5);
+        assert_eq!(season_at(1_797_854_400_000), 0);
     }
 }

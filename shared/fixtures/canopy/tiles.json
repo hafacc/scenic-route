@@ -1,0 +1,42 @@
+{
+  "params": { "kind": "canopy", "maxNativeZoom": 15, "url": "tiles/canopy/{z}/{x}/{y}.webp" },
+  "themes": ["light", "dark"],
+  "tiles": [
+    {
+      "ratio": 2,
+      "region": "nyc",
+      "sources": ["tiles/canopy/15/9651/12311.webp"],
+      "x": 9651,
+      "y": 12311,
+      "z": 15
+    },
+    {
+      "ratio": 2,
+      "region": "nyc",
+      "sources": [
+        "tiles/canopy/15/9650/12310.webp", "tiles/canopy/15/9650/12311.webp", "tiles/canopy/15/9650/12312.webp",
+        "tiles/canopy/15/9651/12310.webp", "tiles/canopy/15/9651/12311.webp", "tiles/canopy/15/9651/12312.webp",
+        "tiles/canopy/15/9652/12310.webp", "tiles/canopy/15/9652/12311.webp", "tiles/canopy/15/9652/12312.webp"
+      ],
+      "x": 38605,
+      "y": 49247,
+      "z": 17
+    },
+    {
+      "ratio": 1,
+      "region": "sf",
+      "sources": ["tiles/canopy/14/2617/6333.webp"],
+      "x": 2617,
+      "y": 6333,
+      "z": 14
+    },
+    {
+      "ratio": 1,
+      "region": "stl",
+      "sources": ["tiles/canopy/13/2041/3141.webp"],
+      "x": 2041,
+      "y": 3141,
+      "z": 13
+    }
+  ]
+}

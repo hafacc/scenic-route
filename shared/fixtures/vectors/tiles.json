@@ -1,0 +1,88 @@
+[
+  {
+    "inputs": { "trees/nyc.bin": "9ec0c82e171af1ad2438194384cfa77647c23551adf43e00f9fda53a425a6c02" },
+    "region": "nyc",
+    "sha256": "8cc5ef8cb56287cc8f38bc05c01b1408d8e4516a5d21711b8b2bbdb9b6fee0ac",
+    "size": 327931,
+    "source": "tree-dots",
+    "x": 2412,
+    "y": 3078,
+    "z": 13
+  },
+  {
+    "inputs": { "trees/sf.bin": "fe69bc9f9d64f902f4cf860b68c7b401b8ba0c3da6439aca9258b5fbe549ad12" },
+    "region": "sf",
+    "sha256": "5ae2ebae8ece52c1e627f959e31e57a4929505f69ca81b7cecfd10f8db13b5d2",
+    "size": 559139,
+    "source": "tree-dots",
+    "x": 1310,
+    "y": 3166,
+    "z": 13
+  },
+  {
+    "inputs": { "trees/stl.bin": "40e66a0add02692facfb0600cde828d972c4be3b50df4e84f6162c1e55351b9e" },
+    "region": "stl",
+    "sha256": "14311d6c4f3fd57456d7e7061e436d9d4d5023b97ca169e4f8809fb3e04558cf",
+    "size": 293522,
+    "source": "tree-dots",
+    "x": 2042,
+    "y": 3141,
+    "z": 13
+  },
+  {
+    "inputs": {
+      "routing/nyc.bin": "7d922877253ad6fe326a77b4bc58905f8c9cc9f3b736d84a831217d1120aa565",
+      "routing/nyc.canopy.bin": "efa1702b32cf5ca6cddcb16b24d297f301dc3cd57e01913417b29adba882d92f",
+      "routing/nyc.version.json": "1032b231311413d3e4ffed32636eb392e3c97eeda9ce29bef906b3939944bd90"
+    },
+    "region": "nyc",
+    "sha256": "0ab7feb8b397d1f8d8a4626837b76537f427e9e379679f97567fb041ff80c99c",
+    "size": 530112,
+    "source": "tree-cover",
+    "x": 1206,
+    "y": 1539,
+    "z": 12
+  },
+  {
+    "inputs": {
+      "routing/nyc.bin": "7d922877253ad6fe326a77b4bc58905f8c9cc9f3b736d84a831217d1120aa565",
+      "routing/nyc.canopy.bin": "efa1702b32cf5ca6cddcb16b24d297f301dc3cd57e01913417b29adba882d92f",
+      "routing/nyc.version.json": "1032b231311413d3e4ffed32636eb392e3c97eeda9ce29bef906b3939944bd90"
+    },
+    "region": "nyc",
+    "sha256": "cea2554ce7db48c59bd02644da9b4ff3fbdf08816205d01fc3329325514a0fca",
+    "size": 613652,
+    "source": "tree-cover",
+    "x": 1207,
+    "y": 1540,
+    "z": 12
+  },
+  {
+    "inputs": {
+      "routing/sf.bin": "d9154bbbf0ccebfc3434b926a511abac87b3b0b79063f8bb4cd6795e07fb84d2",
+      "routing/sf.canopy.bin": "e784cb37d709603a0362e8cfc9086e89e415f31351312aac4d1f04c41756ed91",
+      "routing/sf.version.json": "3ee668cc29b0c74c7232d6e18bbc2650ddeb20740da8151b7c6adcfc300d921f"
+    },
+    "region": "sf",
+    "sha256": "cbfc86eb2a9b36ca739b6b13b0dff8cf7acbf113c949c3bd4307662b12c69f4a",
+    "size": 192031,
+    "source": "tree-cover",
+    "x": 655,
+    "y": 1583,
+    "z": 12
+  },
+  {
+    "inputs": {
+      "routing/stl.bin": "472cdc3e8d1d478c7e057a3a94cd14a7de3872701bf092953510bdb65df46f6d",
+      "routing/stl.canopy.bin": "0b6ea1774e5da70d0a039ebfe309d98a5cd8342a0916ad068c8f14e21f843c19",
+      "routing/stl.version.json": "657655cc1de3afa12fd3d900d60af5761ab51929853bbe0bbcb11b73892ba95f"
+    },
+    "region": "stl",
+    "sha256": "9a8ba61f13fb0fea098d07c3834275f81a432379e6c6e7e99a8ab2f29aa91a2f",
+    "size": 229855,
+    "source": "tree-cover",
+    "x": 1021,
+    "y": 1570,
+    "z": 12
+  }
+]

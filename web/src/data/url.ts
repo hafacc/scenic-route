@@ -49,11 +49,6 @@ export function hashedUrl(hash: string, path: string): string {
   return `${dataRoot()}d/${hash}/${path}`;
 }
 
-/** Same-origin, for what is not data: the walk heat tiles the service worker draws. */
-export function siteUrl(path: string): string {
-  return `${siteRoot()}${path}`;
-}
-
 /** What a missing unit answers, so callers handle it as they handle a missing file. */
 export function absent(path: string): Response {
   return new Response(null, {

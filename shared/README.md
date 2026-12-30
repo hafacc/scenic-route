@@ -2,8 +2,8 @@
 
 Contracts between the web app (`web/`) and the native apps: data only, no code the apps link.
 
-Everything under `fixtures/` is generated from the web's TypeScript sources. Do not edit it by hand;
-change the source and re-run the script that writes it, then commit both together.
+Everything under `fixtures/` but `walk-stop.json` is generated from the web's TypeScript sources. Do not
+edit it by hand; change the source and re-run the script that writes it, then commit both together.
 
 | file | what it is | written by |
 | --- | --- | --- |
@@ -14,10 +14,16 @@ change the source and re-run the script that writes it, then commit both togethe
 | `fixtures/cities.json` | The regions: bounds, time zone, layers, and the factors each can answer before its graph loads. | `web/scripts/export-shared.ts` |
 | `fixtures/url-state.json` | Share links: hashes and the state the web reads from them, states and the hash it writes. | `web/scripts/export-url-state.ts` (via `export-shared.ts`) |
 | `fixtures/walks.json` | The walk matcher's constants, small graphs, fix sequences with what the tracker and gap filler count, and the familiarity decay. | `web/scripts/export-walks.ts` (via `export-shared.ts`) |
+| `fixtures/walk-stop.json` | When a walk recorded with the app closed starts and ends: event sequences with whether a walk is being recorded after each, which both apps' recorders must follow. The web has no such recorder. | hand |
+| `fixtures/<wash>/` | Wash tiles (canopy so far) as the web's tile worker draws them in Chrome, per theme, with the data files they were drawn from: the Rust core's washes must match them (`crates/core/tests/<wash>.rs`). | `web/scripts/golden-washes.ts` (by hand) |
+| `basemap/light.json`, `basemap/dark.json` | The map style the apps load: the web's `mapStyle` with every overlay a lens or its extras show, overlay tiles and glyphs on the apps' local host `https://local.scenic.invalid/`, and each GeoJSON source an empty FeatureCollection the app points at `https://local.scenic.invalid/geojson/<region>/<source>.json`. | `web/scripts/export-basemap.ts` (via `export-shared.ts`) |
+| `tree-cover-manifest.json` | The tree data manifest (`web/src/tree-cover/manifest.json`): each region's tree, genus and pollen files and their formats, which the apps bundle. | `web/scripts/export-shared.ts` |
+| `basemap/fonts/` | The label glyph ranges the web ships (`web/static/fonts/`), which the apps bundle so labels draw offline. | `web/scripts/export-basemap.ts` (via `export-shared.ts`) |
+| `fixtures/vectors/` | Device-made vector tiles (tree dots, tree cover) as hashes of the web's bytes and of the data files they were made from: the core's encoders must match them byte for byte (`crates/ffi/src/overlays/golden_vectors.rs`). | `web/scripts/golden-vectors.ts` (by hand) |
 | `fixtures/routes/<city>.json` | Golden routes: the core's router over 300 seeded trips per region, for every lens the region offers. | `web/scripts/golden-routes.ts` |
 | `fixtures/routes/<city>.plans.json` | The rest of the worker's answers over the same trips: sun and shade, walk familiarity, the pollen wind lean, full plans with their directions and Google pins, the route cache and drags. | `web/scripts/golden-plans.ts` (via `golden-routes.ts`) |
 
-From `web/`, `bun run export-shared` rewrites every fixture but the golden routes. CI runs it and fails
+From `web/`, `bun run export-shared` rewrites every fixture but the golden routes and the wash tiles. CI runs it and fails
 if anything under `shared/` changes.
 
 ## Golden routes
@@ -71,3 +77,41 @@ and cost; it skips a region whose recorded inputs are missing or changed on this
 and `golden_directions.rs` rebuilds each card from its steps and checks its directions. Both hold
 every float to 1e-9 relative and every string and step sequence exactly; the plan test would also
 accept a card whose time is within 0.1% where the steps differ, but none does.
+
+## Wash tiles
+
+`fixtures/<wash>/` holds tiles drawn by the web's own renderer for that wash (`web/src/tiles/`),
+bundled into a page (`web/scripts/golden-washes-page.ts`) and run in Chrome exactly as the tile
+worker runs it, so it needs Chrome and Playwright and CI never regenerates it. From `web/`:
+
+```sh
+PLAYWRIGHT=/path/to/node_modules/playwright bun run golden-washes          # every wash
+PLAYWRIGHT=/path/to/node_modules/playwright bun run golden-washes canopy   # only those named
+```
+
+`PUBLIC` names the data folder (default `web/public`) and `CHROME` the browser binary when it isn't
+at the usual macOS path. The page fetches data files from that folder, a fresh page per tile; every
+file it read is copied to `<wash>/sources/<path>`, and nothing else. Each wash writes
+`<wash>/<theme>/<z>-<x>-<y>.png` and `<wash>/tiles.json`: the `params` it was drawn with (the web's
+`TileParams`), its `themes`, and its `tiles` (coordinates, region, pixel ratio and the `sources`
+each read). Rerun a wash after a change to its renderer, palette or the magnifier, and commit the
+tiles with the change.
+
+A wash is one entry in `WASHES` in `golden-washes.ts`. The core's test for it calls
+`check_wash` in `crates/core/tests/washes/mod.rs` with a draw function, which compares every
+premultiplied channel with the web's and prints the worst difference per tile.
+
+## Device-made vector tiles
+
+`fixtures/vectors/tiles.json` records vector tiles the web encodes on the device (tree dots, tree
+cover), each with the SHA-256 of its bytes and of every data file it was made from.
+`crates/ffi`'s `golden_vectors` test encodes the same tiles through `Overlays` and compares them
+byte for byte, wherever those data files are at hand with the same contents: a tile marked `kept`
+keeps its files in `vectors/<source>/sources/`, so CI checks it; the rest are read from `PUBLIC`
+(default `web/public`) and skipped where it differs. From `web/`:
+
+```sh
+bun run golden-vectors                 # every source
+bun run golden-vectors tree-cover      # only those named
+DUMP=/some/folder bun run golden-vectors   # also write the tiles, for comparing by hand
+```

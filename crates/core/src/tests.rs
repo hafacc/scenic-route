@@ -5,3 +5,4 @@ mod cost;
 mod fields;
 mod planner;
 mod transit;
+mod walks;

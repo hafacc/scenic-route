@@ -15,8 +15,13 @@ const FORMAT_VERSION: u32 = 1;
 const HEADER_BYTES: usize = 12;
 /// Slots 0..9 named genera, 10 "other wind-pollinated", 11 unnamed canopy.
 pub const SLOTS: usize = 12;
+/// The "other wind-pollinated" slot, which the legend calls "Other".
+pub const OTHER_SLOT: usize = 10;
 const UNNAMED_SLOT: usize = 11;
-const UNNAMED_KEY: &str = "unnamed";
+/// The key the legend toggles the unnamed canopy by.
+pub const UNNAMED_KEY: &str = "unnamed";
+// A level from here up reads as the peak.
+const PEAK_STATE: f64 = 0.7;
 // FULL_DENSITY and FULL_COVER in crates/tiler/src/pollen_field.rs.
 const FULL_DENSITY: f64 = 1.0;
 const FULL_COVER: f64 = 1.0;
@@ -34,10 +39,16 @@ pub struct PollenSlot {
     pub slot: usize,
     /// The genus key the legend toggles and the feed dates.
     pub key: String,
+    /// The legend's name for it, such as "Elm".
+    #[serde(default)]
+    pub common: String,
     /// The season when the feed has no date for this year.
     pub typical: Season,
     /// Its share of the unnamed canopy's mix.
     pub mix: f64,
+    /// The genus palette index the map draws it in.
+    #[serde(default)]
+    pub color: usize,
 }
 
 /// A city's pollen table, from web/src/tree-cover/manifest.json.
@@ -158,6 +169,40 @@ pub fn day_of_year(clock: &LocalClock) -> f64 {
     f64::from(DAYS_BEFORE_MONTH[(clock.month as usize).clamp(1, 12) - 1] + clock.day)
 }
 
+/// Where a flowering season stands on a day, as the pollen legend labels it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BloomPhase {
+    /// Rising toward the peak.
+    Early,
+    /// At or near full strength.
+    Peak,
+    /// Past the peak and falling.
+    Ending,
+}
+
+/// The phase of `season` on `day`, or None outside it (calendar.ts `phase`).
+pub fn bloom_phase(season: Season, day: f64) -> Option<BloomPhase> {
+    let state = bloom_state(season, day);
+    if state <= 0.0 {
+        None
+    } else if state >= PEAK_STATE {
+        Some(BloomPhase::Peak)
+    } else if day < season[1] {
+        Some(BloomPhase::Early)
+    } else {
+        Some(BloomPhase::Ending)
+    }
+}
+
+/// A slot's season in `year`: the feed's dates when the feed is that year's and has them, the
+/// typical ones otherwise.
+pub fn slot_season(slot: &PollenSlot, feed: Option<&PollenFeed>, year: i32) -> Season {
+    feed.filter(|feed| feed.year == i64::from(year))
+        .and_then(|feed| feed.dates.get(&slot.key))
+        .copied()
+        .unwrap_or(slot.typical)
+}
+
 /// 0..1: a raised cosine from start up to peak and down to end, 0 outside.
 pub fn bloom_state([start, peak, end]: Season, day: f64) -> f64 {
     if day <= start || day >= end {
@@ -180,10 +225,7 @@ pub fn pollen_levels(
     let mut levels = [0.0; SLOTS];
     let mut unnamed = 0.0;
     for slot in &table.slots {
-        let dated = feed
-            .filter(|feed| feed.year == i64::from(year))
-            .and_then(|feed| feed.dates.get(&slot.key));
-        let state = bloom_state(dated.copied().unwrap_or(slot.typical), day);
+        let state = bloom_state(slot_season(slot, feed, year), day);
         let level = if off.contains(&slot.key) { 0.0 } else { state };
         if let Some(entry) = levels.get_mut(slot.slot) {
             *entry = level;

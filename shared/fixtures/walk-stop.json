@@ -1,0 +1,663 @@
+{
+  "description": "When a background walk starts and ends, the same in both apps. Each case starts not recording; apply its events in order, each at its atMs, and after each check whether a walk is being recorded. start: the phone sensed walking or running with the switch on and background access granted, the fix inside a region or not. motion: a motion reading (walking, running, still, vehicle, cycling, unknown). fix: a location fix, accuracy in meters or null where the platform reports none. tick: time passing with no new reading. stop: the switch or access went. Each event is followed by a check of the deadlines at its time.",
+  "constants": {
+    "stillMs": 180000,
+    "rideMs": 30000,
+    "quietMs": 600000,
+    "longestMs": 10800000,
+    "moveMeters": 20,
+    "sureAccuracyMeters": 30
+  },
+  "cases": [
+    {
+      "name": "a walk starts only inside a region",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": false,
+          "recording": false
+        },
+        {
+          "atMs": 5000,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        }
+      ]
+    },
+    {
+      "name": "a sure fix outside every region ends the walk",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 10000,
+          "kind": "fix",
+          "lat": 40.75,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": false,
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "a vague fix outside every region does not",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 10000,
+          "kind": "fix",
+          "lat": 40.75,
+          "lng": -73.98,
+          "accuracy": 50,
+          "inRegion": false,
+          "recording": true
+        }
+      ]
+    },
+    {
+      "name": "a fix with no accuracy is not sure: it neither ends the walk nor moves",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 10000,
+          "kind": "fix",
+          "lat": 40.75,
+          "lng": -73.98,
+          "accuracy": null,
+          "inRegion": false,
+          "recording": true
+        },
+        {
+          "atMs": 20000,
+          "kind": "motion",
+          "motion": "still",
+          "recording": true
+        },
+        {
+          "atMs": 60000,
+          "kind": "fix",
+          "lat": 40.7504,
+          "lng": -73.98,
+          "accuracy": null,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 120000,
+          "kind": "fix",
+          "lat": 40.7508,
+          "lng": -73.98,
+          "accuracy": null,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 190000,
+          "kind": "fix",
+          "lat": 40.7512,
+          "lng": -73.98,
+          "accuracy": null,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 199000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 200000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "stillness ends a walk only once sure fixes stop moving twenty meters",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 0,
+          "kind": "fix",
+          "lat": 40.75,
+          "lng": -73.98,
+          "accuracy": 5,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 10000,
+          "kind": "motion",
+          "motion": "still",
+          "recording": true
+        },
+        {
+          "atMs": 60000,
+          "kind": "fix",
+          "lat": 40.7504,
+          "lng": -73.98,
+          "accuracy": 5,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 120000,
+          "kind": "fix",
+          "lat": 40.7508,
+          "lng": -73.98,
+          "accuracy": 5,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 180000,
+          "kind": "fix",
+          "lat": 40.7512,
+          "lng": -73.98,
+          "accuracy": 5,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 240000,
+          "kind": "fix",
+          "lat": 40.7516,
+          "lng": -73.98,
+          "accuracy": 5,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 300000,
+          "kind": "fix",
+          "lat": 40.75165,
+          "lng": -73.98,
+          "accuracy": 5,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 419000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 420000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "moving fixes keep a walk with no reading on foot",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 120000,
+          "kind": "fix",
+          "lat": 40.7504,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 240000,
+          "kind": "fix",
+          "lat": 40.7508,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 360000,
+          "kind": "fix",
+          "lat": 40.7512,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 480000,
+          "kind": "fix",
+          "lat": 40.7516,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 600000,
+          "kind": "fix",
+          "lat": 40.752,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 720000,
+          "kind": "fix",
+          "lat": 40.7524,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 840000,
+          "kind": "fix",
+          "lat": 40.7528,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 960000,
+          "kind": "fix",
+          "lat": 40.7532,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 1080000,
+          "kind": "fix",
+          "lat": 40.7536,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 1200000,
+          "kind": "fix",
+          "lat": 40.754,
+          "lng": -73.98,
+          "accuracy": 10,
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 1799000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 1800000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "thirty seconds in a vehicle end a walk",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 60000,
+          "kind": "motion",
+          "motion": "vehicle",
+          "recording": true
+        },
+        {
+          "atMs": 89000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 90000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "thirty seconds on a bike end a walk",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 60000,
+          "kind": "motion",
+          "motion": "cycling",
+          "recording": true
+        },
+        {
+          "atMs": 89000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 90000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "a reading on foot clears riding",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 60000,
+          "kind": "motion",
+          "motion": "cycling",
+          "recording": true
+        },
+        {
+          "atMs": 70000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 100000,
+          "kind": "tick",
+          "recording": true
+        }
+      ]
+    },
+    {
+      "name": "a reading on foot clears stillness, which then counts afresh",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 100000,
+          "kind": "motion",
+          "motion": "still",
+          "recording": true
+        },
+        {
+          "atMs": 200000,
+          "kind": "motion",
+          "motion": "running",
+          "recording": true
+        },
+        {
+          "atMs": 250000,
+          "kind": "motion",
+          "motion": "still",
+          "recording": true
+        },
+        {
+          "atMs": 429000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 430000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "ten minutes with neither a reading on foot nor moving fixes end a walk",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 599000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 600000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "a walk ends at three hours",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 1000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 1500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 2000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 2500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 3000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 3500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 4000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 4500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 5000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 5500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 6000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 6500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 7000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 7500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 8000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 8500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 9000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 9500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 10000000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 10500000,
+          "kind": "motion",
+          "motion": "walking",
+          "recording": true
+        },
+        {
+          "atMs": 10799000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 10800000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "an unknown reading changes nothing",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 0,
+          "kind": "motion",
+          "motion": "still",
+          "recording": true
+        },
+        {
+          "atMs": 100000,
+          "kind": "motion",
+          "motion": "unknown",
+          "recording": true
+        },
+        {
+          "atMs": 179000,
+          "kind": "tick",
+          "recording": true
+        },
+        {
+          "atMs": 180000,
+          "kind": "tick",
+          "recording": false
+        }
+      ]
+    },
+    {
+      "name": "the switch or access going ends a walk",
+      "events": [
+        {
+          "atMs": 0,
+          "kind": "start",
+          "inRegion": true,
+          "recording": true
+        },
+        {
+          "atMs": 10000,
+          "kind": "stop",
+          "recording": false
+        }
+      ]
+    }
+  ]
+}

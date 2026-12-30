@@ -1,0 +1,156 @@
+{
+  "regions": {
+    "nyc": [
+      {
+        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+        "label": "Tree pollen"
+      },
+      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
+      { "detail": "2017 LiDAR tree canopy · NYC OTI / NYC Parks", "label": "Tree canopy" },
+      {
+        "detail": "Ma et al. 2023, Individual structure mapping over six million trees for New York City (CC BY 4.0)",
+        "label": "Tree heights"
+      },
+      { "detail": "NYC Parks Forestry (ForMS) · NYC Open Data", "label": "Street trees" },
+      { "detail": "NYC Street Centerline (CSCL) · NYC Open Data", "label": "Streets" },
+      { "detail": "Staten Island Ferry (NYC DOT) & NYC Ferry GTFS", "label": "Ferries" },
+      { "detail": "MTA subway GTFS", "label": "Transit lines" },
+      { "detail": "LPC Individual Landmark Sites · NYC Open Data", "label": "Landmarks" },
+      { "detail": "PDC Outdoor Public Art · NYC Open Data, and OpenStreetMap", "label": "Public art" },
+      { "detail": "LPC Historic Districts · NYC Landmarks Preservation Commission", "label": "Historic districts" },
+      { "detail": "MapPLUTO · NYC Department of City Planning", "label": "Industrial land" },
+      { "detail": "NYC Building Footprints · NYC Open Data", "label": "Building shade" },
+      {
+        "detail": "Active Shed Permits · NYC DOB, and Digital Tax Map & condo billing lots · NYC Open Data",
+        "label": "Scaffolding"
+      },
+      {
+        "detail": "PLUTO, Dining Out & Open Streets · NYC Open Data, and OpenStreetMap",
+        "label": "Commercial streets"
+      }
+    ],
+    "sf": [
+      {
+        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+        "label": "Tree pollen"
+      },
+      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
+      {
+        "detail": "2013 Urban Forest Plan canopy analysis · SF Planning, and the 1 m LiDAR canopy height model for Alameda & Contra Costa · East Bay Regional Parks, CAL FIRE, USGS and Tukman Geospatial",
+        "label": "Tree canopy"
+      },
+      {
+        "detail": "SF Public Works street trees · DataSF, the Oakland Public Tree Inventory, and Berkeley's Arborwell street-tree survey",
+        "label": "Street trees"
+      },
+      {
+        "detail": "SF Basemap Street Centerlines · DataSF, and Street Centerlines · Alameda County GIS",
+        "label": "Streets"
+      },
+      { "detail": "San Francisco Bay Ferry GTFS · WETA (ODC-BY)", "label": "Ferries" },
+      {
+        "detail": "Analysis Neighborhoods · DataSF, city limits · Alameda County GIS, protected areas from the California Protected Areas Database (CPAD - www.calands.org). June 2024, and shoreline from US Census TIGER hydrography",
+        "label": "Land & parks"
+      },
+      {
+        "detail": "BART GTFS; Muni GTFS — reproduced with permission granted by the City and County of San Francisco, under a nonexclusive, limited and revocable license",
+        "label": "Transit lines"
+      },
+      {
+        "detail": "Article 10 landmark sites · SF Planning, and the Built Environment Resource Directory · California Office of Historic Preservation",
+        "label": "Landmarks"
+      },
+      {
+        "detail": "Civic Art Collection, the 1% Art Program inventory and StreetSmArts murals · DataSF, and OpenStreetMap",
+        "label": "Public art"
+      },
+      {
+        "detail": "Historic Districts · SF Planning, and the Cultural Heritage Survey's areas of primary importance and preservation zoning · City of Oakland",
+        "label": "Historic districts"
+      },
+      {
+        "detail": "Legacy Business Registry · SF Office of Small Business, filtered to those trading 50+ years",
+        "label": "Businesses"
+      },
+      {
+        "detail": "Land use and PDR zoning · SF Planning via DataSF, assessor parcel use codes · Alameda County GIS, and Existing Land Use 2020 · San Francisco Estuary Institute via MTC",
+        "label": "Industrial land"
+      },
+      {
+        "detail": "Building footprints with LiDAR heights · DataSF, and Overture Maps Foundation footprints (ODbL) with heights measured from the USGS 3DEP 2021 Alameda County LiDAR (public domain)",
+        "label": "Building shade"
+      },
+      { "detail": "USGS 3DEP / NASA WERK 1 m surface models (CC0)", "label": "Elevation" }
+    ],
+    "stl": [
+      {
+        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+        "label": "Tree pollen"
+      },
+      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
+      { "detail": "Meter-scale urban land cover for St. Louis · US EPA EnviroAtlas", "label": "Tree canopy" },
+      {
+        "detail": "Meta and World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0)",
+        "label": "Tree heights"
+      },
+      {
+        "detail": "City trees and the Forest Park tree inventory · City of St. Louis Forestry Division, the street tree inventory · City of Olivette, the plant records of the Missouri Botanical Garden, and the Tower Grove Park tree inventory · Tower Grove Park",
+        "label": "Street trees"
+      },
+      {
+        "detail": "Streets · City of St. Louis, street centerlines · St. Louis County GIS, and functional class roads · Illinois Department of Transportation",
+        "label": "Streets"
+      },
+      { "detail": "Public sidewalks · Metropolitan St. Louis Sewer District", "label": "Sidewalks" },
+      { "detail": "MetroLink GTFS · Metro Transit St. Louis", "label": "Transit lines" },
+      {
+        "detail": "City landmarks and National Register sites · City of St. Louis Planning & Urban Design Agency, County Landmarks · St. Louis County, and the National Register of Historic Places · National Park Service",
+        "label": "Landmarks"
+      },
+      {
+        "detail": "Murals · St. Louis Regional Arts Commission via the City of St. Louis, and OpenStreetMap",
+        "label": "Public art"
+      },
+      {
+        "detail": "Historic Districts · City of St. Louis Planning & Urban Design Agency, and County Landmarks districts and subdivisions · St. Louis County",
+        "label": "Historic districts"
+      },
+      {
+        "detail": "City limits · City of St. Louis, municipal boundaries · St. Louis County GIS, and East St. Louis and the rivers from US Census TIGER",
+        "label": "Land"
+      },
+      {
+        "detail": "Buildings with roof heights · City of St. Louis, and Overture Maps Foundation footprints (ODbL) with heights measured from the USGS 3DEP 2017 St. Louis and 2019 Hicks Dome LiDAR (public domain)",
+        "label": "Building shade"
+      },
+      { "detail": "USGS 3DEP 1 m digital elevation models (public domain)", "label": "Elevation" }
+    ]
+  },
+  "shared": [
+    {
+      "detail": "Overture Maps Foundation (CDLA-Permissive-2.0)",
+      "label": "Places",
+      "license": "licenses/CDLA-Permissive-2.0.txt"
+    },
+    { "detail": "OpenStreetMap contributors (ODbL)", "label": "Alley & park path names" },
+    {
+      "detail": "© Foursquare Labs, Inc. (Apache-2.0) — NOTICE",
+      "label": "Place listings from Foursquare",
+      "license": "licenses/foursquare-places-NOTICE.txt"
+    },
+    { "detail": "OpenStreetMap contributors (ODbL)", "label": "Paths & street trees" },
+    { "detail": "OpenStreetMap contributors (ODbL)", "label": "Highways & rail" },
+    { "detail": "Protomaps vector tiles · OpenStreetMap contributors, ODbL", "label": "Basemap" },
+    { "detail": "MapLibre GL JS (BSD-3-Clause) and Protomaps basemap styles", "label": "Map rendering" },
+    {
+      "detail": "Noto Sans by the Noto Project Authors (SIL OFL 1.1) — license",
+      "label": "Map lettering",
+      "license": "licenses/noto-sans-OFL.txt"
+    },
+    {
+      "detail": "Feather, Phosphor, Bootstrap and Flat Color Icons (MIT), Material Design icons (Apache-2.0), Simple Icons (CC0), and Game Icons by Delapouite (CC BY 3.0) — NOTICE",
+      "label": "Icons",
+      "license": "licenses/icons-NOTICE.txt"
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 //! a port of `RoutingEngine` (web/src/routing/engine.ts) and `RouteContexts` (contexts.ts).
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::alternatives::Plan;
 use crate::calendar::LocalClock;
@@ -103,7 +104,7 @@ pub struct PrepareReport {
 /// # }
 /// ```
 pub struct Router {
-    pub(crate) graph: Graph,
+    pub(crate) graph: Arc<Graph>,
     config: CityConfig,
     feeds: CityFeeds,
     pub(crate) fields: RouteFields,
@@ -148,6 +149,11 @@ pub struct PlanReply {
 impl Router {
     /// A router over a decoded graph and its feeds.
     pub fn new(graph: Graph, config: CityConfig, feeds: CityFeeds) -> Self {
+        Self::shared(Arc::new(graph), config, feeds)
+    }
+
+    /// A router over a graph other readers hold too, so it is decoded once.
+    pub fn shared(graph: Arc<Graph>, config: CityConfig, feeds: CityFeeds) -> Self {
         let fields = RouteFields {
             max_ferry_wait_seconds: config
                 .max_ferry_wait_seconds
@@ -184,6 +190,11 @@ impl Router {
     /// The graph.
     pub fn graph(&self) -> &Graph {
         &self.graph
+    }
+
+    /// The graph, shared, for reading while the router plans.
+    pub fn shared_graph(&self) -> Arc<Graph> {
+        Arc::clone(&self.graph)
     }
 
     /// The prepared fields.

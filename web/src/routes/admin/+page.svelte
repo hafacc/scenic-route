@@ -2,13 +2,14 @@
 // Linked from nowhere and left out of the sitemap and the offline shell: only admins come here.
 
 import { onMount } from "svelte";
+import BrandMark from "../../../components/brand-mark.svelte";
 import Icon from "../../../components/icon.svelte";
 import PageHead from "../../../components/page-head.svelte";
 import type { AuthState } from "../../../components/shell-types";
 import SignInForm from "../../../components/sign-in-form.svelte";
 import { describeAuthError } from "../../auth-errors";
 import { refreshClaims, signOutUser, watchAuth } from "../../firebase";
-import { FiLogOut, FiMapPin, FiRefreshCw } from "../../icons/glyphs";
+import { FiLogOut, FiRefreshCw } from "../../icons/glyphs";
 import { EXPLORER_PAGE, LENSES_PAGE } from "../../pages";
 import { pageMetadata } from "../../site";
 
@@ -60,11 +61,7 @@ async function checkAgain(): Promise<void> {
 
 <main class="mx-auto flex max-w-sm flex-col gap-6 px-5 py-16">
   <header class="flex items-center gap-3">
-    <span
-      class="scenic-logo-pin grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-lg"
-    >
-      <Icon icon={FiMapPin} class="h-5 w-5" aria-hidden="true" />
-    </span>
+    <BrandMark class="scenic-logo h-11 w-11 shrink-0 rounded-[22%] shadow-lg" />
     <div class="min-w-0">
       <h1 class="text-lg font-semibold tracking-tight">Scenic Route admin</h1>
       <p class="text-xs text-slate-500 dark:text-slate-400">

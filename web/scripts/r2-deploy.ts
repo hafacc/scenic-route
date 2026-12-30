@@ -1,11 +1,13 @@
 // Moves a deploy's data into the bucket and keeps the bucket to the live deploy and the one before it.
 //   upload [--verify]  every deploy unit with no done/ marker: its files under d/<hash>/, then the marker
-//   finish             after the Pages deploy: the deploy's manifest, then retention
+//   finish             after the Pages deploy: the deploy's manifest, the data generation's pointer
+//                      for the native apps, then retention
 //   compare            one-off: the site's copy and the bucket's agree byte for byte
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import sharedGeneration from "../../shared/data-generation.json";
 import { isFeedPath, unitOf } from "../src/data/units";
 import { cacheControl, contentType } from "./content-type";
 import { type DataConfig, DEPLOYED_DATA } from "./data-config";
@@ -13,10 +15,12 @@ import {
   type DataUnits,
   dataFiles,
   groupUnits,
+  hashesOf,
   PUBLIC_DIR,
   readDataUnits,
   type UnitEntry,
 } from "./data-units";
+import { POINTER_KEY } from "./feeds";
 import {
   deleteKeys,
   getJson,
@@ -34,12 +38,41 @@ const PUT_LANES = 48;
 const KEPT_MANIFESTS = 2;
 // Of R2's 10 GB free tier.
 const WARN_BYTES = 8e9;
+// The newest pointer of each of this many generations keeps its units, so an older app still reads.
+const KEPT_GENERATIONS = 2;
+
+/** The data generation this checkout's readers understand; bumped when a reader would misread a file. */
+export const DATA_GENERATION: number = sharedGeneration.generation;
+
+const DATA_POINTER_PREFIX = "live/data-";
 
 export interface Manifest {
   sha: string;
   at: string;
   base: string;
+  // Absent from manifests written before generations existed.
+  generation?: number;
   units: Record<string, UnitEntry>;
+}
+
+/** What an installed app built for one data generation reads: `live/data-<generation>.json`. */
+export interface DataPointer {
+  generation: number;
+  base: string;
+  units: Record<string, string>; // the same map as the shell's data.json
+  feeds: string; // the feed pointer's key
+  at: string;
+}
+
+/** The bucket key of a generation's data pointer. */
+export function dataPointerKey(generation: number): string {
+  return `${DATA_POINTER_PREFIX}${generation}.json`;
+}
+
+// Null for a key under the prefix that is not a generation's pointer.
+function pointerGeneration(key: string): number | null {
+  const match = /^live\/data-(\d+)\.json$/.exec(key);
+  return match === null ? null : Number(match[1]);
 }
 
 export interface Marker {
@@ -172,7 +205,10 @@ export interface Collected {
   keptBytes: number;
 }
 
-/** Writes this deploy's manifest, then deletes every unit the newest two manifests don't name. */
+/**
+ * Writes this deploy's manifest and its generation's data pointer, then deletes every unit that
+ * neither the newest two manifests nor the newest two generations' pointers name.
+ */
 export async function finishDeploy(
   client: S3Like,
   manifest: Manifest,
@@ -183,6 +219,19 @@ export async function finishDeploy(
     client,
     manifestKey(at, manifest.sha),
     JSON.stringify(manifest),
+  );
+  const generation = manifest.generation ?? DATA_GENERATION;
+  const dataPointer: DataPointer = {
+    generation,
+    base: manifest.base,
+    units: hashesOf(manifest.units),
+    feeds: POINTER_KEY,
+    at: manifest.at,
+  };
+  await putObject(
+    client,
+    dataPointerKey(generation),
+    `${JSON.stringify(dataPointer)}\n`,
   );
   // The stamp leads the key, so name order is time order.
   const manifests = (await listPrefix(client, "manifests/"))
@@ -199,6 +248,28 @@ export async function finishDeploy(
     for (const entry of Object.values(read.value.units)) {
       named.add(entry.hash);
       units.set(entry.hash, entry);
+    }
+  }
+  // A superseded generation's pointer stops moving, and an app built for it reads frozen data.
+  const allGenerations = (await listPrefix(client, DATA_POINTER_PREFIX))
+    .map(({ key }) => pointerGeneration(key))
+    .filter((found): found is number => found !== null)
+    .sort((left, right) => left - right);
+  const generations = allGenerations.slice(-KEPT_GENERATIONS);
+  // Gone before its units are, so an app that old finds no pointer rather than one naming deleted files.
+  await deleteKeys(
+    client,
+    allGenerations.slice(0, -KEPT_GENERATIONS).map(dataPointerKey),
+  );
+  for (const kept of generations) {
+    const read = await getJson<DataPointer>(client, dataPointerKey(kept));
+    if (read === null) {
+      throw new Error(
+        `${dataPointerKey(kept)} was listed but could not be read`,
+      );
+    }
+    for (const hash of Object.values(read.value.units)) {
+      named.add(hash);
     }
   }
   const dropped: string[] = [];
@@ -319,7 +390,13 @@ if (import.meta.main) {
     const at = new Date();
     await finishDeploy(
       r2Client(),
-      { sha, at: at.toISOString(), base, units: units.deploy },
+      {
+        sha,
+        at: at.toISOString(),
+        base,
+        generation: DATA_GENERATION,
+        units: units.deploy,
+      },
       at,
     );
   } else if (command === "compare") {

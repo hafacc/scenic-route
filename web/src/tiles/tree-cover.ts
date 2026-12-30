@@ -32,7 +32,8 @@ export function coverRamp(color: string): Ramp {
 
 const ramps = new Map<string, Ramp>();
 
-function rampFor(color: Record<ThemeName, string>): Ramp {
+/** The one-color ramp for the worker's theme, kept per color. */
+export function rampFor(color: Record<ThemeName, string>): Ramp {
   const hex = color[themeName()];
   let ramp = ramps.get(hex);
   if (!ramp) {

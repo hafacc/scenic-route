@@ -9,10 +9,12 @@ import {
   DEFAULT_LENS_STATE,
   DEFAULT_ROUTE_STATE,
   DEFAULT_WEIGHTS,
+  decodeDestQuery,
   decodeLenses,
   decodeRoute,
   decodeView,
   encodeLenses,
+  encodeLensShare,
   encodeRoute,
   encodeView,
   formatHash,
@@ -213,6 +215,59 @@ const VIEW_STATES: readonly ViewArguments[] = [
   },
 ];
 
+// Whole lens-mode links: the lens keys, a pin, the camera and region, the pollen trees, a looked-up text.
+const LINK_HASHES: readonly string[] = [
+  "#pin=40.741895,-73.989308",
+  "#to=40.785091,-73.968285&lens=pollen&alt=1&sun=sun&hills=none&ferries=1&at=40.7128,-74.006,15.5&city=nyc&pollen-off=Quercus,unnamed",
+  "#q=4651%20Maryland%20Ave&city=stl",
+  "#q=%20%20",
+  "#from=38.64,-90.26&to=38.65,-90.25&at=38.645,-90.255,16&city=stl",
+  "#lens=historic&alt=0",
+  "#at=40.7,-73.9,14&city=nyc",
+];
+
+interface LinkArguments {
+  state: LensUrlState;
+  camera: Camera | null;
+  city: string;
+  pricesPollen: boolean;
+  pollenOff: string[];
+}
+
+const LINK_STATES: readonly LinkArguments[] = [
+  {
+    state: { ...DEFAULT_LENS_STATE, pin: PLACES.pin },
+    camera: null,
+    city: "nyc",
+    pricesPollen: false,
+    pollenOff: [],
+  },
+  {
+    state: { ...DEFAULT_LENS_STATE, ...PLACES, lens: "pollen", alt: 1 },
+    camera: CAMERA,
+    city: "nyc",
+    pricesPollen: true,
+    pollenOff: ["unnamed", "Quercus"],
+  },
+  {
+    state: { ...DEFAULT_LENS_STATE, dest: PLACES.dest, lens: "rain" },
+    camera: CAMERA,
+    city: "nyc",
+    pricesPollen: false,
+    pollenOff: ["Quercus"],
+  },
+  {
+    state: { ...DEFAULT_LENS_STATE, dest: PLACES.dest, alt: 0 },
+    camera: {
+      center: { lat: 38.6451234567, lng: -90.2551234567 },
+      zoom: 16.789,
+    },
+    city: "stl",
+    pricesPollen: false,
+    pollenOff: [],
+  },
+];
+
 /** Share-link decode and encode cases, with the outputs src/url-state.ts gives. */
 export function exportUrlState(): unknown {
   return {
@@ -246,6 +301,13 @@ export function exportUrlState(): unknown {
         hash,
         state: decodeView(hashParams(hash)),
       })),
+      // A whole lens-mode link, read by all three readers.
+      links: LINK_HASHES.map((hash) => ({
+        hash,
+        lenses: decodeLenses(hashParams(hash)),
+        view: decodeView(hashParams(hash)),
+        query: decodeDestQuery(hashParams(hash)),
+      })),
     },
     encode: {
       route: ROUTE_STATES.map((state) => ({
@@ -260,6 +322,19 @@ export function exportUrlState(): unknown {
         ...view,
         hash: formatHash(
           encodeView(view.camera, view.overlays, view.city, view.pollenOff),
+        ),
+      })),
+      // The lens-mode share link, as the lens controls compose it.
+      links: LINK_STATES.map((link) => ({
+        ...link,
+        hash: formatHash(
+          encodeLensShare(
+            link.state,
+            link.camera,
+            link.city,
+            link.pricesPollen,
+            link.pollenOff,
+          ),
         ),
       })),
     },

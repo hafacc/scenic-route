@@ -10,6 +10,10 @@ use crate::js::js_round;
 pub const WALK_HALF_LIFE_MS: f64 = 30.0 * 24.0 * 60.0 * 60.0 * 1000.0;
 /// Half the multiplier's room, so a familiar street costs at least half and a known one at most 1.5x.
 pub const FAMILIAR_REACH: f64 = 0.5;
+/// Below this a record is a ghost of one walk four months gone, and is dropped on write.
+pub const FORGOTTEN_WEIGHT: f64 = 0.05;
+/// How long the apps keep a street not walked again: six months (183 days), whatever its weight.
+pub const WALK_KEEP_MS: f64 = 183.0 * 24.0 * 60.0 * 60.0 * 1000.0;
 
 /// An exponentially decaying count of walks along one street, decayed lazily from `at`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +38,15 @@ impl WalkRecord {
             at: now,
         }
     }
+}
+
+/// Counts one sighting of the street `key` at `now`, first dropping every record faded under
+/// [`FORGOTTEN_WEIGHT`], so a region's records stay the size of what is still remembered (the
+/// web's `WalkHistory.record`).
+pub fn record_walk(records: &mut HashMap<u64, WalkRecord>, key: u64, now: f64) {
+    records.retain(|_, record| record.decayed(now) >= FORGOTTEN_WEIGHT);
+    let next = WalkRecord::sighted(records.get(&key), now);
+    records.insert(key, next);
 }
 
 /// Familiarity in [0, 1]: whole after one recent walk, which more walks only keep from fading.

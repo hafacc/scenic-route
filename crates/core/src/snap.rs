@@ -188,6 +188,41 @@ impl SnapIndex {
         best
     }
 
+    /// The nearest indexed edge within `max_meters` of `point`, in any component: (edge, meters
+    /// away, meters from a). The block of cells searched grows with `max_meters`; on a tie the
+    /// edge met first wins, as on the web.
+    pub fn nearest_edge(
+        &self,
+        graph: &Graph,
+        point: LatLng,
+        max_meters: f64,
+    ) -> Option<(usize, f64, f64)> {
+        let (center_x, center_y) = self.center_cell(graph, point);
+        let ring = (max_meters / self.cell_meters).ceil() as i64;
+        let mut best: Option<(usize, f64, f64)> = None;
+        let mut visited: HashSet<u32> = HashSet::new();
+        for cell_x in center_x - ring..=center_x + ring {
+            for cell_y in center_y - ring..=center_y + ring {
+                let Some(edges) = self.cells.get(&cell_key(cell_x, cell_y)) else {
+                    continue;
+                };
+                for &edge in edges {
+                    if !visited.insert(edge) {
+                        continue;
+                    }
+                    let edge = edge as usize;
+                    let (meters_from_a, _, distance_meters) = project_to_edge(graph, edge, point);
+                    if distance_meters <= max_meters
+                        && best.is_none_or(|(_, nearest, _)| distance_meters < nearest)
+                    {
+                        best = Some((edge, distance_meters, meters_from_a));
+                    }
+                }
+            }
+        }
+        best
+    }
+
     /// Both ends snapped into the component that puts them nearest the query points.
     pub fn snap_pair(
         &self,

@@ -425,6 +425,16 @@ export async function goldenCity(
     },
     naturalist,
   );
+  const { cards, ...planned } = plans;
+  found.push(
+    ...(await settle(check, `routes/${city.id}.cards.json`, {
+      city: city.id,
+      graph: { hash: graph.hash, keyHash: graph.keyHash },
+      // Every file the plans read, the track shapes among them.
+      inputs: Object.fromEntries(inputs),
+      cards,
+    })),
+  );
   found.push(
     ...(await settle(check, `routes/${city.id}.plans.json`, {
       city: city.id,
@@ -441,7 +451,7 @@ export async function goldenCity(
         local,
         dateMs: clock.dateMs,
       })),
-      ...plans,
+      ...planned,
     })),
   );
   console.log(
