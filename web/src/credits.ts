@@ -219,6 +219,92 @@ export const CITY_SOURCES: Record<string, readonly DataSource[]> = {
       detail: "USGS 3DEP 1 m digital elevation models (public domain)",
     },
   ],
+  // The city publishes "as is" and reserves its rights, and DVRPC, PennDOT, New Jersey and PATCO state no license, so naming them is a courtesy.
+  phl: [
+    {
+      label: "Tree pollen",
+      detail:
+        "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+    },
+    {
+      label: "Wind forecast",
+      detail: "Hourly wind forecast · National Weather Service",
+    },
+    {
+      label: "Tree canopy",
+      detail:
+        "2018 tree canopy assessment · City of Philadelphia and the University of Vermont Spatial Analysis Lab, and meter-scale urban land cover for Philadelphia · US EPA EnviroAtlas",
+    },
+    // CC BY 4.0 makes this credit a license condition.
+    {
+      label: "Tree heights",
+      detail:
+        "Meta and World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0)",
+    },
+    {
+      label: "Street trees",
+      detail: "2026 tree inventory · Philadelphia Parks & Recreation",
+    },
+    {
+      label: "Streets",
+      detail:
+        "Street centerlines and curbs · City of Philadelphia, local and state roads · Pennsylvania Department of Transportation, and road centerlines · New Jersey Office of GIS",
+    },
+    {
+      label: "Sidewalks",
+      detail:
+        "Pedestrian network · Delaware Valley Regional Planning Commission",
+    },
+    // SEPTA licenses its trip planning data for reuse, but not its logos.
+    {
+      label: "Transit lines",
+      detail: "SEPTA GTFS, and PATCO GTFS · Delaware River Port Authority",
+    },
+    // CC BY 4.0 makes this credit a license condition too.
+    {
+      label: "Landmarks",
+      detail:
+        "National Register of Historic Places · National Park Service (NPS) (CC BY 4.0)",
+    },
+    {
+      label: "Public art",
+      detail:
+        "Percent for Art and park monuments · City of Philadelphia, and OpenStreetMap",
+    },
+    {
+      label: "Historic districts",
+      detail: "Local historic districts · Philadelphia Historical Commission",
+    },
+    {
+      label: "Industrial land",
+      detail:
+        "2023 land use · Philadelphia City Planning Commission, and 2023 land use · Delaware Valley Regional Planning Commission",
+    },
+    {
+      label: "Commercial streets",
+      detail:
+        "2023 land use, sidewalk cafes and streeteries · City of Philadelphia, and OpenStreetMap",
+    },
+    {
+      label: "Addresses",
+      detail:
+        "Address points · City of Philadelphia, and address points · New Jersey Office of GIS",
+    },
+    {
+      label: "Land",
+      detail:
+        "City limits · City of Philadelphia, and Upper Darby, Camden and the rivers from US Census TIGER",
+    },
+    {
+      label: "Building shade",
+      detail:
+        "Building footprints with roof heights · City of Philadelphia, 2015 building outlines · Delaware Valley Regional Planning Commission, and Overture Maps Foundation footprints (ODbL) with heights measured from the USGS 3DEP 2015 Delaware Valley LiDAR (public domain)",
+    },
+    {
+      label: "Elevation",
+      detail: "USGS 3DEP 1 m digital elevation models (public domain)",
+    },
+  ],
 };
 
 export const SHARED_SOURCES: readonly DataSource[] = [

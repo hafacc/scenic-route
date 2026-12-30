@@ -86,6 +86,16 @@ const GOLDEN_QUERIES: Readonly<Record<string, readonly string[]>> = {
     "4651 Maryland Ave",
     "7700 Forsyth Blvd",
   ],
+  phl: [
+    "1234 Market St",
+    "Reading Terminal Market",
+    "30th Street Station",
+    "69th Street Transit Center",
+    "401 Market St Camden",
+    "Rittenhouse Square",
+    "1100 S 9th St",
+    "reading terminl market",
+  ],
 };
 
 // Inputs the native side cannot get wrong but must agree on: nothing, one letter, punctuation.

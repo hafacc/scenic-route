@@ -27,6 +27,7 @@ import {
   inverseTmerc,
   polygonsOfMask,
   ringToCoords,
+  type Tmerc,
   UTM_15N,
 } from "./canopy-raster";
 import { boxOf, densify } from "./geometry";
@@ -122,22 +123,24 @@ const COUNTY_PIECE_FLOOR = 120;
 const MIN_LAND_PIECE_SQUARE_METERS = 1_000;
 
 // polygon-clipping's closed ring of [lng, lat] pairs.
-type Ring = [number, number][];
+export type Ring = [number, number][];
 
-type GeoJsonGeometry =
+export type GeoJsonGeometry =
   | { type: "Polygon"; coordinates: Ring[] }
   | { type: "MultiPolygon"; coordinates: Ring[][] }
   | { type: "LineString"; coordinates: [number, number][] }
   | { type: "MultiLineString"; coordinates: [number, number][][] }
   | { type: "Point"; coordinates: [number, number] };
 
-interface GeoJsonFeature<Properties> {
+export interface GeoJsonFeature<Properties> {
   id?: number;
   geometry?: GeoJsonGeometry | null;
   properties?: Properties | null;
 }
 
-function polygonsOf(geometry: GeoJsonGeometry | null | undefined): Ring[][] {
+export function polygonsOf(
+  geometry: GeoJsonGeometry | null | undefined,
+): Ring[][] {
   if (geometry?.type === "Polygon") {
     return [geometry.coordinates];
   } else if (geometry?.type === "MultiPolygon") {
@@ -147,7 +150,7 @@ function polygonsOf(geometry: GeoJsonGeometry | null | undefined): Ring[][] {
   }
 }
 
-function lineStringsOf(
+export function lineStringsOf(
   geometry: GeoJsonGeometry | null | undefined,
 ): [number, number][][] {
   if (geometry?.type === "LineString") {
@@ -159,14 +162,14 @@ function lineStringsOf(
   }
 }
 
-function toPolygons(multi: Ring[][]): Polygon[] {
+export function toPolygons(multi: Ring[][]): Polygon[] {
   return multi.map((polygon) =>
     polygon.map((ring) => ring.map(([lng, lat]) => ({ lat, lng }))),
   );
 }
 
 // Flat-earth shoelace, with longitude scaled at the ring's mean latitude.
-function ringAreaSquareMeters(ring: Ring): number {
+export function ringAreaSquareMeters(ring: Ring): number {
   let doubled = 0;
   let latitude = 0;
   for (
@@ -205,7 +208,11 @@ function centroidOf(polygons: readonly Ring[][]): Coord {
   return { lat: lat / (3 * area), lng: lng / (3 * area) };
 }
 
-function geoJsonQuery(service: string, where: string, outFields: string): URL {
+export function geoJsonQuery(
+  service: string,
+  where: string,
+  outFields: string,
+): URL {
   const url = new URL(service);
   url.searchParams.set("where", where);
   url.searchParams.set("outFields", outFields);
@@ -290,7 +297,7 @@ interface Box {
   north: number;
 }
 
-function boxOfRings(multi: readonly Ring[][]): Box {
+export function boxOfRings(multi: readonly Ring[][]): Box {
   const box: Box = {
     west: Number.POSITIVE_INFINITY,
     south: Number.POSITIVE_INFINITY,
@@ -308,7 +315,7 @@ function boxOfRings(multi: readonly Ring[][]): Box {
   return box;
 }
 
-async function fetchRivers(box: Box): Promise<Ring[][]> {
+export async function fetchRivers(box: Box, place: string): Promise<Ring[][]> {
   const url = geoJsonQuery(HYDRO_SERVICE, `MTFCC IN ${RIVER_CODES}`, "NAME");
   envelopeQuery(url, {
     west: box.west - WATER_MARGIN_DEGREES,
@@ -316,13 +323,16 @@ async function fetchRivers(box: Box): Promise<Ring[][]> {
     east: box.east + WATER_MARGIN_DEGREES,
     north: box.north + WATER_MARGIN_DEGREES,
   });
-  const features = await cached("tigerweb-stl-rivers", url.toString(), () =>
-    fetchFeatures<GeoJsonFeature<unknown>>(url.toString(), {
-      attempts: MAX_ATTEMPTS,
-    }),
+  const features = await cached(
+    `tigerweb-${place}-rivers`,
+    url.toString(),
+    () =>
+      fetchFeatures<GeoJsonFeature<unknown>>(url.toString(), {
+        attempts: MAX_ATTEMPTS,
+      }),
   );
   if (features.length === 0) {
-    throw new Error("TIGERweb returned no river over St. Louis");
+    throw new Error(`TIGERweb returned no river over ${place}`);
   }
   return features.flatMap((feature) => polygonsOf(feature.geometry));
 }
@@ -371,7 +381,7 @@ async function buildStlLand(): Promise<StlLand> {
       !joinedTest(piece.centroid),
   );
   const ground = union(filled as Geometry, eastStLouis as Geometry) as Ring[][];
-  const rivers = await fetchRivers(boxOfRings(ground));
+  const rivers = await fetchRivers(boxOfRings(ground), "stl");
   const cut = difference(ground as Geometry, rivers as Geometry) as Ring[][];
   const kept = cut.filter(
     ([outer]) => ringAreaSquareMeters(outer) >= MIN_LAND_PIECE_SQUARE_METERS,
@@ -530,14 +540,14 @@ async function fetchLayer<Properties>(
   return features;
 }
 
-interface Tally {
+export interface Tally {
   kept: number;
   offLand: number;
   degenerate: number;
 }
 
 // Kept when either end or the middle passes `keep`, so river bridges survive the water cut.
-function appendLines(
+export function appendLines(
   segments: Segment[],
   geometry: GeoJsonGeometry | null | undefined,
   keep: (coord: Coord) => boolean,
@@ -576,11 +586,15 @@ function appendLines(
   }
 }
 
-function emptyTally(): Tally {
+export function emptyTally(): Tally {
   return { kept: 0, offLand: 0, degenerate: 0 };
 }
 
-function describeTally(name: string, rows: number, tally: Tally): string {
+export function describeTally(
+  name: string,
+  rows: number,
+  tally: Tally,
+): string {
   return `${name} ${tally.kept} of ${rows} rows (${tally.offLand} off land, ${tally.degenerate} degenerate)`;
 }
 
@@ -862,7 +876,9 @@ export async function fetchStlCityTreeRows(): Promise<
   return features;
 }
 
-function pointOf(geometry: GeoJsonGeometry | null | undefined): Coord | null {
+export function pointOf(
+  geometry: GeoJsonGeometry | null | undefined,
+): Coord | null {
   if (geometry?.type !== "Point") {
     return null;
   }
@@ -1017,7 +1033,7 @@ export async function fetchStlTrees(): Promise<Tree[]> {
 const MULC_URL = "https://enviroatlas.epa.gov/download/SLMO_MULC_tif.zip";
 const MULC_ENTRY = "SLMO_MULC_tif/SLMO_MULC/SLMO_MULC.tif";
 // EnviroAtlas MULC classes: 40 tree and forest, 91 woody wetland.
-const CANOPY_CLASSES: readonly number[] = [40, 91];
+export const CANOPY_CLASSES: readonly number[] = [40, 91];
 const MULC_NODATA = 255;
 // 1 at each canopy class's byte, so a cell's test is one read; the nodata byte is no class.
 const CANOPY_BYTES = new Uint8Array(256);
@@ -1029,13 +1045,13 @@ const UTM_15N_EPSG = 26915;
 // Meta/WRI's 1 m global canopy height model, one quadkey tile; uint8 meters on web mercator.
 const CHM_URL =
   "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/023111311.tif";
-const WEB_MERCATOR_EPSG = 3857;
+export const WEB_MERCATOR_EPSG = 3857;
 const MERCATOR_RADIUS_METERS = 6_378_137.0;
 
 // As scripts/alcc.ts traces its canopy, so the two regions' polygons read alike.
-const BLOCK = 256;
-const SIMPLIFY_METERS = 0.75;
-const MINIMUM_SQUARE_METERS = 4;
+export const BLOCK = 256;
+export const SIMPLIFY_METERS = 0.75;
+export const MINIMUM_SQUARE_METERS = 4;
 const PROGRESS_ROWS = 10;
 
 const HEIGHT_DIR = join(CACHE_DIR, "stl-chm");
@@ -1065,7 +1081,7 @@ async function chmPath(): Promise<string> {
   );
 }
 
-interface GeoImage {
+export interface GeoImage {
   getWidth(): number;
   getHeight(): number;
   getOrigin(): number[];
@@ -1074,13 +1090,13 @@ interface GeoImage {
   readRasters(options: { window: number[] }): Promise<unknown>;
 }
 
-async function openImage(path: string): Promise<GeoImage> {
+export async function openImage(path: string): Promise<GeoImage> {
   const tiff = await fromFile(path);
   return (await tiff.getImage()) as unknown as GeoImage;
 }
 
 // Checks what a wrong assumption would silently shift rather than break.
-function checkGrid(
+export function checkGrid(
   name: string,
   image: GeoImage,
   epsg: number,
@@ -1118,7 +1134,7 @@ function mercatorOf({ lat, lng }: Coord): {
 
 // Where a block's cell centers land in the height model's cells, by its four corners: the
 // mapping bends by about a centimeter across 256 m, so bilinear between them is exact enough.
-interface BlockMapping {
+export interface BlockMapping {
   columnAt: (column: number, row: number) => number;
   rowAt: (column: number, row: number) => number;
   minColumn: number;
@@ -1127,15 +1143,16 @@ interface BlockMapping {
   maxRow: number;
 }
 
-function blockMapping(
+export function blockMapping(
   originX: number,
   originY: number,
   chmOrigin: number[],
   chmCell: number,
+  projection: Tmerc,
 ): BlockMapping {
   const corner = (column: number, row: number) => {
     const { easting, northing } = mercatorOf(
-      inverseTmerc(UTM_15N, originX + column + 0.5, originY - row - 0.5),
+      inverseTmerc(projection, originX + column + 0.5, originY - row - 0.5),
     );
     return {
       column: (easting - chmOrigin[0]) / chmCell,
@@ -1167,20 +1184,21 @@ function blockMapping(
 }
 
 // A block key, row-major past any column the land cover has.
-const BLOCK_KEY_STRIDE = 1_000_000;
+export const BLOCK_KEY_STRIDE = 1_000_000;
 
 // The blocks the land can reach: those its boundary might run through, one block either side, and
 // those whose center is on land. Any other block's canopy is all off land, which the cut drops.
-function landBlocks(
+export function landBlocks(
   land: readonly Polygon[],
   originX: number,
   originY: number,
   rows: { first: number; last: number },
   columns: { first: number; last: number },
+  projection: Tmerc,
 ): Set<number> {
   const blocks = new Set<number>();
   const blockOf = ({ lat, lng }: Coord) => {
-    const { x: easting, y: northing } = forwardTmerc(UTM_15N, lng, lat);
+    const { x: easting, y: northing } = forwardTmerc(projection, lng, lat);
     return {
       column: Math.floor((easting - originX) / BLOCK),
       row: Math.floor((originY - northing) / BLOCK),
@@ -1215,7 +1233,7 @@ function landBlocks(
         !blocks.has(key) &&
         onLand(
           inverseTmerc(
-            UTM_15N,
+            projection,
             originX + (column + 0.5) * BLOCK,
             originY - (row + 0.5) * BLOCK,
           ),
@@ -1244,7 +1262,7 @@ function tracePath(key: string): string {
 }
 
 // Counts, rings per polygon, points per ring, then each point's latitude and longitude as float64.
-function encodeTrace(polygons: readonly Polygon[]): Uint8Array {
+export function encodeTrace(polygons: readonly Polygon[]): Uint8Array {
   let rings = 0;
   let points = 0;
   for (const polygon of polygons) {
@@ -1275,7 +1293,7 @@ function encodeTrace(polygons: readonly Polygon[]): Uint8Array {
   return new Uint8Array(buffer);
 }
 
-function decodeTrace(bytes: Uint8Array): Polygon[] {
+export function decodeTrace(bytes: Uint8Array): Polygon[] {
   const buffer = bytes.buffer.slice(
     bytes.byteOffset,
     bytes.byteOffset + bytes.byteLength,
@@ -1418,6 +1436,7 @@ async function traceCanopyBlocks(land: Polygon[]): Promise<StlCanopy> {
     originY,
     { first: firstRow, last: lastRow },
     { first: firstColumn, last: lastColumn },
+    UTM_15N,
   );
   console.error(
     `  stl canopy: ${across * down} blocks (${across} x ${down}) of ${BLOCK} m, ${reached.size} the land reaches`,
@@ -1527,6 +1546,7 @@ async function traceCanopyBlocks(land: Polygon[]): Promise<StlCanopy> {
         originY - blockRow * BLOCK,
         chmOrigin,
         chmCell,
+        UTM_15N,
       );
       mappings.set(blockColumn, mapping);
       chmLeft = Math.min(chmLeft, mapping.minColumn);
@@ -1803,15 +1823,12 @@ const HISTOGRAM_BIN_METERS = 1;
 const HISTOGRAM_REACH_METERS = 12;
 const REPORT_TOLERANCES = [1, 2, 3, 4, 5, 6, 8];
 
-// Prints the signed miss histogram and the paved share per region at a few tolerances.
-async function surveyReport(): Promise<void> {
-  const land = await fetchStlLand();
-  const context: LandContext = {
-    onLand: buildLandTest(land),
-    box: boxOf(land),
-  };
-  const streets = await fetchStlStreets(context);
-  const edges = await fetchSidewalkEdges();
+/** Print the signed miss histogram and the paved share at a few tolerances, per named group of streets. */
+export function reportSurvey(
+  streets: readonly SidedSegment[],
+  edges: EdgeIndex,
+  groupOf: (segment: SidedSegment) => string,
+): void {
   const bins = HISTOGRAM_REACH_METERS / HISTOGRAM_BIN_METERS;
   const histograms = new Map<string, number[]>();
   const pavedKm = new Map<string, number[]>();
@@ -1825,7 +1842,7 @@ async function surveyReport(): Promise<void> {
     ) {
       continue;
     }
-    const region = regionOf(street);
+    const region = groupOf(street);
     const [left, right] = sideMisses(street, edges, HISTOGRAM_REACH_METERS);
     // Bin 0 is "none within reach"; then -reach..reach.
     const histogram = histograms.get(region) ?? new Array(2 * bins + 1).fill(0);
@@ -1880,5 +1897,10 @@ async function surveyReport(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await surveyReport();
+  const land = await fetchStlLand();
+  reportSurvey(
+    await fetchStlStreets({ onLand: buildLandTest(land), box: boxOf(land) }),
+    await fetchSidewalkEdges(),
+    regionOf,
+  );
 }

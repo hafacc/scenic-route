@@ -203,6 +203,7 @@ const LEGACY_BY_CITY: Record<string, LegacySource | null> = {
   nyc: NYC_LEGACY,
   sf: SF_LEGACY,
   stl: null,
+  phl: null,
 };
 
 if (import.meta.main) {

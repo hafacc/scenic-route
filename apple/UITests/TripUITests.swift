@@ -290,6 +290,7 @@ final class TripUITests: XCTestCase {
   func testEveryLensListsItsLayersInTwoColumns() {
     for (city, center) in [
       ("nyc", "40.7215,-73.98"), ("sf", "37.7749,-122.4194"), ("stl", "38.6370,-90.2300"),
+      ("phl", "39.9500,-75.1650"),
     ] {
       launch(["-link:#at=\(center),14&city=\(city)"])
       let layers = app.otherElements["Layers"]

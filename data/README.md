@@ -8,7 +8,7 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 | file | what | source |
 | --- | --- | --- |
 | `trees/nyc.bin` | 925,338 tree points (899,394 standing ForMS street trees + 25,944 OSM `natural=tree`), each with its crown and genus — the genus overlay | NYC ForMS "Forestry Tree Points" (`hn5i-inap`) + **OpenStreetMap** |
-| `pollen/nyc.bin`, `pollen/sf.bin`, `pollen/stl.bin` | 892,698 / 240,313 / 122,310 inventory trees with a genus, each with its crown, its pollen slot (a named wind-pollinated genus, "other wind-pollinated", or none) and a relative pollen emission from its crown area — the pollen map's and pollen routing's source; build-only, written by `bun run build-pollen-sources` | the same tree inventories as `trees/<id>.bin`, without the OSM trees (they carry no genus) |
+| `pollen/nyc.bin`, `pollen/sf.bin`, `pollen/stl.bin`, `pollen/phl.bin` | 892,698 / 240,313 / 122,310 / 150,212 inventory trees with a genus, each with its crown, its pollen slot (a named wind-pollinated genus, "other wind-pollinated", or none) and a relative pollen emission from its crown area — the pollen map's and pollen routing's source; build-only, written by `bun run build-pollen-sources` | the same tree inventories as `trees/<id>.bin`, without the OSM trees (they carry no genus) |
 | `streets/nyc.bin` | the walkable street network, with the canopy cover at every vertex and, per side, whether OSM maps a sidewalk there and whether the planimetric layer paves it | NYC CSCL street centerline (`inkn-q76z`) + NYC planimetric SIDEWALK polygons (`52n9-sdep`) + **OpenStreetMap** |
 | `land/nyc.bin` | shoreline-clipped borough boundaries | NYC borough boundaries (`gthc-hcne`) |
 | `canopy/nyc.bin` | measured 2017 LiDAR tree-canopy polygons — the cover source | NYC OTI / NYC Parks |
@@ -34,6 +34,19 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 | `art/stl.bin` | 547 public-art points: the city's 28 murals and 519 OSM works | St. Louis Regional Arts Commission murals (`CDA/RAC_Murals/MapServer/14`) + **OpenStreetMap** |
 | `historic/stl.bin` | 125 historic districts (109 in the city, 16 in the county corridor) dissolved to 79 polygons; committed plainly, not in LFS | City of St. Louis `PDA/Historic_Districts/MapServer/0`, St. Louis County `County_Landmarks_-_Districts_and_Subdivisions` |
 | `buildings/stl.bin` | 181,344 building footprints, each with its roof height and base elevation — 99,540 from the city's own layer, 72,695 from the county corridor and 9,131 from East St. Louis — the walls building shade is cast from | City of St. Louis `BASEMAP/MapServer/3` + Overture footprints (ODbL), heights measured from USGS 3DEP LiDAR |
+| `trees/phl.bin` | 154,204 tree points — 150,212 from the city's 2026 inventory and 3,992 OSM `natural=tree` — each with its crown and genus; Upper Darby's and Camden's are OSM's | Philadelphia Parks & Recreation (`ppr_tree_inventory_2026`) + **OpenStreetMap** |
+| `streets/phl.bin` | 45,626 street segments — the city's, Upper Darby's and Camden's — with the canopy cover at every vertex and the per-side sidewalk bits; the survey bits come from DVRPC's sidewalk lines | City of Philadelphia `Street_Centerline` and `Curbs`, PennDOT local and state roads, New Jersey `Tran_road`, DVRPC `pedestriannetwork_lines` + **OpenStreetMap** |
+| `land/phl.bin` | the city, Upper Darby with Millbourne and East Lansdowne, and Camden, less the rivers | City of Philadelphia `City_Limits`, US Census TIGER |
+| `canopy/phl.bin` | 304,871 canopy polygons (80.8 km²) traced from the city's 2018 canopy polygons and, beyond it, a 1 m land-cover raster, with their heights | City of Philadelphia `TreeCanopyChange_2008_2018`, US EPA EnviroAtlas Philadelphia land cover; heights from Meta and WRI's canopy height map (CC BY 4.0) |
+| `paths/phl.bin`, `sidewalks/phl.bin`, `highways/phl.bin` | as for New York | **OpenStreetMap** |
+| `landmarks/phl.bin` | 533 National Register sites | National Park Service National Register points (CC BY 4.0) |
+| `art/phl.bin` | 709 public-art points: 426 from the city's two inventories and 283 OSM works | City of Philadelphia `Percent_for_Art_Public`, `PPR_Art_Monuments_point` + **OpenStreetMap** |
+| `historic/phl.bin` | 45 local historic districts dissolved to 334 polygons; committed plainly, not in LFS | City of Philadelphia `HistoricDistricts_Local` |
+| `industrial/phl.bin` | 7,124 industrial lots | City of Philadelphia `Land_Use` (2023), DVRPC land use (2023) |
+| `buildings/phl.bin` | 574,354 building footprints with their roof heights — 545,848 the city's, 17,143 Upper Darby's and 11,363 Camden's | City of Philadelphia `LI_BUILDING_FOOTPRINTS`, DVRPC 2015 structures, and Overture footprints (ODbL) with heights measured from USGS 3DEP LiDAR |
+| `landuse/phl.bin` | 540,799 lots, each tagged with New York's land-use class | City of Philadelphia `Land_Use` (2023) |
+| `dining/phl.bin` | 430 outdoor-dining points: 325 active licenses, moved onto their address's street, and 105 OSM `outdoor_seating` | City of Philadelphia `SidewalkCafes_and_Streeteries_Public` + **OpenStreetMap** |
+| `subway/phl.bin`, `transit/phl.bin` | SEPTA's L, B, T, G, D and M lines and PATCO, drawn and timed whole: 14 routes | SEPTA GTFS, PATCO GTFS, entrances + **OpenStreetMap** |
 
 All of these are tracked in **Git LFS** (see `.gitattributes`).
 
@@ -119,6 +132,16 @@ layers with **no stated license at all**, so the credit given to each
 is a courtesy, and the terms are unsettled rather than open. East St. Louis's landmarks are the
 National Park Service's National Register points, federal and public domain. The OSM-derived files and bits follow
 the ODbL as above.
+
+The Philadelphia files mix five. The **canopy heights** and the **National Register points** are **CC BY
+4.0**, so their credits in the About dialog are license conditions. The EPA's land cover, the USGS LiDAR
+and the Census outlines are federal and public domain. The City of Philadelphia publishes its layers
+"as is", some of them with "all rights in the City's databases" reserved, and states no license and no
+bar on reuse; DVRPC, PennDOT, the NJ Office of GIS and PATCO state no license either, so their credits are courtesies and
+the terms are unsettled rather than open. **SEPTA**'s developer agreement grants "a non-exclusive,
+limited and revocable right to use, reproduce and redistribute the Trip Planning Data" and forbids
+commercial use of its trademarks, so `subway/phl.bin` and `transit/phl.bin` carry its route names and
+colors but no logo or map. Camden's buildings are Overture's and so ODbL, as are the OSM-derived files and bits.
 
 Everything else here comes from **NYC Open Data**, which carries no usage restrictions (Local Law
 11 of 2012); attribution is a courtesy rather than an obligation, and the app gives it anyway.

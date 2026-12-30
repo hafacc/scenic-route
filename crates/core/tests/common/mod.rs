@@ -14,7 +14,7 @@ use scenic_core::{
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-pub const CITIES: [&str; 3] = ["nyc", "sf", "stl"];
+pub const CITIES: [&str; 4] = ["nyc", "sf", "stl", "phl"];
 // Relative; the costs are sums of a few thousand terms in the same order as the TS.
 pub const TOLERANCE: f64 = 1e-9;
 

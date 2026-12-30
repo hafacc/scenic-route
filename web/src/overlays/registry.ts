@@ -78,6 +78,7 @@ const CANOPY_ICON: Record<ThemeName, string> = {
 const SUBWAY_LABELS: Readonly<Record<string, string>> = {
   sf: "Muni & BART",
   stl: "MetroLink",
+  phl: "SEPTA & PATCO",
 };
 
 // Walks are this device's, not the city's, so they are offered where the shell has found some.

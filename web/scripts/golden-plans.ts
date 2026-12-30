@@ -57,6 +57,11 @@ const WINDS: Readonly<Record<string, readonly (Wind | null)[]>> = {
     { fromDeg: 180, speed: 4.5 },
     { fromDeg: 160, speed: 2 },
   ],
+  phl: [
+    { fromDeg: 230, speed: 5 },
+    { fromDeg: 230, speed: 5 },
+    { fromDeg: 190, speed: 2.5 },
+  ],
 };
 
 /** One sampled trip: the ends asked for, their snaps and its departure. */

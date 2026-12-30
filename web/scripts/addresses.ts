@@ -22,10 +22,16 @@ import {
   keysetPages,
 } from "./arcgis";
 import { cachedFile } from "./cache";
-import { writeVarint, zigzag } from "./geometry";
+import { boxOf, writeVarint, zigzag } from "./geometry";
 import { fetchBytes, type HttpRequest } from "./http";
 import { loadLandContext } from "./land";
 import type { Bounds } from "./manifest";
+import {
+  fetchPhlOutlines,
+  insideAdded,
+  PHL_SERVICES,
+  phlPages,
+} from "./phl-land";
 import { parseWktPoint } from "./socrata";
 
 const PUBLIC_DIR = join(import.meta.dirname, "..", "public");
@@ -739,6 +745,123 @@ const STL_CITY_PARCELS = arcgisFeed<StlParcelRow>({
   },
 });
 
+interface PhlAddressRow {
+  address?: number | null;
+  address_suffix?: string | null;
+  street_predir?: string | null;
+  street_name?: string | null;
+  street_suffix?: string | null;
+  street_postdir?: string | null;
+}
+
+// 667,663 rows on 2026-12-29. A unit's row repeats its building's, so only rows without one are read.
+const PHL_ADDRESS_FLOOR = 650_000;
+
+/** Philadelphia's address points, which its own address service geocodes from. */
+const PHL_ADDRESS_POINTS: Feed = {
+  name: "City of Philadelphia address points",
+  async collect(): Promise<Collected> {
+    const { onLand } = await loadLandContext("phl");
+    const rows: AddressRow[] = [];
+    let unparsed = 0;
+    let offLand = 0;
+    for await (const page of phlPages<PhlAddressRow>({
+      cacheName: "addresses.phl",
+      service: `${PHL_SERVICES}/AIS_Address_Points/FeatureServer/0`,
+      where: "unit_num IS NULL",
+      outFields:
+        "OBJECTID,address,address_suffix,street_predir,street_name,street_suffix,street_postdir",
+      floor: PHL_ADDRESS_FLOOR,
+    })) {
+      for (const { geometry, properties } of page) {
+        const number = parseHouseNumber(
+          `${properties?.address ?? ""}${(properties?.address_suffix ?? "").trim()}`,
+        );
+        const street = [
+          properties?.street_predir,
+          properties?.street_name,
+          properties?.street_suffix,
+          properties?.street_postdir,
+        ]
+          .map((part) => (part ?? "").trim())
+          .filter((part) => part !== "")
+          .join(" ")
+          .toUpperCase();
+        if (geometry?.type !== "Point" || number === null || street === "") {
+          unparsed += 1;
+          continue;
+        }
+        const [lng, lat] = geometry.coordinates;
+        if (onLand({ lat, lng })) {
+          rows.push({ street, place: "Philadelphia", number, lat, lng });
+        } else {
+          offLand += 1;
+        }
+      }
+    }
+    console.error(`  phl: ${offLand} outside the region's land`);
+    return { rows, unparsed };
+  },
+};
+
+interface NjAddressRow {
+  PRIMARYPT?: string | null;
+  STATUS?: string | null;
+  ADDNUM_PRE?: string | null;
+  ADD_NUMBER?: number | null;
+  ADDNUM_SUF?: string | null;
+  LST_PNAME?: string | null;
+}
+
+const NJ_ADDRESS_FLOOR = 48_000; // 50,769 around Camden on 2026-12-29
+
+/** New Jersey's address points, inside Camden. */
+const CAMDEN_ADDRESS_POINTS: Feed = {
+  name: "New Jersey address points in Camden",
+  async collect(): Promise<Collected> {
+    const { camden } = await fetchPhlOutlines();
+    const inCamden = await insideAdded("camden");
+    const rows: AddressRow[] = [];
+    let unparsed = 0;
+    let elsewhere = 0;
+    for await (const page of phlPages<NjAddressRow>({
+      cacheName: "addresses.camden",
+      service:
+        "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/AddressPoints/FeatureServer/0",
+      where: "1=1",
+      outFields:
+        "OBJECTID,PRIMARYPT,STATUS,ADDNUM_PRE,ADD_NUMBER,ADDNUM_SUF,LST_PNAME",
+      floor: NJ_ADDRESS_FLOOR,
+      box: boxOf(camden),
+    })) {
+      for (const { geometry, properties: row } of page) {
+        const number = parseHouseNumber(
+          `${row?.ADDNUM_PRE ?? ""}${row?.ADD_NUMBER ?? ""}${(row?.ADDNUM_SUF ?? "").trim()}`,
+        );
+        const street = (row?.LST_PNAME ?? "").trim().toUpperCase();
+        if (
+          geometry?.type !== "Point" ||
+          number === null ||
+          street === "" ||
+          row?.PRIMARYPT !== "Y" ||
+          row.STATUS !== "A"
+        ) {
+          unparsed += 1;
+          continue;
+        }
+        const [lng, lat] = geometry.coordinates;
+        if (inCamden({ lat, lng })) {
+          rows.push({ street, place: "Camden", number, lat, lng });
+        } else {
+          elsewhere += 1;
+        }
+      }
+    }
+    console.error(`  camden: ${elsewhere} outside the city`);
+    return { rows, unparsed };
+  },
+};
+
 function csvFeed(feed: CsvFeed): Feed {
   return { name: feed.name, collect: () => collectCsv(feed) };
 }
@@ -753,6 +876,8 @@ const CITIES: readonly CityAddresses[] = [
   { id: "sf", feeds: [csvFeed(SF_EAS), ALAMEDA_ADDRESS_POINTS] },
   // East St. Louis publishes no address points.
   { id: "stl", feeds: [STL_CITY_PARCELS, STL_COUNTY_ADDRESS_POINTS] },
+  // Delaware County's address server was down when this was written, so Upper Darby has none.
+  { id: "phl", feeds: [PHL_ADDRESS_POINTS, CAMDEN_ADDRESS_POINTS] },
 ];
 
 async function fetchCsv(feed: CsvFeed): Promise<string> {
@@ -787,9 +912,10 @@ async function collectCsv(feed: CsvFeed): Promise<Collected> {
   return { rows, unparsed: total - rows.length };
 }
 
-export async function updateAddresses(): Promise<void> {
+/** Write one city's address file, or every city's. */
+export async function updateAddresses(only: string | null): Promise<void> {
   await mkdir(ADDRESS_DIR, { recursive: true });
-  for (const city of CITIES) {
+  for (const city of CITIES.filter(({ id }) => only === null || id === only)) {
     const rows: AddressRow[] = [];
     let unparsed = 0;
     for (const feed of city.feeds) {
@@ -816,5 +942,5 @@ export async function updateAddresses(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await updateAddresses();
+  await updateAddresses(process.argv[2] ?? null);
 }

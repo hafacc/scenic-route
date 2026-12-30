@@ -136,7 +136,7 @@ test("each slot takes its manifest color, slot 11 the sage", () => {
 });
 
 test("every city's manifest table is in flowering order with eleven slots", () => {
-  for (const city of ["nyc", "sf", "stl"]) {
+  for (const city of ["nyc", "sf", "stl", "phl"]) {
     const table = pollenTable(city);
     expect(table?.slots.map((slot) => slot.slot)).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,

@@ -1350,9 +1350,12 @@ mod tests {
     fn the_committed_topologies_decode() {
         let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/transit");
         // Fewer than each city carries: MetroLink is two lines over 39 stations.
-        for (city, stations, routes, patterns) in
-            [("nyc", 100, 5, 20), ("sf", 100, 5, 20), ("stl", 30, 1, 4)]
-        {
+        for (city, stations, routes, patterns) in [
+            ("nyc", 100, 5, 20),
+            ("sf", 100, 5, 20),
+            ("stl", 30, 1, 4),
+            ("phl", 400, 13, 60),
+        ] {
             let path = data.join(format!("{city}.bin"));
             if !path.exists() {
                 continue; // a sparse checkout without the committed data

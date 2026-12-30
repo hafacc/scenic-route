@@ -32,7 +32,7 @@
     },
     {
       "id": "subway",
-      "label": { "nyc": "Subway", "sf": "Muni & BART", "stl": "MetroLink" },
+      "label": { "nyc": "Subway", "phl": "SEPTA & PATCO", "sf": "Muni & BART", "stl": "MetroLink" },
       "swatch": { "dark": "#4d94ff", "light": "#0062cf" }
     },
     {

@@ -20,7 +20,7 @@ const NEIGHBORHOOD_SUFFIX = "-neighborhoods.jsonl";
 const ADDRESS_DIR = join(import.meta.dirname, "..", "public", "addresses");
 
 // Pinned for local runs; the monthly job overrides it, since Overture keeps only two releases.
-const PINNED_RELEASE = "2026-09-23.1";
+const PINNED_RELEASE = "2026-12-16.0";
 const OVERTURE_RELEASE = process.env.OVERTURE_RELEASE || PINNED_RELEASE;
 const OVERTURE_BUCKET = "s3://overturemaps-us-west-2/release";
 const PLACES_PARQUET = `${OVERTURE_BUCKET}/${OVERTURE_RELEASE}/theme=places/type=place/*.parquet`;
@@ -389,6 +389,21 @@ const SOURCES: readonly Source[] = [
         "Wellston",
       ].map(locality),
     ],
+  },
+  {
+    id: "phl",
+    name: "Philadelphia",
+    west: -75.34,
+    south: 39.86,
+    east: -74.95,
+    north: 40.14,
+    divisions: [
+      "Philadelphia",
+      "Upper Darby",
+      "Millbourne",
+      "East Lansdowne",
+      "Camden",
+    ].map(locality),
   },
 ];
 
@@ -932,10 +947,13 @@ function toRows(
   };
 }
 
-export async function updatePlaces(): Promise<void> {
+/** Write one city's place list, or every city's. */
+export async function updatePlaces(only: string | null): Promise<void> {
   await mkdir(PLACES_DIR, { recursive: true });
   const connection = await connect();
-  for (const source of SOURCES) {
+  for (const source of SOURCES.filter(
+    ({ id }) => only === null || id === only,
+  )) {
     console.error(
       `places: reading ${source.name} from Overture ${OVERTURE_RELEASE}`,
     );
@@ -977,5 +995,5 @@ export async function updatePlaces(): Promise<void> {
 }
 
 if (import.meta.main) {
-  await updatePlaces();
+  await updatePlaces(process.argv[2] ?? null);
 }

@@ -263,10 +263,13 @@ test("a city offers the lenses its layers can answer, with the layers it has", (
   ]);
   expect(stl[2].overlays).toEqual(["historic", "landmarks", "art"]);
   expect(nyc[1].overlays).toEqual(["treecover", "scaffolding"]);
+  const phl = lensesForCity(cityNamed("phl"), FLOWERING);
+  expect(phl.map((lens) => lens.id)).toEqual(LENSES.map((lens) => lens.id));
+  expect(phl[1].overlays).toEqual(["treecover"]);
 });
 
 test("the Pollen lens shows only while something is in flower, and only where pollen is mapped", () => {
-  for (const id of ["nyc", "sf", "stl"]) {
+  for (const id of ["nyc", "sf", "stl", "phl"]) {
     const ids = (date: Date): string[] =>
       lensesForCity(cityNamed(id), date).map((lens) => lens.id);
     expect(ids(FLOWERING)).toContain("pollen");

@@ -16,7 +16,14 @@ import {
   NOCALC_LONDON_PLANE,
   NOEAST_LONDON_PLANE,
 } from "./allometry";
-import { type ArtSource, ingestArt, NYC_ART, SF_ART, STL_ART } from "./art";
+import {
+  type ArtSource,
+  ingestArt,
+  NYC_ART,
+  PHL_ART,
+  SF_ART,
+  STL_ART,
+} from "./art";
 import { type BuildingSource, NYC_BUILDINGS, SF_BUILDINGS } from "./buildings";
 import { writeAtomic } from "./cache";
 import { canopyPages } from "./canopy";
@@ -46,6 +53,7 @@ import {
   ingestLandmarks,
   type LandmarkSource,
   NYC_LANDMARKS,
+  PHL_LANDMARKS,
   SF_LANDMARKS,
   STL_LANDMARKS,
 } from "./landmarks";
@@ -71,6 +79,19 @@ import {
   writeChunks,
 } from "./packed-polygons";
 import { DATA_DIR } from "./paths";
+import {
+  fetchPhlStreets,
+  fetchPhlTrees,
+  PHL_CANOPY_ATTRIBUTION,
+  PHL_CANOPY_SOURCE_URL,
+  PHL_STREET_ATTRIBUTION,
+  PHL_STREET_SOURCE_URL,
+  PHL_SURVEY,
+  PHL_TREE_ATTRIBUTION,
+  PHL_TREE_SOURCE_URL,
+  phlCanopy,
+} from "./phl";
+import { fetchPhlLand } from "./phl-land";
 import type { PollenCity } from "./pollen-rules";
 import {
   type PollenSources,
@@ -111,6 +132,7 @@ import {
   STL_SURVEY,
   STL_TREE_ATTRIBUTION,
   STL_TREE_SOURCE_URL,
+  type StlCanopy,
   stlCanopy,
 } from "./stl";
 import {
@@ -235,7 +257,7 @@ const GENUS_COMMON_NAMES: Record<string, string> = {
   Gymnocladus: "Kentucky coffeetree",
   Liriodendron: "Tuliptree",
   Taxodium: "Bald cypress",
-  Syringa: "Japanese tree lilac",
+  Syringa: "Lilac",
   Amelanchier: "Serviceberry",
   Malus: "Crabapple",
 };
@@ -851,8 +873,10 @@ const SF: CitySources = {
   medianDbhInches: 7,
 };
 
-async function* stlCanopyChunks(): AsyncGenerator<CanopyChunk> {
-  const canopy = await stlCanopy();
+async function* tracedCanopyChunks(
+  trace: () => Promise<StlCanopy>,
+): AsyncGenerator<CanopyChunk> {
+  const canopy = await trace();
   const polygons = packPolygons(canopy.polygons);
   // The memo outlives this stage for the height model, which needs only the height tiles.
   canopy.polygons = [];
@@ -881,7 +905,7 @@ const STL: CitySources = {
   // Ids can't collide: the county's are offset by 100,000,000 and IDOT's by 200,000,000.
   streets: (land) => fetchStlStreets(land),
   trees: async () => treeTableOf(await fetchStlTrees()),
-  canopy: stlCanopyChunks,
+  canopy: () => tracedCanopyChunks(stlCanopy),
   // Meta's model reads roofs as well as crowns; the canopy polygons mask them out.
   chm: async () => [
     {
@@ -902,7 +926,50 @@ const STL: CitySources = {
   medianDbhInches: 7, // the register's median over standing trees
 };
 
-const CITIES: Record<string, CitySources> = { nyc: NYC, sf: SF, stl: STL };
+const PHL: CitySources = {
+  id: "phl",
+  name: "Philadelphia",
+  attribution: PHL_TREE_ATTRIBUTION,
+  sourceUrl: PHL_TREE_SOURCE_URL,
+  streetAttribution: PHL_STREET_ATTRIBUTION,
+  streetSourceUrl: PHL_STREET_SOURCE_URL,
+  fieldAttribution: "path & tree data © OpenStreetMap contributors",
+  fieldSourceUrl: "https://www.openstreetmap.org/copyright",
+  pathAttribution: "OpenStreetMap contributors",
+  pathSourceUrl: "https://www.openstreetmap.org/copyright",
+  canopyAttribution: PHL_CANOPY_ATTRIBUTION,
+  canopySourceUrl: PHL_CANOPY_SOURCE_URL,
+  land: fetchPhlLand,
+  streets: fetchPhlStreets,
+  trees: async () => treeTableOf(await fetchPhlTrees()),
+  canopy: () => tracedCanopyChunks(phlCanopy),
+  // The same model as St. Louis's, masked the same way.
+  chm: async () => [
+    {
+      paths: (await phlCanopy()).heightTiles,
+      band: 0,
+      crs: "utm18n",
+      attribution: STL_HEIGHT_ATTRIBUTION,
+      sourceUrl: STL_HEIGHT_SOURCE_URL,
+    },
+  ],
+  ferries: null,
+  // Its narrow streets are ordinary walked streets, and no field marks a service alley.
+  alleys: false,
+  landmarks: PHL_LANDMARKS,
+  art: PHL_ART,
+  buildings: null,
+  survey: PHL_SURVEY,
+  crownAllometry: NOEAST_LONDON_PLANE,
+  medianDbhInches: 10, // the inventory's median over measured trunks
+};
+
+const CITIES: Record<string, CitySources> = {
+  nyc: NYC,
+  sf: SF,
+  stl: STL,
+  phl: PHL,
+};
 
 // Bun's global, declared locally as scripts/build-sw.ts does: its full types clash with the DOM lib.
 declare const Bun: { gc(force: boolean): void };

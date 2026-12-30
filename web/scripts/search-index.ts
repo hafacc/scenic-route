@@ -55,7 +55,7 @@ const GRAPH_DIR = join(ROOT, "public", "routing");
 const POINT_DIR = join(ROOT, "public");
 const SEARCH_DIR = join(ROOT, "public", "search");
 
-const CITIES = ["nyc", "sf", "stl"] as const;
+const CITIES = ["nyc", "sf", "stl", "phl"] as const;
 
 // `SEARCH_CITIES`, space-separated, narrows the run: the monthly job skips a city not yet deployed.
 function citiesToIndex(): readonly string[] {

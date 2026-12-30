@@ -9,12 +9,14 @@ import { cached } from "./cache";
 import type { HeightedBuilding } from "./geometry";
 import { buildLandTest } from "./land-filter";
 import {
+  CAMDEN_WINDOW,
   EAST_BAY_WINDOW,
   EAST_ST_LOUIS_WINDOW,
   type LidarWindow,
   ST_LOUIS_COUNTY_WINDOW,
 } from "./lidar";
 import type { Polygon } from "./overpass";
+import { fetchPhlOutlines, insideAdded } from "./phl-land";
 import type { Coord } from "./socrata";
 import { fetchStlOutlines } from "./stl";
 import { fetchStlCityBuildings } from "./stl-city-buildings";
@@ -23,6 +25,7 @@ import { fetchStlCityBuildings } from "./stl-city-buildings";
 // Overture keeps only its last two releases, so an old pin rebuilds only from .cache.
 const EAST_BAY_RELEASE = process.env.OVERTURE_RELEASE || "2026-08-19.0";
 const ST_LOUIS_RELEASE = process.env.OVERTURE_RELEASE || "2026-11-18.0";
+const CAMDEN_RELEASE = process.env.OVERTURE_RELEASE || "2026-12-16.0";
 const OVERTURE_BUCKET = "s3://overturemaps-us-west-2/release";
 
 function buildingsParquet(release: string): string {
@@ -198,9 +201,13 @@ const ST_LOUIS_WINDOW: LidarWindow = {
   north: ST_LOUIS_COUNTY_WINDOW.north,
 };
 
-async function readStLouisFootprints(): Promise<Footprint[]> {
-  const sql = windowSql(ST_LOUIS_RELEASE, ST_LOUIS_WINDOW);
-  return await cached("stl-overture-buildings", sql, async () => {
+async function readWindow(
+  cacheName: string,
+  release: string,
+  window: LidarWindow,
+): Promise<Footprint[]> {
+  const sql = windowSql(release, window);
+  return await cached(cacheName, sql, async () => {
     const connection = await connect();
     try {
       return await readFootprints(connection, sql);
@@ -214,7 +221,11 @@ async function readStLouisFootprints(): Promise<Footprint[]> {
 let stLouisFootprints: Promise<Footprint[]> | null = null;
 
 function fetchStLouisFootprints(): Promise<Footprint[]> {
-  stLouisFootprints ??= readStLouisFootprints();
+  stLouisFootprints ??= readWindow(
+    "stl-overture-buildings",
+    ST_LOUIS_RELEASE,
+    ST_LOUIS_WINDOW,
+  );
   return stLouisFootprints;
 }
 
@@ -258,6 +269,21 @@ async function stLouisCityFootprints(): Promise<Footprint[]> {
   }));
 }
 
+async function camdenFootprints(): Promise<Footprint[]> {
+  const { land } = await fetchPhlOutlines();
+  const onLand = buildLandTest(land);
+  const inCamden = await insideAdded("camden");
+  const footprints = await readWindow(
+    "camden-overture-buildings",
+    CAMDEN_RELEASE,
+    CAMDEN_WINDOW,
+  );
+  return footprints.filter((footprint) => {
+    const middle = vertexMean(footprint.polygon);
+    return onLand(middle) && inCamden(middle);
+  });
+}
+
 interface FootprintArea {
   label: string; // for log lines
   footprints: () => Promise<Footprint[]>;
@@ -268,6 +294,8 @@ interface FootprintArea {
 
 // Clayton's Plaza, the corridor's tallest, measures 112 m; one Clayton footprint is tagged 175.
 const ST_LOUIS_TALLEST_TAG_METERS = 130;
+/** Over the tower of Camden's City Hall, its tallest building at 113 m. */
+export const CAMDEN_TALLEST_METERS = 120;
 
 // The areas whose footprints are measured off the LiDAR, by name.
 export const FOOTPRINT_AREAS = {
@@ -292,6 +320,12 @@ export const FOOTPRINT_AREAS = {
     footprints: () => stLouisPart("eastStLouis"),
     command: "build-stl-heights",
     tallestMeters: ST_LOUIS_TALLEST_TAG_METERS,
+  },
+  camden: {
+    label: "camden",
+    footprints: camdenFootprints,
+    command: "build-camden-heights",
+    tallestMeters: CAMDEN_TALLEST_METERS,
   },
 } satisfies Record<string, FootprintArea>;
 

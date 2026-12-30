@@ -5,9 +5,16 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cached, cachedFile } from "./cache";
-import { forwardTmerc, type Tmerc, UTM_10N, UTM_15N } from "./canopy-raster";
+import {
+  forwardTmerc,
+  type Tmerc,
+  UTM_10N,
+  UTM_15N,
+  UTM_18N,
+} from "./canopy-raster";
 import { fetchBytes, fetchJson } from "./http";
 import { buildLandTest } from "./land-filter";
+import { fetchPhlOutlines, insideAdded } from "./phl-land";
 import type { Coord } from "./socrata";
 import { fetchStlOutlines } from "./stl";
 
@@ -50,6 +57,7 @@ function degrees(x: number, y: number): [number, number] {
 export const PROJECTIONS = {
   utm10n: UTM_10N,
   utm15n: UTM_15N,
+  utm18n: UTM_18N,
 } satisfies Record<string, Tmerc>;
 
 export interface LidarWindow {
@@ -154,6 +162,34 @@ export const EAST_ST_LOUIS_WINDOW: LidarWindow = {
   south: 38.577,
   east: -90.04,
   north: 38.644,
+};
+
+// Public domain. Its classes are ASPRS's, with roofs left unclassified.
+export const DELAWARE_VALLEY_LIDAR: LidarSource = {
+  eptRoots: [
+    "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017",
+  ],
+  demProject: "DE_DelawareValley_HD_2015",
+  crs: "utm18n",
+  surfaceClasses: [1],
+  attribution: "Elevation © USGS 3DEP",
+  sourceUrl:
+    "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017/ept.json",
+};
+
+// Camden, with a margin.
+export const CAMDEN_WINDOW: LidarWindow = {
+  west: -75.138,
+  south: 39.897,
+  east: -75.065,
+  north: 39.971,
+};
+
+const DOWNTOWN_CAMDEN_WINDOW: LidarWindow = {
+  west: -75.128,
+  south: 39.942,
+  east: -75.118,
+  north: 39.949,
 };
 
 // Small windows to check a flight's classes and vertical unit before a whole walk.
@@ -666,6 +702,20 @@ export const AREAS: Record<string, Area> = {
     source: EAST_ST_LOUIS_LIDAR,
     window: EAST_ST_LOUIS_WINDOW,
     inside: () => stlInside("eastStLouis"),
+  },
+  "camden-downtown": {
+    source: DELAWARE_VALLEY_LIDAR,
+    window: DOWNTOWN_CAMDEN_WINDOW,
+  },
+  camden: {
+    source: DELAWARE_VALLEY_LIDAR,
+    window: CAMDEN_WINDOW,
+    inside: async () => {
+      const { land } = await fetchPhlOutlines();
+      const onLand = buildLandTest(land);
+      const inCamden = await insideAdded("camden");
+      return (coord) => onLand(coord) && inCamden(coord);
+    },
   },
 };
 

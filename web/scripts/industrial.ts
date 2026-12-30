@@ -11,6 +11,8 @@ import { type LandContext, loadLandContext } from "./land";
 import type { SourceFile } from "./manifest";
 import type { Polygon } from "./overpass";
 import { DATA_DIR } from "./paths";
+import { landUsePolygons } from "./phl";
+import { fetchSuburbIndustry } from "./phl-suburbs";
 import { fetchSfIndustrial } from "./sf";
 
 const INDUSTRIAL_DIR = join(DATA_DIR, "industrial");
@@ -26,6 +28,10 @@ const MAX_ATTEMPTS = 6;
 const RETRY_BASE_MS = 5_000; // longer than the shared ladder's: this service rate-limits
 // A floor (9,295 at the last probe) that catches a server-side page cut passing for the end.
 const EXPECTED_LOTS = 9_000;
+
+// Philadelphia's land-use code for industry, and a floor (6,966 on 2026-12-29).
+const PHL_INDUSTRIAL = 31;
+const PHL_INDUSTRIAL_FLOOR = 6_800;
 
 type GeoJsonGeometry =
   | { type: "Polygon"; coordinates: [number, number][][] }
@@ -161,6 +167,36 @@ async function fetchCityLots(cityId: string, land: LandContext): Promise<Lots> {
       lots: city.parcels + eastBay.parcels,
       offLand: city.offLand + eastBay.offLand,
     };
+  } else if (cityId === "phl") {
+    const polygons: Polygon[] = [];
+    let lots = 0;
+    let offLand = 0;
+    for await (const { parts } of landUsePolygons(
+      [PHL_INDUSTRIAL],
+      PHL_INDUSTRIAL_FLOOR,
+    )) {
+      const landed = parts.filter((part) =>
+        part.some((ring) => ring.some(land.onLand)),
+      );
+      polygons.push(...landed);
+      if (landed.length > 0) {
+        lots += 1;
+      } else {
+        offLand += 1;
+      }
+    }
+    for (const parts of await fetchSuburbIndustry()) {
+      const landed = parts.filter((part) =>
+        part.some((ring) => ring.some(land.onLand)),
+      );
+      polygons.push(...landed);
+      if (landed.length > 0) {
+        lots += 1;
+      } else {
+        offLand += 1;
+      }
+    }
+    return { polygons, lots, offLand };
   } else {
     throw new Error(`no industrial land-use source for ${cityId}`);
   }

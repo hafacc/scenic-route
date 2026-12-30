@@ -32,7 +32,7 @@ private fun localTiles(): LocalTiles =
 class LocalTilesTest {
     @Test
     fun regionsReadTheSharedList() {
-        assertEquals(listOf("nyc", "sf", "stl"), regions.cities.map { it.id })
+        assertEquals(listOf("nyc", "sf", "stl", "phl"), regions.cities.map { it.id })
         assertEquals(13.0, regions.cityZoom)
     }
 
@@ -48,7 +48,7 @@ class LocalTilesTest {
     @Test
     fun overlaysAreBoundedByTheRegionsOfferingThem() {
         val tiles = localTiles()
-        // Commercial is New York's alone; an unknown source is empty too.
+        // The Bay Area has no commercial layer; an unknown source is empty too.
         for (path in listOf("light/commercial/14/2617/6333", "light/nonesuch/15/9651/12311")) {
             assertEquals(204, tiles.answer("https://$LOCAL_HOST/$path".toHttpUrl()).status)
         }

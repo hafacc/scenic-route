@@ -89,6 +89,7 @@ export interface TransitFeedSource {
   name: string;
   url: string;
   cacheKey: string;
+  archive?: string; // the feed's own zip inside the downloaded one
   routeTypes: ReadonlySet<string>;
   // Kept route_short_names, where the route type alone also admits other routes.
   routeNames?: ReadonlySet<string>;
@@ -98,6 +99,10 @@ export interface TransitFeedSource {
   groupKey: (row: GtfsRow) => string;
   // Muni publishes nothing that separates its subway platforms from curbside stops.
   underground: ReadonlySet<string>;
+  // Only some stations have a parent row, so the rest are merged and surfaced as if none did.
+  someParents?: boolean;
+  // Rows of stops.txt no rider can board at, by name: their calls are dropped.
+  unboardable?: ReadonlySet<string>;
   displayName?: (feedName: string) => string;
   entrances?: (feed: GtfsFeed) => Promise<FeedEntrances>;
   // Complexes an agency publishes beyond its transfers.txt pairs.
@@ -408,17 +413,16 @@ export interface UndergroundStation {
 }
 
 // Merged as the station table merges them, then directions chained on distance.
-function undergroundStations(feed: GtfsFeed): UndergroundStation[] {
+function undergroundStations(
+  feed: GtfsFeed,
+  underground: ReadonlySet<string>,
+): UndergroundStation[] {
   const platforms: (Coord & { key: string; name: string })[] = [];
   for (const stop of feed.stops) {
     const name = stop.stop_name?.trim() ?? "";
     const lat = Number(stop.stop_lat);
     const lng = Number(stop.stop_lon);
-    if (
-      MUNI_UNDERGROUND.has(name) &&
-      Number.isFinite(lat) &&
-      Number.isFinite(lng)
-    ) {
+    if (underground.has(name) && Number.isFinite(lat) && Number.isFinite(lng)) {
       platforms.push({ key: stop.stop_id, name, lat, lng });
     }
   }
@@ -529,9 +533,10 @@ export function matchStationEntrances(
   return { entrances, unmatched, closed };
 }
 
-// Muni publishes no entrances, so these come from OSM; every Metro mezzanine spans both directions.
-async function muniEntrances(feed: GtfsFeed): Promise<FeedEntrances> {
-  const stations = undergroundStations(feed);
+// For agencies publishing no entrances; every mezzanine of theirs is taken to span both directions.
+async function osmEntrances(
+  stations: readonly UndergroundStation[],
+): Promise<FeedEntrances> {
   const { south, west, north, east } = entranceBox(
     stations.flatMap(({ points }) => points),
   );
@@ -551,7 +556,7 @@ async function muniEntrances(feed: GtfsFeed): Promise<FeedEntrances> {
     const written = node.stationName ?? node.name ?? "unnamed";
     console.error(
       `  OSM entrance "${written}" at ${node.lat.toFixed(6)},${node.lng.toFixed(6)}: ` +
-        `no Metro station within ${OSM_ENTRANCE_METERS} m, dropped`,
+        `no station within ${OSM_ENTRANCE_METERS} m, dropped`,
     );
   }
   for (const station of stations) {
@@ -564,11 +569,167 @@ async function muniEntrances(feed: GtfsFeed): Promise<FeedEntrances> {
   }
   console.error(
     `  ${nodes.length} OSM node(s) in ${south},${west},${north},${east}, ` +
-      `${closed.length} closed, ${unmatched.length} not a Metro station's, ` +
+      `${closed.length} closed, ${unmatched.length} no station's, ` +
       `${entrances.length} entrance row(s)`,
   );
   return { entrances, split: new Set<string>() };
 }
+
+const muniEntrances = (feed: GtfsFeed): Promise<FeedEntrances> =>
+  osmEntrances(undergroundStations(feed, MUNI_UNDERGROUND));
+
+const patcoEntrances = (feed: GtfsFeed): Promise<FeedEntrances> =>
+  osmEntrances(undergroundStations(feed, PATCO_ENCLOSED));
+
+// The feed's own doors where a station has any, and OpenStreetMap's for the rest.
+// Doors their source puts in the roadway, checked against the city's 2025 aerial photographs; a door
+// its source moves is no longer matched.
+const SEPTA_MISPLACED: readonly { from: Coord; to: Coord | null }[] = [
+  // The shopping concourse's, in Market St's westbound lanes: the sidewalk beside it.
+  {
+    from: { lat: 39.961823, lng: -75.25949 },
+    to: { lat: 39.961897, lng: -75.259479 },
+  },
+  // 37th St's, in Spruce St: the stair is mapped again under its canopy, 15 m north.
+  { from: { lat: 39.951006, lng: -75.196855 }, to: null },
+];
+const MISPLACED_MATCH_METERS = 2;
+
+/** Move the doors their source puts in the roadway, and drop the one that is mapped twice. */
+export function placedDoors(doors: readonly FeedEntrance[]): FeedEntrance[] {
+  return doors.flatMap((door) => {
+    const misplaced = SEPTA_MISPLACED.find(
+      ({ from }) => haversineMeters(from, door) <= MISPLACED_MATCH_METERS,
+    );
+    if (misplaced === undefined) {
+      return [door];
+    } else {
+      return misplaced.to === null ? [] : [{ ...door, ...misplaced.to }];
+    }
+  });
+}
+
+async function septaEntrances(feed: GtfsFeed): Promise<FeedEntrances> {
+  const { entrances: published } = await bartEntrances(feed);
+  const listed = new Set(published.map(({ stationId }) => stationId));
+  const called = new Set(feed.stopTimes.map((time) => time.stop_id));
+  // The parents stand among the rest, so a door of theirs isn't given to a neighbor.
+  const stops = feed.stops.filter(
+    (stop) =>
+      listed.has(stop.stop_id) ||
+      (called.has(stop.stop_id) && (stop.parent_station ?? "").trim() === ""),
+  );
+  const { entrances: mapped } = await osmEntrances(
+    undergroundStations({ ...feed, stops }, SEPTA_ENCLOSED),
+  );
+  return {
+    entrances: placedDoors([
+      ...published,
+      ...mapped.filter(({ stationId }) => !listed.has(stationId)),
+    ]),
+    split: new Set<string>(),
+  };
+}
+
+// Stations entered by a stair, exactly as the feed names them: all of the L and the Broad Street
+// lines, elevated or not, and the trolleys' tunnel. A trolley's street stop is boarded off the curb.
+const SEPTA_ENCLOSED: ReadonlySet<string> = new Set([
+  "13th St",
+  "15th St/City Hall Station",
+  "19th St",
+  "22nd St",
+  "2nd St",
+  "33rd St",
+  "34th St",
+  "36th-Sansom",
+  "37th-Spruce",
+  "40th St",
+  "46th St",
+  "52nd St",
+  "56th St",
+  "5th St/Independence Hall",
+  "60th St",
+  "63rd St",
+  "69th Street Transit Center",
+  "8th-Market",
+  "Arrott Transit Center",
+  "Berks",
+  "Broad-Allegheny",
+  "Broad-Girard",
+  "Broad-Spring Garden",
+  "Cecil B. Moore",
+  "Chinatown",
+  "Church",
+  "Drexel Station at 30th St",
+  "Ellsworth-Federal",
+  "Erie",
+  "Erie-Torresdale",
+  "Fairmount",
+  "Fern Rock Transit Center",
+  "Frankford Transit Center",
+  "Front-Girard",
+  "Hunting Park",
+  "Huntingdon",
+  "Kensington-Allegheny",
+  "Logan",
+  "Lombard-South",
+  "Millbourne",
+  "NRG Station",
+  "North Philadelphia",
+  "Olney Transit Center",
+  "Oregon",
+  "Race Vine Station - BSL",
+  "Snyder",
+  "Somerset",
+  "Spring Garden",
+  "Susquehanna-Dauphin",
+  "Tasker-Morris",
+  "Tioga",
+  "Walnut-Locust",
+  "Wyoming",
+  "York-Dauphin",
+]);
+
+// Every PATCO stop, as its feed names them; those past Camden are out of the region.
+const PATCO_ENCLOSED: ReadonlySet<string> = new Set([
+  "12-13th and Locust",
+  "15-16th and Locust",
+  "8th and Market",
+  "9-10th and Locust",
+  "Ashland",
+  "Broadway",
+  "City Hall",
+  "Collingswood",
+  "Ferry Avenue",
+  "Franklin Square",
+  "Haddonfield",
+  "Lindenwold",
+  "Westmont",
+  "Woodcrest",
+]);
+
+const SEPTA_UNBOARDABLE: ReadonlySet<string> = new Set([
+  "96 Signal - not a stop",
+  "Employee Platform - Employees Only",
+]);
+
+const SEPTA_NAMES: Readonly<Record<string, string>> = {
+  "15th St/City Hall Station": "15th St/City Hall",
+  "Race Vine Station - BSL": "Race-Vine",
+};
+
+/** A SEPTA stop's name for riders, without its far- or near-side note: "Spruce St & 40th St - FS". */
+export function septaStationName(feedName: string): string {
+  const name = feedName.trim();
+  return SEPTA_NAMES[name] ?? name.replace(/ - (?:FS|MBFS|MBNS)$/, "");
+}
+
+// Joined below ground, though neither feed lists a transfer; the ids are the feeds' stop ids.
+const PHL_CONCOURSES: readonly ComplexGroup[] = [
+  { keys: ["septa:2455", "septa:283"], name: "13th St" },
+  { keys: ["septa:21531", "patco:11"], name: "8th-Market" },
+  { keys: ["septa:1282", "patco:14", "patco:13"], name: "Walnut-Locust" },
+];
 
 // Exactly as the feed names them; OpenStreetMap tags every platform of these in a tunnel.
 const METROLINK_UNDERGROUND: ReadonlySet<string> = new Set([
@@ -666,6 +827,50 @@ const CITY_FEEDS: Readonly<Record<string, readonly TransitFeedSource[]>> = {
       displayName: metroLinkStationName,
     },
   ],
+  phl: [
+    {
+      id: "septa",
+      name: "SEPTA",
+      url: "https://github.com/septadev/GTFS/releases/latest/download/gtfs_public.zip",
+      cacheKey: "gtfs-septa",
+      archive: "google_bus.zip",
+      routeTypes: new Set(["0", "1"]),
+      routeNames: new Set([
+        "L1",
+        "B1",
+        "B2",
+        "B3",
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "G1",
+        "D1",
+        "D2",
+        "M1",
+      ]),
+      routePrefix: "septa:",
+      groupKey: (row) => row.route_short_name?.trim() ?? "",
+      underground: SEPTA_ENCLOSED,
+      unboardable: SEPTA_UNBOARDABLE,
+      someParents: true,
+      displayName: septaStationName,
+      entrances: septaEntrances,
+      complexGroups: async () => [...PHL_CONCOURSES],
+    },
+    {
+      id: "patco",
+      name: "PATCO",
+      url: "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13562/PATCO_GTFS.zip",
+      cacheKey: "gtfs-patco",
+      routeTypes: new Set(["0", "1", "2"]),
+      routePrefix: "patco:",
+      groupKey: (row) => row.route_short_name?.trim() ?? "",
+      underground: PATCO_ENCLOSED,
+      entrances: patcoEntrances,
+    },
+  ],
 };
 
 export const TRANSIT_CITIES: readonly string[] = Object.keys(CITY_FEEDS);
@@ -686,16 +891,37 @@ export interface LoadedFeed {
   feed: GtfsFeed;
 }
 
+/** A feed without its calls at the named stops. */
+export function withoutStops(
+  feed: GtfsFeed,
+  names: ReadonlySet<string>,
+): GtfsFeed {
+  const dropped = new Set(
+    feed.stops
+      .filter((stop) => names.has(stop.stop_name?.trim() ?? ""))
+      .map((stop) => stop.stop_id),
+  );
+  return {
+    ...feed,
+    stops: feed.stops.filter((stop) => !dropped.has(stop.stop_id)),
+    stopTimes: feed.stopTimes.filter((time) => !dropped.has(time.stop_id)),
+  };
+}
+
 export async function loadFeeds(cityId: string): Promise<LoadedFeed[]> {
   const loaded: LoadedFeed[] = [];
   for (const source of feedsOf(cityId)) {
     console.error(`transit: reading ${source.name}`);
+    const feed = parseGtfs(
+      await fetchGtfsZipFile(source.cacheKey, source.url, source.archive),
+      source.routeTypes,
+    );
     loaded.push({
       source,
-      feed: parseGtfs(
-        await fetchGtfsZipFile(source.cacheKey, source.url),
-        source.routeTypes,
-      ),
+      feed:
+        source.unboardable === undefined
+          ? feed
+          : withoutStops(feed, source.unboardable),
     });
   }
   return loaded;
@@ -854,9 +1080,9 @@ function feedStations(
   keptTrips: ReadonlySet<string>,
 ): { stations: RawStation[]; stationOfStop: Map<string, string> } {
   const stopRow = new Map(feed.stops.map((stop) => [stop.stop_id, stop]));
-  const publishesParents = feed.stops.some(
-    (stop) => (stop.parent_station ?? "").trim() !== "",
-  );
+  const publishesParents =
+    source.someParents !== true &&
+    feed.stops.some((stop) => (stop.parent_station ?? "").trim() !== "");
 
   const stationOfStop = new Map<string, string>();
   const raw = new Map<string, RawStation>();

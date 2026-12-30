@@ -9,6 +9,7 @@ import type { SourceFile } from "./manifest";
 import type { Polygon } from "./overpass";
 import { fetchAreaBuildings, readHeights } from "./overture-buildings";
 import { DATA_DIR } from "./paths";
+import { fetchPhlBuildings } from "./phl";
 import { fetchSfBuildings } from "./sf";
 import type { Coord } from "./socrata";
 import { NYC_OPEN_DATA } from "./socrata";
@@ -94,6 +95,9 @@ export const SF_BUILDINGS: BuildingSource = async (land) => {
 // St. Louis's buildings: the city's own layer and Overture's beyond it, all measured off LiDAR.
 export const STL_BUILDINGS: BuildingSource = () => fetchStlBuildings();
 
+/** Philadelphia's buildings: the city's footprints, which carry their own heights. */
+export const PHL_BUILDINGS: BuildingSource = fetchPhlBuildings;
+
 export async function ingestBuildings(
   cityId: string,
   source: BuildingSource | null,
@@ -125,6 +129,7 @@ const BUILDINGS_BY_CITY: Record<string, BuildingSource | null> = {
   nyc: NYC_BUILDINGS,
   sf: SF_BUILDINGS,
   stl: STL_BUILDINGS,
+  phl: PHL_BUILDINGS,
 };
 
 if (import.meta.main) {

@@ -7,9 +7,9 @@ export const SITE_NAME = "Scenic Route";
 export const REPO_URL = "https://github.com/hafacc/scenic-route";
 
 export const SITE_TITLE =
-  "Scenic Route: nicer ways to walk New York, the Bay Area and St. Louis";
+  "Scenic Route: nicer ways to walk New York, the Bay Area, St. Louis and Philadelphia";
 export const SITE_DESCRIPTION =
-  "Walking directions for New York City, the SF Bay Area and St. Louis that favor more than the fastest route.";
+  "Walking directions for New York City, the SF Bay Area, St. Louis and Philadelphia that favor more than the fastest route.";
 
 // The deploy serves `out/<path>.html` without a trailing slash; only the root keeps one.
 export function pageUrl(path: string): string {

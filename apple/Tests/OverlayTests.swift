@@ -99,6 +99,7 @@ private let lenses = try! Lenses(
   #expect(subway.label(in: "nyc") == "Subway")
   #expect(subway.label(in: "sf") == "Muni & BART")
   #expect(subway.label(in: "stl") == "MetroLink")
+  #expect(subway.label(in: "phl") == "SEPTA & PATCO")
   #expect(layerKeys.entry("genus")?.swatch == nil)
   #expect(layerKeys.entry("historic")?.swatch?.color(dark: true) == "#d98f75")
   #expect(layerKeys.entry("canopy") == nil)

@@ -2,7 +2,7 @@
 // the tiler's manifest entry and the tests all read.
 
 // A city id as the manifest names it.
-export type PollenCity = "nyc" | "sf" | "stl";
+export type PollenCity = "nyc" | "sf" | "stl" | "phl";
 
 // One named pollen genus, or a family folded into one key.
 export interface NamedGenus {
@@ -174,6 +174,20 @@ const TYPICAL: Record<PollenCity, Record<string, Season>> = {
     Pistacia: ["03-25", "04-15", "05-05"],
     Olea: ["04-20", "05-15", "06-15"],
     other: ["01-15", "03-15", "06-15"],
+  },
+  // New York's, four days earlier for the warmer spring.
+  phl: {
+    Acer: ["03-04", "03-29", "04-28"],
+    Ulmus: ["03-04", "03-22", "04-11"],
+    Betula: ["03-29", "04-16", "05-04"],
+    Fraxinus: ["04-04", "04-21", "05-08"],
+    Zelkova: ["04-06", "04-21", "05-06"],
+    Platanus: ["04-16", "04-30", "05-18"],
+    Quercus: ["04-18", "05-06", "05-29"],
+    Ginkgo: ["04-21", "05-04", "05-18"],
+    Morus: ["04-24", "05-06", "05-24"],
+    Pinus: ["05-08", "05-24", "06-14"],
+    other: ["03-16", "04-27", "06-06"],
   },
 };
 
