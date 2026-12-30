@@ -11,6 +11,7 @@ import {
   subscribeWind,
   tailWeight,
   WIND_POINTS,
+  type WindPoint,
   windAt,
   windLine,
 } from "./wind";
@@ -69,10 +70,11 @@ test("a date more than a week out has no wind, even inside the forecast's span",
 });
 
 test("each city takes its own point, and the Bay its nearer side", () => {
-  expect(nearestPoint(40.75, -73.98).id).toBe("nyc");
-  expect(nearestPoint(38.63, -90.25).id).toBe("stl");
-  expect(nearestPoint(37.76, -122.43).id).toBe("sf-west");
-  expect(nearestPoint(37.81, -122.27).id).toBe("sf-east");
+  expect(nearestPoint(40.75, -73.98).id).toBe("nyc-manhattan");
+  expect(nearestPoint(40.59, -74.13).id).toBe("nyc-staten-island");
+  expect(nearestPoint(38.63, -90.2).id).toBe("stl-downtown");
+  expect(nearestPoint(37.76, -122.47).id).toBe("sf-ocean");
+  expect(nearestPoint(37.81, -122.27).id).toBe("sf-oakland");
 });
 
 test("the tail is off in calm air and full from 5 m/s", () => {
@@ -140,25 +142,35 @@ test("a failed forecast read is asked again within the hour", async () => {
   const realFetch = globalThis.fetch;
   const realWarn = console.warn;
   const point = WIND_POINTS[2];
-  let gridReads = 0;
+  const region = WIND_POINTS.filter((other) => other.city === point.city);
+  let failing = true;
+  const asked: string[] = [];
   globalThis.fetch = (async (input: string | URL | Request) => {
-    if (String(input).includes("/points/")) {
+    const url = String(input);
+    asked.push(url);
+    if (url.includes("/points/")) {
       return Response.json({
-        properties: { forecastGridData: "https://grid.invalid/grid" },
+        properties: {
+          forecastGridData: `https://grid.invalid/${url.split("/").at(-1)}`,
+        },
       });
     } else {
-      gridReads += 1;
-      return gridReads === 1
+      return failing
         ? new Response(null, { status: 503 })
         : Response.json(GRID);
     }
   }) as typeof fetch;
   console.warn = () => {};
+  // One notice per point read, so the whole region has landed after this many.
   const landed = (): Promise<void> =>
     new Promise((resolve) => {
+      let left = region.length;
       const stop = subscribeWind(() => {
-        stop();
-        resolve();
+        left -= 1;
+        if (left === 0) {
+          stop();
+          resolve();
+        }
       });
     });
   try {
@@ -166,18 +178,42 @@ test("a failed forecast read is asked again within the hour", async () => {
     requestWind(point, START);
     await next;
     expect(getForecast(point)).toBeNull();
+    failing = false;
     next = landed();
     requestWind(point, START + 60_000);
     await next;
-    expect(getForecast(point)?.speed[0]).toBe(5);
+    for (const other of region) {
+      expect(getForecast(other)?.speed[0]).toBe(5);
+    }
   } finally {
     globalThis.fetch = realFetch;
     console.warn = realWarn;
   }
-  expect(gridReads).toBe(2);
+  const gridReads = asked.filter((url) =>
+    url.startsWith("https://grid.invalid/"),
+  );
+  expect(gridReads).toHaveLength(2 * region.length);
+  // Every point read is one of this region's, never another region's.
+  const pointReads = asked.filter((url) =>
+    url.startsWith("https://api.weather.gov/points/"),
+  );
+  for (const url of pointReads) {
+    expect(
+      region.some((other) =>
+        url.endsWith(`${other.lat.toFixed(4)},${other.lng.toFixed(4)}`),
+      ),
+    ).toBe(true);
+  }
 });
 
 test("a route asks for three hours of wind, each unknown until a forecast is held", () => {
   expect(ROUTE_WIND_HOURS).toBe(3);
-  expect(routeWinds(WIND_POINTS[1], START, START)).toEqual([null, null, null]);
+  // A region no other test reads.
+  const point = WIND_POINTS.find((other) => other.city === "stl");
+  expect(point).toBeDefined();
+  expect(routeWinds(point as WindPoint, START, START)).toEqual([
+    null,
+    null,
+    null,
+  ]);
 });

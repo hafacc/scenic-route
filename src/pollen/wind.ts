@@ -1,19 +1,33 @@
 // The hourly wind forecast the pollen tail leans on, read by the browser from the National Weather
-// Service at a few fixed points (never the reader's own position) and kept for the hour.
+// Service at fixed points and kept for the hour. A region's points are always read together, so the
+// requests say which region is open and nothing finer about where the reader is or is looking.
 
 /** A fixed place the forecast is read for. */
 export interface WindPoint {
   id: string;
+  /** The city whose points are read with this one. */
+  city: string;
   lat: number;
   lng: number;
 }
 
-/** The forecast points: one per city, two across the Bay. */
+/** The forecast points, spread over each region where shore, river and hills turn the wind. */
 export const WIND_POINTS: readonly WindPoint[] = [
-  { id: "nyc", lat: 40.7306, lng: -73.9866 },
-  { id: "stl", lat: 38.627, lng: -90.1994 },
-  { id: "sf-west", lat: 37.77, lng: -122.44 },
-  { id: "sf-east", lat: 37.8044, lng: -122.2712 },
+  { id: "nyc-manhattan", city: "nyc", lat: 40.7306, lng: -73.9866 },
+  { id: "nyc-bronx", city: "nyc", lat: 40.85, lng: -73.89 },
+  { id: "nyc-queens", city: "nyc", lat: 40.73, lng: -73.82 },
+  { id: "nyc-brooklyn", city: "nyc", lat: 40.65, lng: -73.95 },
+  { id: "nyc-staten-island", city: "nyc", lat: 40.58, lng: -74.15 },
+  { id: "stl-downtown", city: "stl", lat: 38.627, lng: -90.1994 },
+  { id: "stl-forest-park", city: "stl", lat: 38.637, lng: -90.285 },
+  { id: "stl-county", city: "stl", lat: 38.64, lng: -90.4 },
+  { id: "stl-north", city: "stl", lat: 38.73, lng: -90.27 },
+  { id: "stl-east", city: "stl", lat: 38.62, lng: -90.1 },
+  { id: "sf-ocean", city: "sf", lat: 37.76, lng: -122.48 },
+  { id: "sf-downtown", city: "sf", lat: 37.785, lng: -122.405 },
+  { id: "sf-oakland", city: "sf", lat: 37.8044, lng: -122.2712 },
+  { id: "sf-berkeley", city: "sf", lat: 37.87, lng: -122.27 },
+  { id: "sf-san-leandro", city: "sf", lat: 37.72, lng: -122.16 },
 ];
 
 /** One hour's wind: the compass bearing it blows from, and its speed in m/s. */
@@ -222,8 +236,16 @@ const reading = new Set<string>();
 const listeners = new Set<() => void>();
 let mapPoint: WindPoint = WIND_POINTS[0];
 
-/** Reads the point's forecast unless this session read it within the hour. */
+/** Reads the forecast of every point in `point`'s region that this session hasn't read within the hour. */
 export function requestWind(point: WindPoint, nowMs = Date.now()): void {
+  for (const sibling of WIND_POINTS) {
+    if (sibling.city === point.city) {
+      requestOne(sibling, nowMs);
+    }
+  }
+}
+
+function requestOne(point: WindPoint, nowMs: number): void {
   const last = held.get(point.id);
   if (reading.has(point.id) || (last && nowMs - last.readAt < HOUR_MS)) {
     return;
