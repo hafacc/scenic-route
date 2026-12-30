@@ -1,0 +1,122 @@
+# Publish a tagged Android release in two jobs: `bundle` builds the signed bundle, keeps it as
+# the run's artifact and creates the GitHub release; `play` uploads that same bundle to Play's
+# internal testing track, rolled out to testers. Started by android-cut.yml. If Play refuses,
+# re-run the failed job: it uploads the bundle already built. An app's first publish fails at
+# Play, which wants that bundle uploaded by hand: take it from the artifact. Promote it in the
+# Play Console.
+#
+# Secrets: ANDROID_KEYSTORE (the upload keystore, base64), ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, and PLAY_SERVICE_ACCOUNT_JSON (a service account key
+# with release rights in the Play Console).
+name: android-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release tag to publish (e.g. android-v0.1.1)
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  # android/gradle.properties and android.yml pin the same; move all three together
+  NDK_VERSION: 30.0.16248370
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          lfs: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21" # the daemon JVM, gradle/gradle-daemon-jvm.properties
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      # Pinned to match rust-toolchain.toml, as in build.yml and android.yml; move them together.
+      - uses: dtolnay/rust-toolchain@1.101.0
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-ndk --locked --version 4.1.2
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+      - name: restore signing key
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: base64 --decode <<< "$ANDROID_KEYSTORE" > "$RUNNER_TEMP/upload.jks"
+      - name: build the bundle
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          ./gradlew :app:bundleRelease
+          "-Pscenic.storeFile=$RUNNER_TEMP/upload.jks"
+          "-Pscenic.storePassword=$STORE_PASSWORD"
+          "-Pscenic.keyAlias=$KEY_ALIAS"
+          "-Pscenic.keyPassword=$KEY_PASSWORD"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scenic-route-${{ inputs.tag }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+      - name: create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          tag: ${{ inputs.tag }}
+        run: |
+          # notes cover only what changed since the last Android release
+          if gh release view "$tag" > /dev/null 2>&1; then
+            exit 0
+          fi
+          if previous=$(git describe --tags --abbrev=0 --match "android-v*" "$tag^" 2>/dev/null); then
+            gh release create "$tag" --generate-notes --verify-tag --notes-start-tag "$previous"
+          else
+            gh release create "$tag" --generate-notes --verify-tag
+          fi
+
+  play:
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          lfs: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21" # the daemon JVM, gradle/gradle-daemon-jvm.properties
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: scenic-route-${{ inputs.tag }}
+          path: ${{ runner.temp }}/bundle
+      - name: upload to Play
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        # Play refuses a rolled-out release while the app has never passed review; a draft is rolled out by hand.
+        run: |
+          publish() {
+            ./gradlew :app:publishReleaseBundle --release-status "$1" \
+              --artifact-dir "$RUNNER_TEMP/bundle"
+          }
+          if ! publish completed; then
+            echo "::warning::Play refused a rolled-out release; uploading a draft to roll out by hand."
+            publish draft
+          fi

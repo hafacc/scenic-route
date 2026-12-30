@@ -1,0 +1,28 @@
+# Deviations from detekt's default rule set (buildUponDefaultConfig = true).
+# Everything is on by default; a rule is turned off or scoped here only where this codebase
+# breaks it on purpose, and a one-off gets an inline @Suppress.
+build:
+  maxIssues: 0
+
+naming:
+  # @Composable functions are PascalCase by Compose convention; the rule stays on for every
+  # ordinary function.
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+style:
+  # Compose UI is built from dp, sp and color literals throughout.
+  MagicNumber:
+    active: false
+  # @Preview composables are invoked by tooling, not from code.
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+
+comments:
+  # Every public declaration carries a doc comment (the owner's rule).
+  UndocumentedPublicClass:
+    active: true
+  UndocumentedPublicFunction:
+    active: true
+  UndocumentedPublicProperty:
+    active: true

@@ -18,3 +18,15 @@
 
 # throwaway analysis harnesses (belong in the session scratchpad, never the repo)
 /scratchpad/
+
+# Android: Gradle and IDE output (the generated UniFFI bindings live under build/)
+/android/**/build/
+/android/.gradle/
+/android/.kotlin/
+/android/.idea/
+local.properties
+
+# signing keys
+*.jks
+*.keystore
+keystore.properties
