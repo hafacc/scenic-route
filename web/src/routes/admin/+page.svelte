@@ -15,7 +15,7 @@ import { pageMetadata } from "../../site";
 
 // Whole strings, since a line break inside markup text would reach the DOM.
 const ADMIN_TOOLS =
-  "Signed in as an admin. On the map, the menu now has Log here, for dropping a pin where you stand, and the Feedback inbox; your pins show on the map.";
+  "Signed in as an admin. On the map, the menu now has Log here, for dropping a pin where you stand, and your pins show on the map.";
 const NOT_ADMIN =
   "You're signed in, but your account doesn't have admin access yet. Ask an admin to grant you the ";
 const NOT_ADMIN_END = " claim.";
@@ -65,7 +65,7 @@ async function checkAgain(): Promise<void> {
     <div class="min-w-0">
       <h1 class="text-lg font-semibold tracking-tight">Scenic Route admin</h1>
       <p class="text-xs text-slate-500 dark:text-slate-400">
-        Sign in to drop and edit pins and read feedback
+        Sign in to drop and edit pins
       </p>
     </div>
   </header>

@@ -1,5 +1,7 @@
 // Metadata URLs must be absolute, though every in-app href is relative.
 
+import { CITIES } from "./cities";
+
 export const SITE_URL = "https://scenic.hafa.cc"; // no trailing slash
 export const SITE_NAME = "Scenic Route";
 export const REPO_URL = "https://github.com/hafacc/scenic-route";
@@ -87,6 +89,12 @@ export const HOME_META: PageMeta = pageMetadata({
   absoluteTitle: true,
 });
 
+// The regions that are more than one city, named in full for readers with no map beside them.
+const WIDER_AREAS: Readonly<Record<string, { "@type": string; name: string }>> =
+  {
+    sf: { "@type": "Place", name: "San Francisco Bay Area" },
+  };
+
 export const SITE_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
@@ -98,10 +106,9 @@ export const SITE_JSON_LD = {
   browserRequirements: "Requires JavaScript",
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  areaServed: [
-    { "@type": "City", name: "New York City" },
-    { "@type": "Place", name: "San Francisco Bay Area" },
-  ],
+  areaServed: CITIES.map(
+    (city) => WIDER_AREAS[city.id] ?? { "@type": "City", name: city.name },
+  ),
   sameAs: [REPO_URL],
   license: `${REPO_URL}/blob/main/LICENSE`,
 } as const;

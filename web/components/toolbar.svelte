@@ -5,7 +5,6 @@ import {
   FiCompass,
   FiCrosshair,
   FiDownload,
-  FiInbox,
   FiInfo,
   FiLoader,
   FiMap,
@@ -17,8 +16,6 @@ import type { AppPage } from "../src/pages";
 import CityDialog from "./city-dialog.svelte";
 import ClockControl from "./clock-control.svelte";
 import { dismiss } from "./dismiss";
-import FeedbackDialog from "./feedback-dialog.svelte";
-import FeedbackInbox from "./feedback-inbox.svelte";
 import Icon from "./icon.svelte";
 import InstallDialog from "./install-dialog.svelte";
 import ShareControl from "./share-control.svelte";
@@ -50,6 +47,7 @@ interface ToolbarProps {
 const MENU_ITEM =
   "flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60";
 const MENU_DIVIDER = "border-b border-slate-200/60 dark:border-slate-700/60";
+const FEEDBACK_URL = "https://github.com/hafacc/scenic-route/issues/new";
 
 const {
   auth,
@@ -74,8 +72,6 @@ let menuOpen = $state.raw<boolean>(false);
 let menuHash = $state.raw<string>("");
 let cityDialogOpen = $state.raw<boolean>(false);
 let installHelpOpen = $state.raw<boolean>(false);
-let feedbackOpen = $state.raw<boolean>(false);
-let inboxOpen = $state.raw<boolean>(false);
 const installer = useInstall();
 
 const pinsLogged = $derived(
@@ -98,11 +94,6 @@ function logHere(): void {
   onLogHere();
 }
 
-function openInbox(): void {
-  menuOpen = false;
-  inboxOpen = true;
-}
-
 function openCityDialog(): void {
   menuOpen = false;
   cityDialogOpen = true;
@@ -115,11 +106,6 @@ function installApp(): void {
       installHelpOpen = true;
     }
   });
-}
-
-function openFeedback(): void {
-  menuOpen = false;
-  feedbackOpen = true;
 }
 
 function openSettings(): void {
@@ -150,12 +136,6 @@ function openAbout(): void {
   {/if}
   {#if installHelpOpen}
     <InstallDialog onClose={() => (installHelpOpen = false)} />
-  {/if}
-  {#if feedbackOpen}
-    <FeedbackDialog onClose={() => (feedbackOpen = false)} />
-  {/if}
-  {#if inboxOpen}
-    <FeedbackInbox onClose={() => (inboxOpen = false)} />
   {/if}
   {@render controls?.()}
   {#if clock}
@@ -218,14 +198,6 @@ function openAbout(): void {
               {/if}
             </span>
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onclick={openInbox}
-            class={`${MENU_ITEM} ${MENU_DIVIDER}`}
-          >
-            <Icon icon={FiInbox} />Feedback inbox
-          </button>
         {/if}
         {#if CITIES.length > 1}
           <button
@@ -270,10 +242,12 @@ function openAbout(): void {
             </span>
           </button>
         {/if}
-        <button
-          type="button"
+        <a
           role="menuitem"
-          onclick={openFeedback}
+          href={FEEDBACK_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          onclick={closeMenu}
           class={`${MENU_ITEM} ${MENU_DIVIDER}`}
         >
           <Icon icon={FiMessageSquare} />
@@ -285,7 +259,7 @@ function openAbout(): void {
               Tell me about a problem or an idea
             </span>
           </span>
-        </button>
+        </a>
         <button
           type="button"
           role="menuitem"

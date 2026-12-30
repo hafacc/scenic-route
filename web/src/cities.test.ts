@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   CITIES,
+  citiesInSentence,
   citiesInView,
   cityById,
   cityInSentence,
@@ -9,6 +10,7 @@ import {
   metersFromCity,
   nearestCity,
 } from "./cities";
+import { SITE_JSON_LD } from "./site";
 
 test("every city offers overlays and a center inside its own bounds", () => {
   expect(CITIES.length).toBeGreaterThan(0);
@@ -16,6 +18,17 @@ test("every city offers overlays and a center inside its own bounds", () => {
     expect(city.overlays.length).toBeGreaterThan(0);
     expect(containsPoint(city, city.center)).toBe(true);
   }
+});
+
+test("the cities read as one sentence's list, and the site says it serves each", () => {
+  expect(citiesInSentence(CITIES)).toBe(
+    "New York City, the Bay Area and St. Louis",
+  );
+  expect(SITE_JSON_LD.areaServed).toEqual([
+    { "@type": "City", name: "New York City" },
+    { "@type": "Place", name: "San Francisco Bay Area" },
+    { "@type": "City", name: "St. Louis" },
+  ]);
 });
 
 test("a point in the city is zero from it, one outside is its ground distance", () => {

@@ -1,4 +1,4 @@
-// Sets the `admin` claim gating pins and the feedback inbox; needs ./service-account.json from the Firebase console.
+// Sets the `admin` claim gating pins; needs ./service-account.json from the Firebase console.
 
 import { readFileSync } from "node:fs";
 import { cert, initializeApp, type ServiceAccount } from "firebase-admin/app";

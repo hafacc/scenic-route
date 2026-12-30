@@ -4,7 +4,7 @@
 import BrandMark from "../../../components/brand-mark.svelte";
 import Icon from "../../../components/icon.svelte";
 import PageHead from "../../../components/page-head.svelte";
-import { CITIES } from "../../cities";
+import { CITIES, citiesInSentence } from "../../cities";
 import { CITY_SOURCES, type DataSource, SHARED_SOURCES } from "../../credits";
 import { FiExternalLink, SiGithub } from "../../icons/glyphs";
 import type { LensId } from "../../lenses/lenses";
@@ -134,7 +134,7 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
   <section class="mt-10">
     <h2 class="text-lg font-semibold tracking-tight">Where it works</h2>
     <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-      {CITIES.map((city) => city.name).join(" and ")}.
+      {citiesInSentence(CITIES)}.
     </p>
   </section>
 

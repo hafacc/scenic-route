@@ -73,7 +73,14 @@ async function queryEndpoint(
   } else if (!body.startsWith("{")) {
     throw new Error(body.slice(0, 200).replace(/\s+/g, " "));
   }
-  const parsed = JSON.parse(body) as { elements?: OverpassElement[] };
+  const parsed = JSON.parse(body) as {
+    elements?: OverpassElement[];
+    remark?: string;
+  };
+  // A query that ran out of time or memory still answers 200, with whatever it had found.
+  if (parsed.remark?.startsWith("runtime error")) {
+    throw new Error(parsed.remark);
+  }
   if (!Array.isArray(parsed.elements)) {
     throw new Error("no elements in the response");
   }
@@ -81,7 +88,7 @@ async function queryEndpoint(
 }
 
 // Backoff waits between passes over all mirrors; within a pass the next mirror is tried at once.
-async function queryRotation(
+export async function queryRotation(
   overpassQl: string,
   rotation: number,
 ): Promise<OverpassElement[]> {

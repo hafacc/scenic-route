@@ -9,6 +9,8 @@ import {
   decodeGraph,
   edgeKind,
   type GraphIdentity,
+  isTransitEdge,
+  type RoutingGraph,
 } from "../src/routing/graph";
 import { decodePois } from "../src/routing/pois";
 import { prettifyStreetName } from "../src/routing/street-names";
@@ -256,6 +258,14 @@ const DINING_PROMINENCE = 120;
 // Below the park or station a reader named exactly.
 const NEIGHBORHOOD_PROMINENCE = 150;
 
+// Overture files one park several times, at different gates; within this it is one park. A name
+// filed farther apart than this anywhere in the region ("Dog Run") names many places, and is left be.
+const SAME_AREA_METERS = 1000;
+// One word ("Playground") names many different places.
+const MIN_AREA_NAME_WORDS = 2;
+// The repeats still name the ground they sit on, a tier down, so the surest leads a search.
+const REPEATED_AREA_DROP = 40;
+
 // Same name within this is one place across sources; an NYC block is about 80 m.
 const SAME_PLACE_METERS = 150;
 const LOGGED_DUPLICATES = 25;
@@ -294,6 +304,7 @@ export interface PlaceRow {
   lng: number;
   street: string | null; // the ADDR file's spelling
   houseNumber: HouseNumber | null;
+  confidence: number;
 }
 
 export interface SearchDoc {
@@ -741,6 +752,7 @@ export interface Summary {
   homeless: number;
   untokenized: number;
   longNames: number; // more words than the four-bit token count can hold
+  repeatedAreas: number; // open spaces filed again nearby, a tier down
 }
 
 export interface PlaceArea {
@@ -836,7 +848,15 @@ async function readPlaces(cityId: string): Promise<PlaceRow[]> {
   return text
     .split("\n")
     .filter((line) => line !== "")
-    .map((line) => JSON.parse(line) as PlaceRow);
+    .map((line) => {
+      const row = JSON.parse(line) as PlaceRow;
+      if (typeof row.confidence !== "number") {
+        throw new Error(
+          `${cityId}: ${row.name} has no confidence; rerun update-places`,
+        );
+      }
+      return row;
+    });
 }
 
 async function readAddresses(cityId: string): Promise<AddressIndex> {
@@ -988,7 +1008,6 @@ async function citySets(cityId: string): Promise<PointSet[]> {
   return sets;
 }
 
-// The first edge carrying a name decides where it points.
 async function graphStreets(
   cityId: string,
   addresses: AddressIndex,
@@ -1007,14 +1026,27 @@ async function graphStreets(
     file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
     identity,
   );
-  const known = new Set(
-    addresses.sourceNames.map((name) => name.toUpperCase()),
+  return namedStreets(
+    graph,
+    new Set(addresses.sourceNames.map((name) => name.toUpperCase())),
   );
+}
+
+/** The graph's streets `known`, upper-case names, lacks; the first edge carrying a name places it. */
+export function namedStreets(
+  graph: RoutingGraph,
+  known: ReadonlySet<string>,
+): GraphStreet[] {
   const seen = new Set<number>();
   const streets: GraphStreet[] = [];
   for (let edge = 0; edge < graph.edgeCount; edge += 1) {
     // Ferry and rail edges are named after routes and stations, not streets.
-    if (edgeKind(graph, edge) !== "sidewalk" && !graph.edgeGeomCount[edge]) {
+    const kind = edgeKind(graph, edge);
+    if (
+      kind === "ferry" ||
+      isTransitEdge(graph, edge) ||
+      (kind !== "sidewalk" && !graph.edgeGeomCount[edge])
+    ) {
       continue;
     }
     const nameId = graph.edgeNameId[edge];
@@ -1141,6 +1173,56 @@ export interface DocSources {
   streets?: readonly GraphStreet[];
 }
 
+/** An open-space doc with the source's confidence in it. */
+export interface AreaListing {
+  /** The doc, whose prominence a repeat lowers. */
+  doc: SearchDoc;
+  /** The source's confidence, from 0 to 1. */
+  confidence: number;
+}
+
+/** The less sure listings of an open space filed more than once, all within SAME_AREA_METERS. */
+export function repeatedAreas(listings: readonly AreaListing[]): AreaListing[] {
+  const groups = new Map<string, AreaListing[]>();
+  for (const listing of listings) {
+    const { doc } = listing;
+    if (
+      !AREA_PROMINENCE.includes(doc.prominence) ||
+      doc.tokens.length < MIN_AREA_NAME_WORDS
+    ) {
+      continue;
+    }
+    const key = `${tokenKey(doc.tokens)}\u0000${doc.category}`;
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, [listing]);
+    } else {
+      group.push(listing);
+    }
+  }
+  const repeated: AreaListing[] = [];
+  for (const group of groups.values()) {
+    const oneArea = group.every((listing) =>
+      group.every(
+        (other) => metersApart(listing.doc, other.doc) <= SAME_AREA_METERS,
+      ),
+    );
+    if (!oneArea) {
+      continue;
+    }
+    // Overture's row order is not stable between reads, so ties break on the listing itself.
+    const surest = [...group].sort(
+      (left, right) =>
+        right.confidence - left.confidence ||
+        left.doc.lat - right.doc.lat ||
+        left.doc.lng - right.doc.lng ||
+        left.doc.name.localeCompare(right.doc.name),
+    );
+    repeated.push(...surest.slice(1));
+  }
+  return repeated;
+}
+
 export function buildDocs(
   rows: readonly PlaceRow[],
   addresses: AddressIndex,
@@ -1148,6 +1230,7 @@ export function buildDocs(
 ): { docs: SearchDoc[]; summary: Summary; dropped: string[] } {
   const lookup = new StreetLookup(addresses);
   const candidates: Candidate[] = [];
+  const overture: AreaListing[] = [];
   const summary: Summary = {
     places: 0,
     streets: 0,
@@ -1160,6 +1243,7 @@ export function buildDocs(
     homeless: 0,
     untokenized: 0,
     longNames: 0,
+    repeatedAreas: 0,
   };
   const boroughs = areas.length === 0 ? null : new AreaBoroughs(addresses);
   const boroughOf = (at: { lat: number; lng: number }): number => {
@@ -1201,22 +1285,24 @@ export function buildDocs(
         }
       }
     }
-    candidates.push({
-      source: "overture",
-      priority: OVERTURE_PRIORITY,
-      doc: {
-        name: row.name,
-        kind: "place",
-        tokens,
-        lat: row.lat,
-        lng: row.lng,
-        prominence: prominenceOf(row.category, row.houseNumber !== null),
-        category: row.category,
-        placeIndex,
-        streetIndex: street ?? -1,
-        number: street === null ? null : row.houseNumber,
-      },
-    });
+    const doc: SearchDoc = {
+      name: row.name,
+      kind: "place",
+      tokens,
+      lat: row.lat,
+      lng: row.lng,
+      prominence: prominenceOf(row.category, row.houseNumber !== null),
+      category: row.category,
+      placeIndex,
+      streetIndex: street ?? -1,
+      number: street === null ? null : row.houseNumber,
+    };
+    overture.push({ doc, confidence: row.confidence });
+    candidates.push({ source: "overture", priority: OVERTURE_PRIORITY, doc });
+  }
+  for (const { doc } of repeatedAreas(overture)) {
+    doc.prominence -= REPEATED_AREA_DROP;
+    summary.repeatedAreas += 1;
   }
 
   for (const set of sets) {
@@ -1331,7 +1417,8 @@ export async function updateSearchIndex(): Promise<void> {
         `${summary.bounded} placed by the city's boundaries, ` +
         `${summary.homeless} with no place at all, ` +
         `${summary.untokenized} names with no searchable word, ` +
-        `${summary.longNames} names past ${MAX_NAME_TOKENS} words`,
+        `${summary.longNames} names past ${MAX_NAME_TOKENS} words, ` +
+        `${summary.repeatedAreas} open spaces filed again nearby`,
     );
     console.error(
       `search-index: ${cityId}: ${megabytes(encoded.bytes.length)} MB raw ` +

@@ -15,8 +15,8 @@ ferries — and away from highways.
 - **Drag** either endpoint on the map to nudge the route, and drop it to lock
   the new point in.
 
-Admins sign in at the unlinked `/admin` page, which adds Firebase-backed pins —
-drop them at your location and attach freeform notes — and the feedback inbox.
+Admins sign in at the unlinked `/admin` page, which adds Firebase-backed pins:
+drop them at your location and attach freeform notes.
 Settings stay on the device; there is no account for anyone else.
 
 ## Development
