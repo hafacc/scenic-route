@@ -1,6 +1,6 @@
 # Design notes
 
-Why things are the way they are. `scripts/README.md` is the reference — pipeline stages, binary
+Why things are the way they are. `web/scripts/README.md` is the reference — pipeline stages, binary
 layouts, what each artifact contains. This is the reasoning behind them, including the alternatives
 that were measured and rejected, so nobody spends a day rediscovering a dead end.
 
@@ -13,7 +13,7 @@ These bit the shade work but none of them are about shade. They apply to any lay
 already-fixed stall entirely this way. Launch with `--use-angle=metal --use-gl=angle` and assert the
 renderer string before trusting a number. Headless also drops layers the real GPU renders, so a
 headless screenshot test can pass while testing nothing. This applies to the genus wash
-(`src/tiles/genus.ts`) too, which predates any of this.
+(`web/src/tiles/genus.ts`) too, which predates any of this.
 
 **In Canvas2D the cost is the Path2D binding, not the arithmetic.** Measured at **1079 ns per
 `moveTo`/`lineTo`** — a JS↔C++ call per vertex. The same loops writing a `Float32Array` took 1.16 ms
@@ -29,7 +29,7 @@ Estimating a bake from tile counts will be wrong by 3×.
 
 **MapLibre's zoom is one less than ours.** Its tiles are 512 px, so its zoom is the app's 256 px tile
 zoom minus 1. `at=` links and every zoom constant in the repo keep the tile zoom; convert only at the
-map's boundary, through `src/map/zoom.ts`.
+map's boundary, through `web/src/map/zoom.ts`.
 
 **An empty tile hides its parent; a failed one does not.** A `scenic://` answer with no data draws a
 transparent tile over the loaded parent, while a rejected one leaves the parent on screen and fires
@@ -200,7 +200,7 @@ see `t > 1`. τ is still applied once to the finished crown layer, so the pyrami
 - A whole park shares one 75th-percentile height. 69.85% of census trunks fall inside a canopy
   polygon, so a Voronoi split could give each tree its own — untested, and less urgent since casting
   from 0.4h cut the leverage of any height error by 60%.
-- The transition dates in `src/shade/phenology.ts` are sourced but the ramp between them is a chosen
+- The transition dates in `web/src/shade/phenology.ts` are sourced but the ramp between them is a chosen
   curve, and NYC leaf-out is drifting ~0.43 d/yr later.
 - `rainTau` (0.35 in leaf, 0.15 leaf-off) rides that same curve for the shelter factor, and it is the
   weakest number in the file: the light tau rests on 149 taxa, this one on about four studied trees.
@@ -213,7 +213,7 @@ see `t > 1`. τ is still applied once to the finished crown layer, so the pyrami
   into both would pass. The two agree today.
 - **The stretched crown shadow is built but not visually verified.** Both halves are implemented — the
   bake (`crown_segments`/`append_sweep` in `shade.rs`), the CSTR v3 artifact, and the client
-  (`castCrowns`/`traceRunSweep` in `src/tiles/sweep.ts`) — and `cargo test`, `bun test src` and
+  (`castCrowns`/`traceRunSweep` in `web/src/tiles/sweep.ts`) — and `cargo test`, `bun test src` and
   `bun run lint` pass. What has *not* happened: nobody has looked at a render. An attempt used
   `?at=…&layers=shade` against the dev server and the camera parameter did not apply, so the
   screenshots were of the wrong place with the wrong overlay and were discarded. Nothing about the
@@ -235,7 +235,7 @@ see `t > 1`. τ is still applied once to the finished crown layer, so the pyrami
     the 5.6°, 11.6° and 23.6° bins; after, 31 / 31 / 25 s of render plus a **one-time** 20–23 s to slice
     every crown, at 3.8–4.1 GB. So per-bin render is ~1.5× and peak memory is unchanged. CSTR goes
     53.4 → 109.2 MiB (+55.8, above the +20–40 the design expected), which is why `CACHE_BYTES` in
-    `src/tiles/casters.ts` went 64 → 160 MiB.
+    `web/src/tiles/casters.ts` went 64 → 160 MiB.
   - Two approaches were tried and rejected on cost, both worth not rediscovering. Sweeping a concave
     crown as the ring, its translate and one parallelogram **per edge** — what `append_shadow` does for
     buildings — gives 24.5 M polygons and 153.8 M vertices for one low bin, 6.7 GB and 78 s, because
@@ -277,7 +277,7 @@ Where OSM maps a sidewalk, that way *is* the sidewalk edge. CSCL's centerlines s
 offset only on the sides OSM leaves, and only where a source — OSM's own sidewalk ways, the city's
 survey, or OSM's `sidewalk=*` tag on the road itself — says there
 is pavement there at all — a street both of whose sides come back silent is demoted to its own
-centerline rather than deleted, because you walk an alley. `scripts/README.md` says how it is built.
+centerline rather than deleted, because you walk an alley. `web/scripts/README.md` says how it is built.
 This is why the seam between the two datasets is cut where it is.
 
 ### Whether there is pavement at all
@@ -307,7 +307,7 @@ digitized the street the other way — but only on a side the city's own survey 
 a survey is one trace of the whole city where a tag is one mapper's note on one way. A city with a
 survey is therefore untouched by them: New York's probe answers every side, and its per-side bits
 came back byte-for-byte identical when the tags were added. A region without one — the East Bay —
-gets its whole answer from them. `scripts/README.md` has the values, the match and the measurements.
+gets its whole answer from them. `web/scripts/README.md` has the values, the match and the measurements.
 
 **Three states, not two.** `sidewalk=no` is a mapper saying the curb is bare, and an untagged road
 says nothing at all; a survey row reading NONE is a statement where a missing row is not. Only a
@@ -579,7 +579,7 @@ where it is 500 — so on that path they are reported and not asserted. It is th
 **A walk has properties no edge can answer**, and four of the same campaign's findings are of that
 kind: how far a route goes against the straight line, whether it doubles back over a street it has
 just crossed, whether it threads roadway to roadway, and whether it arrives at all. None of them
-shows up until thousands of walks have been asked for, so `tests/route-sampling.test.ts` routes 400
+shows up until thousands of walks have been asked for, so `web/tests/route-sampling.test.ts` routes 400
 trips in each borough between real PLUTO tax lots — addressed parcels, where random lat/lngs would
 land in the harbor and manufacture a routing failure — and holds the distributions rather than any
 one route. It cannot run beside the unit tests: it reads the built graph, which is gitignored, and
@@ -626,7 +626,7 @@ one-directional reconciliation is for.
 
 **The overlay is the side that gives way.** A green line is an offer, and the graph is the only thing
 that can honor one, so the graph now writes the ways it stranded
-(`public/routing/<id>.stranded.bin`) and the second chunk pass marks them undrawn. That is not a
+(`web/public/routing/<id>.stranded.bin`) and the second chunk pass marks them undrawn. That is not a
 claim the trails are unwalkable — most plainly are. It is that a layer must not advertise what the
 router will refuse.
 
@@ -678,15 +678,15 @@ fresh as the job: `raw` serves any branch with `access-control-allow-origin: *`,
 five-minute cache and range requests. `main` rather than a side branch because that is where the
 artifact is committed and because `main` always exists — there is no branch to bootstrap before the
 client can read anything. It is also why this is the one store that may never move to LFS (above):
-`raw` would serve a pointer's text rather than its bytes. A dev server reads the local `public/sheds/`
-like every other artifact. `scripts/README.md` says what it holds; this is why.
+`raw` would serve a pointer's text rather than its bytes. A dev server reads the local `web/public/sheds/`
+like every other artifact. `web/scripts/README.md` says what it holds; this is why.
 
 ### The feed is a git repo with five traps in it
 
 There is no scaffolding *history* dataset. What exists is DOB's own daily CSV of active sheds,
 committed to a public repo, so history is a walk over commits rather than a reconstruction. That
 repo's history once reached back to 2017-12-28 and now starts on 2026-03-02, so the committed shed
-file is the archive of every day since and nothing rebuilds it from less (`scripts/README.md`). The
+file is the archive of every day since and nothing rebuilds it from less (`web/scripts/README.md`). The
 first four traps were measured on the older history; every one of them multiplies the run count, and
 none of them announces itself:
 
@@ -838,7 +838,7 @@ under a shed (BC 3307.6.2; BC 3307.6.3 has the deck cover the whole pavement bar
 the frame's posts and bracing stand outside that path either side, and 8 ft is where the standard
 shed frame starts — so a measurement under 2.4 m is a lot line or a curb estimate that is off rather
 than a sliver of a shed. **23% of spans** are under it. The correction belongs to the measurement,
-not to the drawing: `deckDepth` in `src/routing/sheds.ts` raises the number the band, the shadow it
+not to the drawing: `deckDepth` in `web/src/routing/sheds.ts` raises the number the band, the shadow it
 throws and `shedShade`'s falloff all read. It goes on the CURB side — the lot line is evidence and
 the curb is a fixed inset off a CSCL centerline — so a floored deck keeps the building line it was
 measured from and reaches further over what the graph took for roadway. 18% of spans overhang the
@@ -929,7 +929,7 @@ A placement has a quieter way to depend on more than its own reading: the fallba
 billing lot to the base lots under it ran only over the permits' own BBLs, so whether a shed found its
 lot depended on whether some *other* permit in the batch happened to name that BBL. A placement has to
 be a function of its own permit — anything read out of the batch it was fetched in makes the daily
-job, which places only new and re-read jobs, disagree with a full re-place. `scripts/shed-drill.ts` is
+job, which places only new and re-read jobs, disagree with a full re-place. `web/scripts/shed-drill.ts` is
 what holds it to that: drop one job, re-place the rest, and no surviving job may have moved. Run it
 after anything that moves the graph, since placement snaps against the graph and the file outlives it.
 
@@ -945,7 +945,7 @@ They enter only the **generated** half of the pipeline. At z14 a pixel is 7.24 m
 deep at the median, so it is sub-pixel in the baked pyramid and its shadow spans 0–2.6 px; everything legible about
 scaffolding lives at z15+, which is exactly where the client is already casting. That is what keeps
 sheds out of the bake, and so what keeps the daily permit update free of a deploy. Their geometry is
-the display overlay's own (`src/tiles/shed-decks.ts`), handed to the worker whenever the picked date
+the display overlay's own (`web/src/tiles/shed-decks.ts`), handed to the worker whenever the picked date
 moves the standing set — the one caster that is not baked, because which sheds are up is a property of
 the day. It is the same ring through the same call: the caster displaces the polygon the band is
 filled from, so a shadow cannot leave a corner the display drew differently, or one it never drew.
@@ -977,7 +977,7 @@ Scaffolding is a line on the sidewalk it covers, at a pixel width set by the zoo
 lines' own curve, 2.6 px at z15 and 4.6 px at z17 — and no longer a band offset toward the building at
 the deck's depth. The band drew how deep a deck is; the line draws which stretch of the path is
 covered, which is what the router prices. Depth is still measured and still used, by the shadow a deck casts and by
-`shedShade`'s falloff: `src/tiles/shed-decks.ts` keeps building the polygons for the shade overlay,
+`shedShade`'s falloff: `web/src/tiles/shed-decks.ts` keeps building the polygons for the shade overlay,
 and only the display stopped reading them.
 
 A shed is **one polyline per chain**, with round joins, so a shed turning a corner is a line turning
@@ -988,7 +988,7 @@ stops where the cover stops.
 node, because a shed may cover only its own lot's frontage and the lot ends before the sidewalks
 meet — that is the hard constraint above, and the spans, the artifact and the router's shed share
 are untouched by any of this. Drawn literally, a shed wrapping a corner was two bars with a notch
-between them. So `shedPieces` (`src/tiles/shed-strokes.ts`) treats a span end as reaching its node
+between them. So `shedPieces` (`web/src/tiles/shed-strokes.ts`) treats a span end as reaching its node
 when it stops within **6 m** of it and the same shed has **exactly one** other end facing that node,
 also within 6 m, and draws both through the node's vertex. That closes 83% of the gapped corners
 citywide; past 6 m what is left is a real break. Three ends at a node are a fork with no one line
@@ -999,19 +999,19 @@ connector edge between them that the shed has no span on.
 **Tree cover is the same kind of line, in sage, under the sheds.** In the Rain lens the trees are not
 drawn as trees: no crowns, no canopy wash, no diffusion. What is drawn is where a path has a crown
 directly over it, from the samples the router's direct-canopy byte was already baked from
-(`public/routing/<city>.canopy.bin`; scripts/README.md has the layout). The tiler turns the raw runs
+(`web/public/routing/<city>.canopy.bin`; scripts/README.md has the layout). The tiler turns the raw runs
 into **stretches** — runs under 4 m apart are one, through a node as well as along an edge, a
 stretch under 3 m is dropped, and round a corner (more than 60° off straight) an edge's own piece
 under 3 m joins nothing unless it carries the stretch from node to node, or every crown over a
 corner would hook a barb up each arm — and the client draws each stretch as a stroke on its edge
-(`src/tiles/canopy-strokes.ts`), cut a grid cell at a time as tiles first reach it. The merge and the
+(`web/src/tiles/canopy-strokes.ts`), cut a grid cell at a time as tiles first reach it. The merge and the
 drop live in the tiler because both need the whole graph; the client holds no threshold. It is an
 overlay of its own, "Tree cover", beside "Tree canopy": in the Rain lens of both cities — the first
 layer Rain has in the Bay Area — and in Explorer's layers menu.
 
 **Opacity is the shelter weight.** A layer is drawn at exactly the number the router shelters by
-(`shelterAttrOf` in `src/routing/cost.ts`), with no scaling: `alpha = weight`
-(`src/overlays/shelter.ts`). A deck's weight is 1, so scaffolding is drawn at 100%; a crown's is
+(`shelterAttrOf` in `web/src/routing/cost.ts`), with no scaling: `alpha = weight`
+(`web/src/overlays/shelter.ts`). A deck's weight is 1, so scaffolding is drawn at 100%; a crown's is
 `rainTau`, so tree cover is 35% in leaf and 15% bare (35% all year in the Bay Area) and
 follows the curve between, day by day, off the route-time store. The width and the geometry are the
 same all year: the crowns have not moved, they only keep less rain off. Each kind is painted opaque
@@ -1020,7 +1020,7 @@ sheds' layer sits over the trees', so under a deck the deck is the cover shown. 
 swatch is drawn at the layer's opacity and moves with the date; neither row names a season.
 
 **The season is the city's.** `rainTau(date, city)` and `canopyTau(date, city)` read `City.evergreen`
-(`src/cities.ts`): New York follows the leaf curve, and the Bay Area is treated as in leaf all year —
+(`web/src/cities.ts`): New York follows the leaf curve, and the Bay Area is treated as in leaf all year —
 for the router's rain shelter, for this layer, for the shade a crown casts on a route and for the
 shade overlay's compositing, because all four read the one rule. The shade pyramids and the per-edge
 shade bake are pure geometry, so the client's tau was the only seasonal term there was to move: a
@@ -1030,7 +1030,7 @@ a shade-weighted route, and New York's numbers are what they were on every day o
 **Below z14 the same layer is a pyramid.** The lenses open at z13 and a long trip frames at z12,
 where a block's stretches are a pixel or two apart and a screen holds tens of thousands of them, so
 there the layer is drawn the way the app's other dense fields are at a distance: a pyramid the tiler
-bakes (`public/tiles/tree-cover/<city>/`, z9–13; scripts/README.md), here from the very stretches the
+bakes (`web/public/tiles/tree-cover/<city>/`, z9–13; scripts/README.md), here from the very stretches the
 strokes are cut from. A pixel's alpha is how much of it the strokes would cover at the width they
 have at z14, held fixed on the ground, so a block carries the same ink on both sides of the switch
 and at every level out; z12 and z13 keep the lines and their gaps, and z9–11 are softened so a

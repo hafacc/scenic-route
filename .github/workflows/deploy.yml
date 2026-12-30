@@ -36,6 +36,9 @@ jobs:
   publish:
     needs: deploy
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,7 +48,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: data-units
-          path: .build
+          path: web/.build
       - run: bun run r2-finish
         env:
           DATA_BASE: https://data.scenic.hafa.cc/
