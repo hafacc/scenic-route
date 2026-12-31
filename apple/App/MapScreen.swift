@@ -470,7 +470,9 @@ struct MapScreen: View {
 /// A map button's icon in one box whatever its symbol's shape, so the glass around each is alike.
 private struct MapButtonLabel: LabelStyle {
   func makeBody(configuration: Configuration) -> some View {
-    configuration.icon
+    // The icon alone would leave VoiceOver without the button's name.
+    Label(configuration)
+      .labelStyle(.iconOnly)
       // The system's glass adds 31 points, for a 48 point circle.
       .frame(width: 17, height: 17)
       .accessibilityShowsLargeContentViewer {

@@ -20,6 +20,7 @@
 		51E5836AC331F36C3976A7AB /* WalkRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB412D8239AFB5E4E2DAEBE7 /* WalkRecorder.swift */; };
 		549FCCAC15F62D3ABE04962F /* TreeLegend.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCC016894611DF5801785AE /* TreeLegend.swift */; };
 		57FF881C25530C87482B0176 /* TripSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD0C0E67E3B4881265ED76D /* TripSheet.swift */; };
+		5AD13688498735210EB4CEB1 /* MapButtonsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3EEE8AA429C10386987DBD1 /* MapButtonsUITests.swift */; };
 		5EADCB8F3D6E49DE0108016D /* cities.json in Resources */ = {isa = PBXBuildFile; fileRef = C9231EF74E25AA149F79A25D /* cities.json */; };
 		5FB0B65EB10A81270D6B2D16 /* overlays.json in Resources */ = {isa = PBXBuildFile; fileRef = 4800883179BD462F028E3D66 /* overlays.json */; };
 		60BD97DD6F31D9EF5B858328 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01DEB32E016E953CE3417D95 /* SettingsView.swift */; };
@@ -98,6 +99,7 @@
 		9C8FF55F91D1B6DD1B685149 /* TripPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripPlanTests.swift; sourceTree = "<group>"; };
 		9E3D7F1D537C70D3801D0749 /* Location.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Location.swift; sourceTree = "<group>"; };
 		A34C95290447B405801F1C16 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
+		A3EEE8AA429C10386987DBD1 /* MapButtonsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapButtonsUITests.swift; sourceTree = "<group>"; };
 		A4C43CB8ED643A9EB1BC08F0 /* LensBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensBar.swift; sourceTree = "<group>"; };
 		AB6B67A9BA736EB09FA3915C /* walk-stop.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "walk-stop.json"; path = "../shared/fixtures/walk-stop.json"; sourceTree = "<group>"; };
 		ADEAB035BF3660C0617DEC54 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -219,6 +221,7 @@
 		88B9192067F97F26843586D8 /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				A3EEE8AA429C10386987DBD1 /* MapButtonsUITests.swift */,
 				264575B9E827C2D7831726CE /* TripUITests.swift */,
 				89D44E19E4D806421D2C3A5D /* WalksUITests.swift */,
 			);
@@ -397,6 +400,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5AD13688498735210EB4CEB1 /* MapButtonsUITests.swift in Sources */,
 				6A6DC86D33AC1DE56D940953 /* TripUITests.swift in Sources */,
 				0D579096BEC505580DAB27D1 /* WalksUITests.swift in Sources */,
 			);
