@@ -377,12 +377,14 @@ test("a deployed graph this checkout cannot read skips the day", async () => {
     logged.push(parts.map(String).join(" "));
   };
   try {
-    // No data.json yet, so the graph is read at its plain path.
     const served = (graph: Response) =>
       ((input: RequestInfo | URL) =>
         Promise.resolve(
           String(input).endsWith("/data.json")
-            ? new Response(null, { status: 404 })
+            ? Response.json({
+                base: "https://data.test/",
+                units: { "routing/nyc.bin": "0123456789abcdef" },
+              })
             : graph,
         )) as typeof fetch;
     globalThis.fetch = served(new Response(new Uint8Array([1, 2, 3, 4])));

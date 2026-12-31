@@ -19,7 +19,7 @@ bun run build-tiles:shade # half the cores, and only the shade pyramid
 `build-tree-data` is the slow one (a few minutes of paging, mostly network) and only
 needs re-running when the sources are refreshed; its binaries are committed. `build-tiles`
 is the expensive one in CPU, its output is gitignored, and `bun dev` / `bun export` run it
-automatically. **It does only the work its inputs imply**: freshness is decided a pass at a time
+automatically (`bun dev` first pulls the daily and monthly files out of the data bucket). **It does only the work its inputs imply**: freshness is decided a pass at a time
 (and, inside the two most expensive passes, a sun bin at a time) over what that pass actually reads,
 so a re-run with nothing moved is seconds and a re-ingested source costs the passes that read it and
 no others. Only a first build, or one after an edit to the tiler, pays for everything — see *The
@@ -34,7 +34,7 @@ passes worth naming on their own, each on half the cores — see *Building one p
 
 ## Who does what: TypeScript fetches, Rust computes
 
-**All of the model math lives in `crates/tiler`**, a Rust binary with four subcommands. The
+**All of the model math lives in `crates/tiler`**, a Rust binary with three subcommands. The
 scripts fetch and encode; they compute nothing about trees, and they orchestrate nothing — **no
 TypeScript spawns cargo**, anywhere. package.json sequences every cargo run there is, and the
 scripts either side of one hand their work over as files.
@@ -48,8 +48,7 @@ scripts either side of one hand their work over as files.
 tiler build --plan <file.json> [--jobs <count|half>]          # the nine passes that make a tile build, in one process
             [--only <pass>[:<city>],…] [--force]              # …or only some of them, stamps ignored or not
 tiler ingest --params <file.json> --report <file.json>        # fills the canopy crown heights and the street & path density blobs, in place
-tiler key-probe --report <file.json>                          # the graph pipeline over a fixture, for the durable key hash the shed gate stamps
-tiler graph-inputs --plan <file.json> --report <file.json>    # the other half of that gate: each city's sources decision and the bytes it names, stamped per city
+tiler ndsm --params <file.json> --report <file.json>          # bins a LiDAR point cloud into heights above ground and measures each footprint's roof
 ```
 
 There were ten. Seven of them were argv wrappers over the module function `tiler build` already
@@ -58,16 +57,11 @@ elevation, canopy, genus-field and graph **passes** are those functions, called 
 `build`. Running one on its own is `build --only <pass>`, so it is still the driver that decides
 what a pass reads and what it records. The commercial pass is not among them — it was a script
 run by hand, which no build invoked, and it became a pass rather than losing a subcommand. `heights` and `densities` merged into `ingest`,
-which is the order they always ran in over one city. `key-probe`'s fixture paths and its throwaway
-`--out` default, so the package.json line carries only where to leave the report.
+which is the order they always ran in over one city. The shed gate's `key-probe` and `graph-inputs`
+went when the deploy started re-placing sheds itself.
 
 `cargo run --release` no-ops once the binary is built, so `bun dev` and `bun export` need no extra
-step. **The shed gate's two commands alone run on the debug profile**: `key-probe` and
-`graph-inputs` run on every push and pull request rather than on a deploy, the release profile is
-lto + one codegen unit and takes minutes to link, and between them they read a 268 KB fixture and
-sha256 six files, so the optimizer buys them nothing. Both profiles give that fixture the same key hash — nothing on the key path is float-derived
-in a way rustc is free to reassociate — and the recorded stamp and the checked one are computed the
-same way regardless. `bun lint` and `bun fmt` cover the crate too.
+step. `bun lint` and `bun fmt` cover the crate too.
 
 The split is not only for speed. The Gaussian kernel, its 3σ truncation and the
 renormalization constant are the *model*; if the tiler were ported and the ingest were not,
@@ -1431,7 +1425,7 @@ not ask for is pruned as that city finishes, leaving one generation, a couple of
 city. None of it is output and no pass's stamp claims it: `.build/` is gitignored build glue, and a
 build that finds the directory empty computes everything, which is what every build did before it
 existed. The durable key space is untouched by all of this — the base is what a key comes out of, and
-the same base gives the same `keyHash`, so a committed shed artifact resolves exactly as before.
+the same base gives the same `keyHash`, so a published shed artifact resolves exactly as before.
 
 **The caster chunks are keyed on `maxShadowMeters` and not on the grid.** They carry no sun position
 at all; what they take from the schedule is the halo radius a viewport has to gather casters over,
@@ -2534,7 +2528,8 @@ one anyway; the farthest a renamed stop has moved is 61 m, across its intersecti
 A rebuild also keeps **every committed lane a train still runs on**, by the feeds or by the timetable
 that is carried until its replacement starts, whatever the 2% share says. BART's feed drops a
 timetable weeks before it ends, and a phone may hold an old graph for weeks after a deploy, so the
-daily job must go on writing those lanes. A committed lane nothing runs on is dropped.
+daily job must go on writing those lanes. `build-transit` pulls the live timetable first to know them.
+A committed lane nothing runs on is dropped.
 
 **An old graph and a new timetable, or the reverse, cannot board the wrong train.** A lane one of the
 two lacks can't be boarded, and an id names the same run in both. A run with a new list of stops gets
@@ -2741,7 +2736,7 @@ Area **16 routes, 312 stations (241 at street level), 73 patterns over 1,408 sto
 **2 routes, 39 stations (35 at street level), 13 patterns**, with no entrance rows, so every MetroLink
 station is entered at its own point.
 
-### `public/ferry-schedule/` — the ferry timetable, magic `FSCH` (v1, derived, **committed**)
+### `public/ferry-schedule/` — the ferry timetable, magic `FSCH` (v1, derived, in the data bucket)
 
 FERR above flattens the whole timetable into one crossing-plus-average-wait figure per stop pair,
 because a time-independent cost has nowhere to put anything else, and the graph pass bakes that
@@ -2760,7 +2755,7 @@ minutes, available at every hour of the clock. Without this artifact a walk plan
 morning crosses the bay on a boat that is not sailing, and nothing says so. With it, the ninety-minute
 wait cap makes the edge cost Infinity and the router answers **no route**, which is the truth.
 
-SF Bay Ferry's committed record holds **51 lanes over 7 services, 392 departures**, in effect from
+SF Bay Ferry's published record holds **51 lanes over 7 services, 392 departures**, in effect from
 2026-08-28. What that means for the crossing: the Ferry Building sails to Oakland from 07:05 to
 21:20 on a weekday and Oakland sails back from 05:55 to 17:00, with the evening return going from
 Gate G; **nothing crosses between about 22:40 and 05:55**, and a walk planned inside that window has
@@ -2768,8 +2763,8 @@ no route between the two halves at all. Note also that the Ferry Building is **t
 one — the feed names Gates E, F and G as separate stops, and they carry different lanes — so a walker
 is routed to the gate their boat leaves from and walks between them on land like anyone else.
 
-Two files per city, both **committed and never LFS-tracked** (raw.githubusercontent serves an LFS
-file's pointer text, which would break the client fetch — the same rule as `public/sheds/`):
+Two files per city, both published to the data bucket by the daily job and found through its feed
+pointer, like `public/sheds/`:
 
 - **`<id>.bin`** — the one FSCH record in effect now.
 - **`<id>-past.bin`** — every superseded record, appended whole and never rewritten. Each carries the
@@ -2781,7 +2776,7 @@ The daily job (`.github/workflows/daily.yml`) re-reads both GTFS feeds and compa
 the header. That part is a **function of the two zips and the records already published**, which fill
 the days before an early timetable starts (below, under the rail timetable) — lanes, services and
 exceptions are all sorted before they are written — so an unchanged feed produces identical bytes and
-the job's "nothing to commit" path fires. A change closes the standing record the day before, appends it to
+the job publishes nothing. A change closes the standing record the day before, appends it to
 the history file, and opens a new one from today.
 
 Header, 40 bytes, little-endian:
@@ -2828,15 +2823,15 @@ terminals, merged across routes and shifted into seconds from midnight of the ro
 because a walk beginning near midnight catches a boat on the next service day, and because GTFS
 writes an after-midnight sailing as the previous day's 25:10.
 
-### `public/transit-schedule/` — the rail timetable, magic `TSCH` (v1, derived, **committed**)
+### `public/transit-schedule/` — the rail timetable, magic `TSCH` (v1, derived, in the data bucket)
 
 The ferry timetable's twin, for the same reason and in the same shape: `TRNS` above is baked into the
 routing graph, nothing in the daily path can rebuild that graph, so the timetable that moves lives on
 its own. `scripts/transit-schedule.ts` writes it, `crates/core/src/transit.rs` reads it, and the
 two files per city — `<city>.bin` in effect now, `<city>-past.bin` every superseded record with the
 day range it ran for — are published by the code both timetables share (`scripts/schedule-record.ts`),
-so an unchanged feed rewrites identical bytes and the daily job's "nothing to commit" path fires.
-**Committed and never LFS-tracked**, the same rule as `public/sheds/`.
+so an unchanged feed rewrites identical bytes and the daily job publishes nothing. In the data
+bucket, the same as `public/sheds/`.
 
 Where the ferry timetable lists sailings, this lists **headway bands**: per lane and service, a
 window with a start, an end and the seconds between trains inside it. A rail feed is an order of
@@ -2934,7 +2929,7 @@ the Bay Area **81 patterns, 403 lanes, 1,605 bands over 17 services and 51 calen
 18,548 bytes**. The Bay Area has more lanes over fewer patterns because Muni and BART between them
 publish 17 services where the MTA publishes 7.
 
-### `public/addresses/<city>.bin.gz` — every street address, magic `ADDR` (v1, derived, **committed**)
+### `public/addresses/<city>.bin.gz` — every street address, magic `ADDR` (v1, derived, in the data bucket)
 
 The routing graph already carries street names, so the part of "312 Court St" that is not on the
 device is the house number. A city here is a **list of feeds**, because a city is not always one
@@ -3036,7 +3031,7 @@ both. The East Bay brought a second abbreviation tradition with it — Alameda C
 and 1,131 of the region's 4,500 East Bay streets end in `AV` alone — so the prettifier's table now
 carries both. Only county spellings that occur in **no** New York or San Francisco street name were
 added: its `CRES`, `CV`, `PK` and `PT` do occur in New York, meaning the same words, and expanding
-them would rewrite twenty-six of its names and the committed search index built over them. Rows that cannot be carried
+them would rewrite twenty-six of its names and the published search index built over them. Rows that cannot be carried
 are **counted and reported** rather than dropped quietly — 191 in New York, all a shape the format has
 no room for (a letter inside the hyphen, "2701-B8", the buildings of one complex), and 141 in the Bay
 Area — 24 San Francisco half addresses whose suffix is "½" rather than a letter, and 117 Alameda
@@ -3170,7 +3165,7 @@ attribution string is compelled. That text ships as `public/licenses/CDLA-Permis
 Foursquare's NOTICE — which Apache-2.0 asks be preserved in full — as
 `public/licenses/foursquare-places-NOTICE.txt`; the About dialog links both.
 
-### `public/search/<city>.bin.gz` — the offline search index, magic `SRCH` (v2, derived, **committed**)
+### `public/search/<city>.bin.gz` — the offline search index, magic `SRCH` (v2, derived, in the data bucket)
 
 One index over every name in a city, so the search box answers with no network. `bun run
 update-search-index` (`scripts/search-index.ts`) reads every name the app already ships — all of it
@@ -3211,7 +3206,7 @@ A curated set that is not on disk is only allowed to be missing when the **city 
 `src/cities.ts` says which layers a city offers, San Francisco offers no commercial layer and files no
 outdoor-dining table, and that is the one absence read as an absence. A city that offers the layer and
 has no file stops the run. Before, any unreadable set was silently taken as a set the city lacked,
-which is a failure mode that ships — the index still builds, still gzips and still commits, two
+which is a failure mode that ships — the index still builds, still gzips and still publishes, two
 thousand documents short.
 
 **One place is one document.** An Overture row and a curated point that share every word of their
@@ -3334,26 +3329,20 @@ distinct word of the name with none of the name left over (not Court Street Bage
 where the name starts (not Stable Court), and nothing but the word still being typed is an unfinished
 prefix (5th Avenue, not 57th). `src/search/search-query.ts` holds it.
 
-#### Keeping them current — the monthly commit
+#### Keeping them current — the monthly publish
 
-`.github/workflows/search-data.yml` runs the three builders in order — `bun run update-addresses`,
-`bun run update-places`, `bun run update-search-index` — on the 5th of the month at 17:00 UTC, and
-pushes `public/addresses/` and `public/search/` to `main` as one ordinary commit, the way the daily
-job (`daily.yml`) pushes its own. `build.yml`'s push trigger ignores both paths, so that commit fires no
-lint+test run, and the push is never forced: a rejected one re-reads `main`, re-stages the same four
-files on the new tip and commits again. `data/places/` is not in it — that file is the intermediate
-the index is built from, gitignored and re-read rather than stored.
-No run follows that commit, so the job runs `bun test src/search` on the new files before making it.
+`.github/workflows/search-data.yml` pulls the live files out of the data bucket, runs the three
+builders in order — `bun run update-addresses`, `bun run update-places`, `bun run
+update-search-index` — on the 5th of the month at 17:00 UTC, and publishes `public/addresses/` and
+`public/search/` to the bucket the way the daily job (`daily.yml`) publishes its own: each changed file under
+its hash, then one conditional move of the feed pointer. `data/places/` is not in it — that file is
+the intermediate the index is built from, gitignored and re-read rather than stored. Nothing else
+tests the new files before the app reads them, so the job runs `bun test src/search` on them first.
 
-Monthly rather than daily, and what sets the cadence is **git history, not build time**. Overture has
-published monthly since October 2023, mid-to-late in the month, and the two cities' address files
-move slower still, so a daily run would rebuild identical rows twenty-nine days in thirty. Sheds can
-afford that because its artifacts are uncompressed and a day's changes delta to a couple of
-kilobytes; these four files are `.gz`, so one changed address rewrites the deflate stream from that
-point on, git deltas nothing against the previous copy, and a refresh writes ~12 MB that never leaves
-history. Monthly that is ~140 MB a year, against ~4.3 GB a year daily. It is also why the
-nothing-to-commit path matters more here than it does there: all three builders sort before they
-write, so a month in which no source moved produces identical bytes and commits nothing at all.
+Monthly rather than daily because Overture has published monthly since October 2023, mid-to-late in
+the month, and the cities' address files move slower still, so a daily run would rebuild identical
+rows twenty-nine days in thirty. All three builders sort before they write, so a month in which no
+source moved produces identical bytes and publishes nothing at all.
 
 **The job reads the newest Overture release rather than the pinned one.** The pin in
 `scripts/places.ts` stays where it is and still governs a local rebuild, which is what keeps one
@@ -3361,9 +3350,8 @@ reproducible and comparable against the counts above; the job overrides it with 
 environment variable, having asked the public bucket what it holds and taken the newest. It has to:
 Overture keeps only its last two releases in that bucket (60 days, for GDPR erasure), so a job on a
 fixed pin would find no parquet at all two months after the pin was set, and stop refreshing the data
-it exists to refresh. **The release it read goes in the commit message it writes** — "refresh the
-search artifacts from Overture 2026-08-19.0" — so any artifact on `main` can be traced back to what
-produced it, which is what the pin used to provide. Bumping the pin is still worth doing when the
+it exists to refresh. **The release it read is in the run's log**, so a published index can be
+traced back to what produced it. Bumping the pin is still worth doing when the
 counts above are re-measured; nothing breaks while it sits still.
 
 Two things the job needs that a checkout does not hand it, and it takes both off the **deployed
@@ -4311,8 +4299,8 @@ exactly as it is to the strokes.
 | tiles | 143 (2, 5, 12, 30 and 94 from z9 to z13) | 80 (4, 4, 7, 16 and 49) |
 | size | 2.4 MB | 0.7 MB |
 
-The service worker needs no rule for it: it falls in the `overlay` store like every pyramid and is
-stamped per city as `tiles/tree-cover/<city>` (`contentUnit`).
+The service worker needs no rule for it: it falls in the `overlay` store like every pyramid, one
+unit per city and zoom (`unitOf` in `src/data/units.ts`).
 
 ### `public/routing/shade/<city>/` — the per-edge occlusion fractions, magic `SHDB` (v2, derived, gitignored)
 
@@ -4349,7 +4337,7 @@ An edge reads positive when net sunlit and negative when net shaded; the clamp i
 `|attr| <= 127/128 < 1`, and with it the cost model's `1 - w*attr` positive for `|w| <= 1`. A ferry
 edge has no polyline and reads 0 in both rows — its cost never consults the attribute.
 
-### `public/sheds/<city>/sheds.tsv` — the sidewalk-shed history (text, derived, **committed**)
+### `public/sheds/<city>/sheds.tsv` — the sidewalk-shed history (text, derived, in the data bucket)
 
 Every scaffolding permit the DOB feed has listed since **2026-03-02**, the first day its history
 still holds, with the days it was listed and where it stands on the GRPH edges. Not baked by `tiler`:
@@ -4358,22 +4346,20 @@ advances it every morning, and `bun run build-sheds` re-places every job in it a
 `public/routing/nyc.bin` without reading the feed at all, which is how a graph refresh re-places the
 history. Both build scripts read the built graph, so they run **after** `bun run build-tiles`, which
 bakes that graph and never touches this directory. **The file is per city**: each city in
-`SHED_CITIES` (`src/routing/shed-cities.ts`) has its own `sheds.tsv` and `inputs.json` under
-`public/sheds/<city>/`, placed on that city's graph, and the client fetches the active city's, or
-nothing for a city not listed. Only New York has a permit source (the DOB feed, `DOB_CITY` in
-`build-sheds.ts`), so the list is `["nyc"]`; adding a city is a permit source that writes its
-directory plus an entry in the list — `check-sheds`, `check-shed-inputs` and the daily job's commit
-step already go over every listed city. Nothing empties `public/routing` any more either: the graph
+`SHED_CITIES` (`src/routing/shed-cities.ts`) has its own `sheds.tsv` under `public/sheds/<city>/`,
+placed on that city's graph, and the client fetches the active city's, or nothing for a city not
+listed. Only New York has a permit source (the DOB feed, `DOB_CITY` in `build-sheds.ts`), so the list
+is `["nyc"]`; adding a city is a permit source that writes its directory plus an entry in the list —
+`check-sheds`, `replace-sheds` and the daily job's publish step already go over every listed city. Nothing empties `public/routing` any more either: the graph
 pass removes exactly its own per-city pieces when that city's stamp fails, and the driver's sweep only
 takes away names belonging to a city the manifest dropped.
 
-Derived but committed, which nothing else under `public/` is: this is the one artifact rebuilt by a
-daily job rather than by a deploy, so it has to survive a checkout that has run no build. The client
-does not read it out of the deploy — it fetches the file off `main` through raw.githubusercontent.com,
-so what it draws is as fresh as the job rather than as the last deploy. **Nothing shed-related is in
-Git LFS and none of it may ever be** — LFS is the one store that keeps each rewrite whole (DESIGN.md).
-A standing job's line does not change from one day to the next, so git deltas a day down to the
-header and the lines of the jobs that went up, came down or were re-read.
+It is rebuilt by a daily job rather than by a deploy, so it lives in the data bucket rather than in
+git or in a deploy: the job publishes it under its content hash and moves the feed pointer,
+`live/feeds.json`, to it, and the client reads it through the pointer, so what it draws is as fresh as
+the job rather than as the last deploy. `bun run pull-feeds sheds` fetches the live copy into
+`public/sheds/`. **Nothing shed-related may ever go in Git LFS** — LFS keeps each rewrite whole
+(DESIGN.md).
 
 **The file is the archive.** The DOB's own history of the feed now starts on 2026-03-02, and a day
 that has gone from there survives only in this file. So `build-sheds-from-feed` refuses to overwrite a
@@ -4410,7 +4396,7 @@ one of those pipes checks the sha on every record it is handed, because a shell 
 its last command's failure.
 
 **`bun run shed-drill` is that claim measured**, because nothing else can see it: it places every job
-in the committed file, places them again with one job dropped, and compares every surviving job's
+in the shed file, places them again with one job dropped, and compares every surviving job's
 confidence and spans, which is the whole of what the file stores for a placement. Only the dropped job
 may differ — one that moved because an unrelated job left the batch is one the daily job, which places
 only new and re-read jobs, would have written differently from `build-sheds`. It drops one job per
@@ -4619,39 +4605,30 @@ a reason to steer clear of it rather than to discount it.
   summary reports it that way. The penalty is what has to dominate what they earn — the flat meter
   alone does not, since the shade axis and the highway penalty can both push a multiplier above 1.
 
-#### Keeping it current — the daily commit
+#### Keeping it current — the daily publish
 
 The DOB publishes a new snapshot every morning, so this is the one artifact rebuilt by a job rather
-than by a deploy. `.github/workflows/daily.yml` runs `bun run update-sheds` at 15:00 UTC, which reads
-each shed city's committed `sheds.tsv` out of the checkout, advances it, and pushes one ordinary
-commit to `main` alongside the day's ferry and transit timetables. Those two steps and the commit run
-even when the shed step fails, so a bad day in the DOB feed costs the map a day of sheds and nothing
-else. `build.yml`'s push trigger ignores `public/sheds/**`, so that commit does not fire a lint+test
-run; `paths-ignore` is not on the `pull_request` trigger, so a person editing the pipeline still gets
-one. The push is never forced — not even `--force-with-lease`, whose lease is checked against the tip
-this checkout fetched, which is exactly the human push it would be overwriting. A rejected push
-re-reads `main`, re-stages the same files on the new tip and commits again, up to three times;
-nothing else is ever staged, so there is nothing for a retry to conflict with.
+than by a deploy. `.github/workflows/daily.yml` runs at 15:00 UTC: it pulls the live shed file and
+timetables out of the bucket (`bun run pull-feeds --refresh`), runs `bun run update-sheds`, which
+advances each shed city's `sheds.tsv`, rebuilds the day's ferry and transit timetables, and publishes
+whatever changed (`bun run publish-feeds`). The timetable steps and the publish run even when the shed
+step fails, so a bad day in the DOB feed costs the map a day of sheds and nothing else.
 
-That commit is what the client reads. It fetches
-`raw.githubusercontent.com/hafacc/scenic-route/main/public/sheds/<city>/sheds.tsv` — `raw` serves any
-branch with `access-control-allow-origin: *`, gzip, an etag, a five-minute cache and range requests —
-**so the scaffolding on the map is as fresh as the job, not as the last deploy**, which matters
-because Pages ships on `workflow_dispatch` only. A dev server reads its own `public/sheds/` instead,
-as it does every other artifact; `NEXT_PUBLIC_SHED_BASE` overrides the base either way. Set
-`SHED_FILE` to point the *job* at another copy — a path, or a URL to read one over HTTP.
+The publish uploads each changed file under `d/<hash>/` and then moves the pointer in one conditional
+write (`If-Match` on the pointer's etag), so a reader sees every file of the day or none, and a
+monthly search publish landing at the same moment is redone on top of rather than overwritten. The
+bucket keeps each file's current version and the one before it; an older one is deleted once the
+pointer stops naming it. The client reads the pointer once per page load, with a five-minute cache,
+**so the scaffolding on the map is as fresh as the job, not as the last deploy**. A dev server serves
+`public/` as the bucket would, including the pointer. Set `SHED_FILE` to point the *job* at another
+copy — a path, or a URL to read one over HTTP.
 
-**Nothing shed-related is in Git LFS and none of it may ever be.** LFS keeps every rewrite whole and
-charges the account for each; packed git stores a day as its delta, which is why the file is
-committed at all — and why it is committed under `public/` rather than beside the LFS directories in
-`data/`.
-
-**A format bump is a conversion of the committed file.** The file is rewritten outside any deploy, so
-the client and the file are versioned independently, and a `version` bump breaks both directions at
-once: the new reader rejects the file the job last committed, and the new `update-sheds` rejects it
-too. Since the file is the archive, the move is a one-off rewrite of it into the new version, commit,
-then deploy; `build-sheds-from-feed` would only do as long as the feed still reaches the file's first
-day.
+**A format bump is a conversion of the live file.** The file is rewritten outside any deploy, so the
+client and the file are versioned independently, and a `version` bump breaks both directions at once:
+the new reader rejects the file the job last published, and the new `update-sheds` rejects it too.
+Since the file is the archive, the move is a one-off rewrite of it into the new version, published
+through the bucket (only CI holds its write key), then deploy; `build-sheds-from-feed` would only do
+as long as the feed still reaches the file's first day.
 
 **The job keeps nothing of its own between runs.** The file's `through`, `seen` and `counts` are the
 whole of the walk's state, its lines are the whole of what it knows about each job, and the DOB's CSV
@@ -4682,7 +4659,7 @@ this small:
 The only thing it fetches fresh is the tax lot for a job the file has never placed or whose reading
 the day changed — the day's new sheds and the few the feed corrected. One Socrata batch per dataset.
 
-#### Refreshing the sources — the re-place rides with it
+#### Refreshing the sources — the deploy re-places
 
 Everything the graph reads is a deliberate refresh, roughly annual: `.cache/` never expires on its
 own, so a re-run reads whatever it read last time and only `--refresh` goes back to the network. The
@@ -4690,28 +4667,39 @@ mapping campaign is the reason to do it at all — OSM's sidewalk network triple
 2026, and the Bronx frontier is where the derived offsets are still standing in for pavement nobody
 has mapped yet.
 
-**Every refresh re-places the whole shed history, in the same push.** A span names its edge by a
-durable key, but the ordinal in that key is a within-build disambiguator with no cross-build duty, so
-a rebuilt graph is usually a rebuilt key space — which is why the file carries the hash of that key
-space and why `shedsOn` resolves *nothing at all* against any graph that does not carry it. When the
-OSM-primary sidewalk network landed, the committed artifact resolved 14,402 of 14,402 standing spans
-against the graph it named and **0** against the new one.
+**A rebuilt graph is usually a rebuilt key space.** A span names its edge by a durable key, but the
+ordinal in that key is a within-build disambiguator with no cross-build duty — which is why the file
+carries the hash of that key space and why `shedsOn` resolves *nothing at all* against any graph that
+does not carry it. When the OSM-primary sidewalk network landed, the shed file resolved 14,402 of
+14,402 standing spans against the graph it named and **0** against the new one.
 
-The **key space** and not the graph's bytes, which the gate compared until 2026-08. Those carry an
+The **key space** and not the graph's bytes, which the check compared until 2026-08. Those carry an
 f32 length per edge, and the geodesic and offset maths land a few of them a ulp apart between
 macOS/aarch64 and the deploy's Linux/x86_64 — the same inputs, the same code, 95 stats agreeing to
 the last digit but one (`osmSideKm` 15519.703943263898 against 15519.703943263896, two nanometers
-over the whole city). An artifact placed by hand on a laptop could therefore never match a graph CI
-built, and the deploy failed on a difference no shed can feel. Nothing in the key space is
-float-derived, so it is bit-identical wherever it is computed.
+over the whole city). Nothing in the key space is float-derived, so it is bit-identical wherever it is
+computed. It covers a source segment that splits into a different number of edges, or splits onto a
+different side, or disappears: ordinals are handed out 0..n-1 within a `(source id, side)`, so any of
+those moves the set. It does **not** cover a rebuild that keeps every key and moves the pavement under
+it — the same street re-digitized in place, or two edges of one source swapping ordinals.
 
-What that does and does not cover. It covers a source segment that splits into a different number of
-edges, or splits onto a different side, or disappears: ordinals are handed out 0..n-1 within a
-`(source id, side)`, so any of those moves the set. It does **not** cover a rebuild that keeps every
-key and moves the pavement under it — the same street re-digitized in place, or two edges of one
-source swapping ordinals. That is what step 3 below is unconditional for: a refresh re-places the
-whole history whether or not the gate would have fired, and the gate is the backstop for the refresh
-someone forgot, not a license to skip one.
+**So the deploy re-places the sheds on every build.** After the tile build, `build.yml` pulls the
+live shed file and runs `bun run replace-sheds` (`scripts/replace-sheds.ts`), which runs
+`build-sheds` for each shed city: every job re-placed from its stored reading and the tax lots on the
+graph the build just wrote, about half a minute, reading nothing from the DOB feed, so the runs the
+file holds survive it untouched.
+`check-sheds` then compares the pair — recomputing the key space in TypeScript from the graph Rust
+wrote, so the two implementations check each other on every deploy — and fails the deploy rather than
+ship a map with no scaffolding on it. The re-placed file goes up to the bucket with the deploy's data
+but the pointer stays where it is; the deploy's publish job moves it with the same conditional write
+the daily job uses, right after Pages starts serving the new graph, so sheds are blank only for the
+seconds between the two. A daily run that overlaps the deploy holds its shed file back rather than
+publish one placed on the old graph: `update-sheds` records the graph it placed on in
+`.build/placed-on.json`, and `publish-feeds` compares it with the graph the bucket's newest deploy
+manifest serves, on every attempt of its conditional write. The other order — a daily publish that
+lands after the deploy pulled the file — is settled the same way: the publish job still moves the
+pointer to the re-placed file, since it is on the new graph, and warns; the next daily run catches the
+day up. A refresh is therefore:
 
 1. Re-fetch and commit the sources — `REFRESH=1 bun run build-tree-data:<city>`, plus whichever of
    `build-buildings`, `build-dining`, `build-landuse`, `build-openstreets` the refresh covers. A
@@ -4719,20 +4707,7 @@ someone forgot, not a license to skip one.
    `build-buildings stl`, `bun run build-stl-heights`): the
    ingest refuses to start without the measurement it writes. These
    are LFS blobs: commit them with **git**, not `sl`, and push the objects (above).
-2. `bun run build-tiles` — the graph, its `version.json` hashes, the SHDB bake and every pyramid.
-3. `bun run build-sheds` — re-places every job in `sheds.tsv` against the new graph from its stored
-   reading and the tax lots. Deterministic and disk-cached; it reads nothing from the DOB feed, so the
-   runs the file holds survive it untouched.
-4. Commit `public/sheds/<city>/` (plain git — **never** LFS) alongside the sources, one push.
-5. `bun run check-sheds`, then dispatch the deploy.
-
-`check-sheds` compares the key space of the graph `build-tiles` wrote against the one the committed
-artifact names — recomputing it in TypeScript from the graph Rust wrote, so the two implementations
-check each other on every deploy — and `.github/workflows/build.yml` runs it between `bun export` and
-the Pages upload — so a refresh
-that forgets step 3 fails its deploy instead of shipping a map with no scaffolding on it. Nothing
-catches it earlier than that: a push or a PR builds no graph, so there is nothing there to compare
-against.
+2. Dispatch the deploy.
 
 Afterwards, three things say it worked: `check-sheds` passing in the deploy's own log, scaffolding
 actually drawn on the deployed site (the client blanks silently, so this is the only visual check),
@@ -4740,134 +4715,12 @@ and the next morning's `daily.yml` run going green — `update-sheds` refuses a 
 placed against rather than re-stamping its `keySpace`, so a red run the day after a refresh means the
 pairing, not the feed.
 
-**And a push that forgets step 3 is caught before any of that.** `check-sheds` needs a graph, so it
-can only run inside a deploy — by which time the artifact has been on `main`, and in front of the
-client, for however long it took someone to dispatch one. So `bun run check-shed-inputs`
-(`scripts/check-shed-inputs.ts`) runs on every push and pull request instead, over what the graph is
-built *from* rather than the graph itself: the tiler stamps that in two halves,
-`scripts/graph-inputs.ts` reads the two reports, `build-sheds` records them in
-`public/sheds/<city>/inputs.json` beside the artifact it places, and the two are compared for every
-city in `SHED_CITIES`. A change without a re-place fails the run and says which city and which half
-moved.
-
-### What the stamp covers, and why it is so small
-
-It covers what can move a **durable key**, and nothing else. Not what can change the graph — the two
-are very different sets. A shed span resolves through `(source id, side, ordinal)` and through
-nothing else (`resolveSpans` is a set-membership lookup and consults no other field), so an input
-that only writes a per-edge attribute *byte* cannot misplace a shed, because the edge it is written
-onto was final before the bake ran. The set was 43 files once — every data blob on the chain plus the
-whole tiler crate and `Cargo.lock` — and that cost a full re-place for an edit to `shade.rs`. The one
-that provoked the narrowing touched `graph.rs`, went stale, and re-placed to a **byte-identical**
-artifact.
-
-**The data half** is three committed files per city, hashed as bytes. `tiler graph-inputs` reports
-one stamp **per city**, and a city's `inputs.json` records its own alone — so a San Francisco
-re-ingest, which cannot move a key New York's artifact resolves through, costs no re-place, and a
-city with no sheds has nothing to go stale. New York's three:
-
-| in | why |
-| --- | --- |
-| `data/streets/<city>.bin` | the source ids themselves (CSCL physicalid), and how each record is cut sets its ordinals |
-| `data/paths/<city>.bin` | the same, for OSM way ids |
-| `data/sidewalks/<city>.bin` | a mapped sidewalk matched to a street is keyed by that street, and `trim_derived` cuts the derived pavement out wherever one exists — so it decides which keys exist and how many edges a source is split across |
-
-and everything else the graph pass reads is out, each for a reason that has to be refuted before it
-goes back in:
-
-| out | what it feeds | why it cannot move a key |
-| --- | --- | --- |
-| `data/ferries` | the KIND_FERRY edges | they carry `NO_SOURCE_ID`, and are appended after the walking sort and the node renumber onto nodes that already exist — `assign_ordinals` skips them and an append moves no earlier edge |
-| `data/landmarks`, `data/art`, `data/highways` | one scenic attribute byte each | read at `graph.rs:3501-3535`, after the last `v2_edges.push`, over a `scenic::Network` built from the finished edges |
-| `data/industrial` | one scenic attribute byte | read after the last `v2_edges.push` like the three above, but probed per meter against the lot polygons in `industrial.rs` rather than through a `scenic::Network` |
-| `data/historic` | one scenic attribute byte | the same, sampled underfoot against the district polygons in `historic.rs` |
-| `data/landuse`, `data/buildings`, `data/openstreets`, `data/dining` → `public/commercial-lines` | the commercial attribute byte | one more such byte, read at `graph.rs:3542`. the chunks and commercial passes are on this branch and nowhere else |
-| `data/canopy` | the direct-canopy byte and the `CRUN` runs it is the share of, and the crowns of the SHDE bake | integrated along edge polylines that are already final |
-| `data/buildings` + the shade params (`shade-schedule.ts`, `src/shade/sun.ts`) | the per-edge SHDE bake | it runs *after* `fs::write(&args.out)`; it cannot move a key in the file it is written beside |
-| the DEM mosaic (`elevation.tiles`) | the per-edge ascent and descent bytes | sampled at `graph.rs:3627`, over those same finished edges |
-| `data/land`, `data/trees` | the canopy and genus pyramids | nothing on the graph's chain reads either |
-
-**Which of those three a city actually gets is in the stamp as well**, because a source withheld puts
-no key in the space. That decision was TypeScript's for a while — the import closure of
-`scripts/write-plan.ts` minus a list of leaves argued out — because it lived in code with no artifact
-to point at. It has one now: the plan carries each city's resolved `sources` list, and
-`tiler graph-inputs` digests that decision together with the oid of every file it names
-(`key_space_stamp`, `crates/tiler/src/build.rs`). The three paths it hashes are built by the same
-expressions the build hands to `graph::run` a few lines above, so a source that stops being handed
-over cannot go unnoticed — and an edit to the script that reaches the same decision costs no
-re-place, which the closure charged for. The per-city `alleys` flag rides along: it only gates the
-whole-city invariants, so it steers no edge, but it is the plan's statement about what the network
-*is* and a city flips it about once ever.
-
-**What is deliberately not in it is the plan verbatim.** The data root, the manifest's own path and
-the DEM's `.cache` tiles are all where a checkout happens to keep things, and a stamp that moved with
-them could never be compared against one another machine recorded; each file enters as its path
-*relative to the data root* instead. Nor are the manifest's bytes: all it contributes to the key
-space is which streets and paths file each city names, and that is in the stamp — the graph's
-sidewalk inset is a constant in `graph.rs`, not the manifest's `sidewalkInsetMeters`, which only
-the chunks pass and `tiler ingest` read.
-
-The guard needs a plan and cannot afford the one a build writes, so `bun run graph-inputs` runs
-`write-plan.ts --key-space`: the same plan, to `.build/key-space-plan.json`, with the elevation block
-left out. Resolving San Francisco's mosaic is a 1.77 GB download, and it describes a block the table
-above rules out of the key space. It gets its own path so a plan with no DEM can never be mistaken
-for one a build should render from.
-
-**The code half is not the crate's source text.** `crates/tiler/**` and `Cargo.lock` are out of the
-set entirely; in their place `tiler key-probe` runs the graph pipeline over
-`crates/tiler/fixtures/key-probe/` — nine 0.01° slices of the real city, 268 KB of plain committed
-bytes, 4,226 durable keys, 0.09 s — and the stamp records the `keyHash` it lands on. package.json
-runs the probe (`bun run key-probe`) ahead of every script that needs it and it leaves its report at
-`.build/key-probe.json`; `scripts/graph-inputs.ts` reads that file, and spawns nothing. That is a stamp
-of what the key assignment **does**, which is the only thing that separates a change to `graph.rs`
-that moves keys from a comment in the same file that cannot. The probe skips the whole-city bounds
-(alley reach, pavement cells, the existence gate's two shares); every one of them is held over a
-city's population and says nothing about a fixture. Nothing else is skipped.
-
-The fixture is real geometry and not a drawn network because what the probe must be sensitive to is
-the pipeline's *near-threshold* decisions, and only real data has them in quantity. Measured, one
-constant at a time:
-
-| perturbation | probe |
-| --- | --- |
-| `MERGE_RADIUS_METERS` 1.0 → 1.05 | fires |
-| `SIDEWALK_INSET_METERS` 2.0 → 2.05 | fires |
-| `SEAM_RADIUS_METERS` (= the curb cut) 12.0 → 12.1 | fires |
-| `SEAM_LINK_METERS` 20.0 → 20.5 | fires |
-| `SPLIT_MERGE_METERS` 2.0 → 2.05 / → 2.2 | silent / fires |
-| `SHORT_CHORD_METERS` 10.0 → 10.5 / → 40.0 | silent / fires |
-| `PRUNE_DEVIATION_UNITS`, `SUPPRESSION_SLACK`, `SEAM_REPAIR_METERS`, `GRID_METERS`, at any size | silent, and correctly: interior vertices, suppressed crossings, repair links and an index bucket size are all either not edges or not keyed |
-
-**The hole this leaves**, stated plainly: a threshold nudge too small to change any decision *in the
-fixture* while changing one somewhere in the city passes the gate silently. `SHORT_CHORD_METERS`
-10.0 → 10.5 is a real example — no street in the fixture has a whole-edge chord in that band. The
-consequence is not a blank map: the change lands, and `check-sheds` — which compares the real graph's
-key space, exactly — fails the next deploy with the same instruction. The land-time gate is the early
-warning; `check-sheds` is the guarantee. Widening the fixture narrows the hole; widening the *stamp*
-back to the crate's source text closes it only by charging a re-place for every comment.
-
-It costs nothing on the fast path. Nearly every blob under `data/` is LFS-tracked, and what the
-repository holds for those is a pointer whose oid *is* the sha256 of the object — so `input_oid`
-hashes the pointer when it finds one and the bytes when it does not, which is also what makes the
-plainly-committed `data/historic/*.bin` need no special case. Both kinds of checkout land on the same
-stamp, and the
-push/PR job keeps `lfs: false` and downloads not one byte to check this. The fixture is under `crates/`, which no `.gitattributes` rule reaches, so it arrives as
-bytes; the probe builds the tiler in the **debug** profile, since the release profile is lto with one
-codegen unit and the optimizer buys a 0.09 s run nothing. Both profiles give the fixture the same
-key hash.
-
-**The live map is blank between the push and the deploy.** The artifact is committed before the
-deploy that catches the graph up, and the client fetches it off `main` while the graph comes from
-Pages, so for that window the two disagree and every shed goes quiet — as does the daily job, which
-refuses inside it and catches up the next day. Deploying first only moves the window and gives up the
-guarantee that the end state is consistent; keep the two close together instead.
-
 ## Working offline: the service worker
 
 `out/sw.js` is generated by `scripts/build-sw.ts` as the last step of `bun export`, after `vite build`
 — it has to be, because the things it bakes in only exist once the export does: the hashed chunk
-filenames of the app shell, the deploy's git sha, and a content hash of everything else it serves.
-The committed `public/sw.js` is a stub that caches nothing and is what a dev server serves;
+filenames of the app shell, the deploy's git sha, and the unit hashes the shell reads its data by.
+The committed `static/sw.js` is a stub that caches nothing and is what a dev server serves;
 `vite build` copies it into `out/` and the generator overwrites it. Keeping the stub committed is
 what lets the browser offer to install the app in development without a cache that could serve a
 stale shell against a static export's hashed chunk names.
@@ -4889,23 +4742,19 @@ loads already controlled does not wait at all.
 
 Three caches: **`shell-<sha>`** (precached at install: the export, `_app/**`, the icons, the
 manifest), named with the deploy's sha so every deploy starts a clean one, and **`routing`**
-(`routing/**`, `addresses/**` and `search/**`, plus the two daily feeds) and **`overlay`**
-(everything else the deploy serves), which outlive deploys. A deploy that rebuilt nothing must not
-cost a re-download of both graphs and every tile, so the generator hashes the export's data in units
-(`contentUnit` in `src/sw/policy.ts`: one city's graph, one shade bin of one city, one zoom of a
-pyramid) and bakes the stamps in; on activate the worker compares them with the ones it stored last
-time and deletes, from the caches and the ledger alike, only entries whose unit changed, appeared or
-went away. Another host's files — the basemap, the daily feeds — carry no stamp and can change under
-one URL, so every deploy still clears them. With no stored stamps — a first install, the sha-named
-caches of old, a sweep cut short — it clears both caches instead, and a worker that starts to find
-the stored stamps missing or not its own does the same before serving any data. Stamps vouch only
-for what is fetched fresh, so a miss revalidates past the HTTP cache and the CDN (`no-cache`, which
-costs a 304 when nothing changed), and a worker whose successor is installing or waiting stops
-writing data, since the network may already be serving the next deploy. Routing is split from
-overlay because the graph is the one artifact a walk in progress cannot do without, and a long scrub
-through the clock must not be able to evict it. Anything the worker does not file — the basemap,
-Firestore, auth — goes without `respondWith` at all, which leaves it behaving exactly as it would
-with no worker installed.
+(`routing/**`, `addresses/**`, `search/**`, the daily feeds and the feed pointer) and **`overlay`**
+(every other data file, and the basemap tiles over a city), which outlive deploys. The data comes
+from the bucket under `d/<unit hash>/<path>` (`src/data/url.ts`), where a unit is one city's graph,
+one shade bin of one city, or one zoom of a pyramid (`unitOf` in `src/data/units.ts`), so a URL's
+bytes never change and a stored copy needs no revalidation. A deploy that rebuilt nothing must not
+cost a re-download of both graphs and every tile, and it does not: on activate the worker deletes,
+from the caches and the ledger alike, only entries whose hash its own unit map no longer names. The
+daily feeds are kept until a new pointer stops naming them, and the basemap until the size cap ages
+it out; a cache holding basemap tiles is never dropped whole, however much of the rest is outdated. Routing
+is split from overlay because the graph is the one artifact a walk in progress cannot do without,
+and a long scrub through the clock must not be able to evict it. Anything the worker does not file —
+Firestore, auth, the basemap outside every city — goes without `respondWith` at all, which leaves it
+behaving exactly as it would with no worker installed.
 
 Five rules carry the weight:
 
@@ -4918,10 +4767,12 @@ Five rules carry the weight:
   one). On any request naming a bin, the worker looks its season up and, if it differs from the
   season it has been keeping for that city, deletes every cached bin of the others across both the
   overlay and routing caches. Crossing a season boundary costs a re-download of what you look at.
-- **The daily feeds are network-first.** `sheds/**`, `ferry-schedule/**` and `transit-schedule/**`
-  are read from `raw.githubusercontent.com`, rewritten in place by a daily job rather than by a
-  deploy; a stale timetable is worse than a slow one, so the cache is only what a walk falls back to
-  when the network fails or stalls. A 404 is passed on as it is, since it means "no such feed".
+- **The feed pointer is network-first.** The daily and monthly files are found through
+  `live/feeds.json`, the one data URL whose bytes change; a stale timetable is worse than a slow one,
+  so the stored pointer is only what a walk falls back to when the network fails or stalls. The files
+  it names are hashed like everything else. A page open for days may ask for a version the bucket has
+  since deleted: the page re-reads the pointer once on a 404, and the worker answers such a request
+  with the version its own stored pointer names, so an offline page keeps its timetables too.
 - **A worker script is network-first, with a stored copy behind it.** The scripts are hashed files
   under `_app/immutable/workers/`, so a deploy takes the old ones off the network while tabs from
   before it are still open. Every one the network answers is stored in the shell cache, and that
@@ -4932,9 +4783,9 @@ Five rules carry the weight:
   routing worker's script and on the feeds. So when a copy is stored and the network has sent no
   response headers within `NETWORK_WAIT_MS` (`freshThenStored` in `src/sw/policy.ts`), the copy is
   served; the request carries on under `waitUntil` and is stored if it does answer, so a slow
-  connection still refreshes the feed for next time. Three seconds because these are tiny scripts
-  and feeds under 400 KB, whose headers a working connection sends well inside it, and a false alarm
-  costs one stale read. With no copy there is nothing better to serve, so the network is waited on
+  connection still refreshes the pointer for next time. Three seconds because these are tiny
+  scripts and a pointer under a kilobyte, whose headers a working connection sends well inside it,
+  and a false alarm costs one stale read. With no copy there is nothing better to serve, so the network is waited on
   as before, and a body that stalls after its headers arrived is not caught.
 
 Two caps bound the rest, at **128 MB** for routing and **1 GB** for overlay; the precached shell has
@@ -4966,12 +4817,19 @@ fails because the new shell cannot be fetched, so the old worker and its caches 
 
 The cost of that is running one deploy behind for a session, so every deploy offers a way out: a
 page controlled by a worker that finds a newer one parked in `waiting` shows a one-tap banner. Only
-deploys count — the daily shed and timetable artifacts are read from `main` over
-raw.githubusercontent.com and never change `sw.js`. The tap is the only path to `skipWaiting()`
-there is — the worker skips its wait in answer to that message and nothing else, and the page
-reloads on `controllerchange`, immediately, because the activation behind that hand-over deletes the
-shell it is still lazily importing chunks out of. Dismissing the banner declines this offer only:
-the parked worker still takes over at the next natural close, exactly as it would have.
+deploys count — the daily shed and timetable files move the feed pointer and never change `sw.js`.
+The page's message is the only path to `skipWaiting()` there is — the worker skips its wait in answer
+to it and nothing else, and the page reloads on `controllerchange`, immediately, because the
+activation behind that hand-over deletes the shell it is still lazily importing chunks out of.
+Dismissing the banner declines this offer only: the parked worker still takes over at the next
+natural close, exactly as it would have.
+
+**A shell whose data is gone takes the update without asking.** The bucket keeps the data of the live
+deploy and the one before it, so a tab two deploys behind asks for units that no longer exist. A 404
+on a unit the worker's own map names is usually a sparse pyramid, so the worker checks that unit's
+`done/<hash>` marker, which the uploader writes last and the cleanup deletes first; when the marker is
+gone too, it tells every open page, and each takes the waiting worker (or asks for one) and reloads
+onto the new shell. A city saved for offline lives on the device and keeps working until then.
 
 Nothing would otherwise notice a deploy in an installed app that is resumed rather than navigated, so
 the page calls `registration.update()` when it becomes visible, throttled to once every five minutes

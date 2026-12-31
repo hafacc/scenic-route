@@ -42,10 +42,15 @@ pub fn number(value: &Value) -> f64 {
 
 /// Why a city can't be checked on this machine, or None when every recorded input is on disk as written.
 pub fn stale_input(golden: &Value) -> Option<String> {
+    stale_input_in(golden, &public(""))
+}
+
+/// The same, with the inputs read under `root`.
+pub fn stale_input_in(golden: &Value, root: &Path) -> Option<String> {
     let inputs = golden["inputs"].as_object()?;
     for (path, record) in inputs {
-        let Ok(bytes) = fs::read(public(path)) else {
-            return Some(format!("web/public/{path} is missing"));
+        let Ok(bytes) = fs::read(root.join(path)) else {
+            return Some(format!("{} is missing", root.join(path).display()));
         };
         let digest: String = Sha256::digest(&bytes)
             .iter()
@@ -53,7 +58,8 @@ pub fn stale_input(golden: &Value) -> Option<String> {
             .collect();
         if record["sha256"].as_str() != Some(digest.as_str()) {
             return Some(format!(
-                "web/public/{path} has changed since the golden routes were written"
+                "{} has changed since the golden answers were written",
+                root.join(path).display()
             ));
         }
     }

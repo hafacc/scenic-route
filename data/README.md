@@ -38,13 +38,10 @@ fetches. None of these files is ever served to a browser. Layouts are documented
 All of these are tracked in **Git LFS** (see `.gitattributes`).
 
 The sidewalk-shed artifact is **not** here and nothing under `data/` feeds it: it is derived output,
-committed at `web/public/sheds/`, written by `bun run build-sheds` and rewritten daily by the job
-(`web/scripts/README.md` documents it). It is committed *outside* this directory on purpose. **Nothing
-shed-related is in LFS and none of it may ever be** — LFS keeps every rewrite whole, so a megabyte a
-day costs ~400 MB of quota a year, and the client fetches these off `main` through
-`raw.githubusercontent.com`, which serves an LFS file's *pointer text* rather than its bytes — and
-every directory in here has a `.gitattributes` line, so one more would be an invitation to add the
-matching line without thinking.
+rewritten daily by a job that publishes it to the data bucket (`web/scripts/README.md` documents it),
+as are the timetables and the search files. None of them is in git, and **none may ever go in LFS** —
+LFS keeps every rewrite whole, so a megabyte a day costs ~400 MB of quota a year. `bun run
+pull-feeds` fetches the live copies into `web/public/`.
 
 > **`sl commit` does not run git-lfs clean filters.** It commits the raw multi-megabyte blob and
 > says nothing. Commit these with `git commit`, then `git lfs push --object-id origin <oid>`.

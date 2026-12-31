@@ -1,6 +1,7 @@
 // Advances sheds.tsv over every snapshot after its `through`, never assuming it ran yesterday: cron skips.
 
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { RoutingGraph } from "../src/routing/graph";
 import { parseShedFile, type ShedFile } from "../src/routing/shed-file";
 import {
@@ -11,6 +12,7 @@ import {
   writeShedFile,
 } from "./build-sheds";
 import { deployedUrl } from "./deployed";
+import { PLACED_ON_PATH } from "./feeds";
 import {
   finishWalk,
   listedCount,
@@ -127,9 +129,8 @@ export async function updateSheds(): Promise<void> {
   const mismatch = shedGraphMismatch(file, graph.keyHash);
   if (mismatch !== null) {
     console.error(
-      `  ${mismatch}; leaving the file alone. A graph-input change lands as one deploy:` +
-        " bun run build-sheds against the new graph, commit, then deploy. This run will pick the" +
-        " day up once the site serves the graph the file names.",
+      `  ${mismatch}; leaving the file alone. The deploy that built this graph re-places the` +
+        " file and publishes it; this run will pick the day up once it has.",
     );
     await drainStdin();
     return;
@@ -151,6 +152,12 @@ export async function updateSheds(): Promise<void> {
   );
   const placements = await placeSheds(graph, unplaced);
   await writeShedFile(DOB_CITY, advanced);
+  // publish-feeds holds the file back if a deploy has replaced this graph by then.
+  await mkdir(dirname(PLACED_ON_PATH), { recursive: true });
+  await writeFile(
+    PLACED_ON_PATH,
+    `${JSON.stringify({ [`sheds/${DOB_CITY}`]: graph.hash })}\n`,
+  );
   console.error(
     `sheds: ${listedCount(advanced)} listed on ${advanced.seen} (${unplaced.length} placed,` +
       ` ${placements.filter((placement) => placement.spans.length > 0).length} onto a sidewalk)`,

@@ -13,28 +13,9 @@
 /.svelte-kit/
 /out/
 
-# map overlays, rendered from data/streets/*.bin by `bun run build-tiles`
-/public/tiles/
-/public/streets/
-/public/casters/
-/public/commercial/
-/public/commercial-lines/
-/public/shade/
-/public/routing/
-/public/trees/
-/public/landmarks/
-/public/art/
-/public/legacy/
-/public/ferries/
-/public/subway/
-/public/highways/
-/public/dining/
-/public/openstreets/
-/public/landuse/
-/public/industrial/
-/public/historic/
-# Not public/sheds/, ferry-schedule/, transit-schedule/ or pollen/: a daily job commits them; never LFS-track them (data/README.md).
-# public/ferries/ above is different: the deploy's own drawn ferry lines.
+# the map's data: `bun run build-tiles` renders most of it, `bun run pull-feeds` fetches the daily and
+# monthly files from the bucket; the shell's own static files are in static/
+/public/
 
 # raw source reads cached by `bun run build-tree-data`; --refresh to go back to the network
 /.cache/

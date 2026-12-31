@@ -1,17 +1,19 @@
 // Moves a deploy's data into the bucket and keeps the bucket to the live deploy and the one before it.
-//   upload [--verify]  every deploy unit with no done/ marker: its files under d/<hash>/, then the marker
+//   upload [--verify]  every deploy unit with no done/ marker: its files under d/<hash>/, then the marker;
+//                      and any feed the deploy re-placed, staged under its hash for finish to point at
 //   finish             after the Pages deploy: the deploy's manifest, the data generation's pointer
-//                      for the native apps, then retention
+//                      for the native apps, the staged feeds, then retention
 //   compare            one-off: the site's copy and the bucket's agree byte for byte
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import sharedGeneration from "../../shared/data-generation.json";
 import { isFeedPath, unitOf } from "../src/data/units";
 import { cacheControl, contentType } from "./content-type";
 import { type DataConfig, DEPLOYED_DATA } from "./data-config";
 import {
+  DATA_UNITS_PATH,
   type DataUnits,
   dataFiles,
   groupUnits,
@@ -20,7 +22,14 @@ import {
   readDataUnits,
   type UnitEntry,
 } from "./data-units";
-import { POINTER_KEY } from "./feeds";
+import {
+  moveFeeds,
+  POINTER_KEY,
+  type Pointer,
+  PULLED_FEEDS_PATH,
+  type StagedFeed,
+  stageFeed,
+} from "./feeds";
 import {
   deleteKeys,
   getJson,
@@ -31,6 +40,16 @@ import {
   r2Client,
   type S3Like,
 } from "./r2";
+
+// The feed units replace-sheds re-placed, and what the upload staged for each.
+export const REPLACED_FEEDS_PATH = join(
+  dirname(DATA_UNITS_PATH),
+  "replaced-feeds.json",
+);
+export const PENDING_FEEDS_PATH = join(
+  dirname(DATA_UNITS_PATH),
+  "pending-feeds.json",
+);
 
 // Keep-alive connections; R2 takes far more, but the runner's upload link is the limit.
 const PUT_LANES = 48;
@@ -53,6 +72,7 @@ export interface Manifest {
   // Absent from manifests written before generations existed.
   generation?: number;
   units: Record<string, UnitEntry>;
+  pendingFeeds: Record<string, string>;
 }
 
 /** What an installed app built for one data generation reads: `live/data-<generation>.json`. */
@@ -213,6 +233,7 @@ export async function finishDeploy(
   client: S3Like,
   manifest: Manifest,
   at: Date,
+  pending: Readonly<Record<string, StagedFeed>> = {},
   log: (line: string) => void = console.log,
 ): Promise<Collected> {
   await putObject(
@@ -233,6 +254,9 @@ export async function finishDeploy(
     dataPointerKey(generation),
     `${JSON.stringify(dataPointer)}\n`,
   );
+  if (Object.keys(pending).length > 0) {
+    await moveFeeds(client, pending, log);
+  }
   // The stamp leads the key, so name order is time order.
   const manifests = (await listPrefix(client, "manifests/"))
     .map(({ key }) => key)
@@ -249,6 +273,17 @@ export async function finishDeploy(
       named.add(entry.hash);
       units.set(entry.hash, entry);
     }
+    for (const hash of Object.values(read.value.pendingFeeds ?? {})) {
+      named.add(hash);
+    }
+  }
+  // A staged feed the pointer took on stays while it names it; the feed publish retires it from there.
+  const pointer = await getJson<Pointer>(client, POINTER_KEY);
+  for (const hash of [
+    ...Object.values(pointer?.value.feeds ?? {}),
+    ...Object.values(pointer?.value.previous ?? {}),
+  ]) {
+    named.add(hash);
   }
   // A superseded generation's pointer stops moving, and an app built for it reads frozen data.
   const allGenerations = (await listPrefix(client, DATA_POINTER_PREFIX))
@@ -298,6 +333,36 @@ export async function finishDeploy(
     );
   }
   return { dropped, keptBytes };
+}
+
+// The pointer moves only in finish, after Pages serves the graph the re-placed sheds are keyed to.
+async function stagePending(client: S3Like, units: DataUnits): Promise<void> {
+  const replaced = JSON.parse(
+    (await readFile(REPLACED_FEEDS_PATH, "utf-8").catch(() => null)) ?? "[]",
+  ) as string[];
+  const pulled = JSON.parse(
+    (await readFile(PULLED_FEEDS_PATH, "utf-8").catch(() => null)) ?? "{}",
+  ) as Record<string, string>;
+  const pending: Record<string, StagedFeed> = {};
+  for (const unit of replaced) {
+    const entry = units.feeds[unit];
+    if (entry === undefined) {
+      throw new Error(
+        `${unit} was re-placed but data-units hashed no such feed`,
+      );
+    }
+    pending[unit] = {
+      ...(await stageFeed(client, PUBLIC_DIR, unit, entry.hash)),
+      pulled: pulled[unit],
+    };
+    console.log(`  staged ${unit} ${entry.hash}`);
+  }
+  await writeFile(PENDING_FEEDS_PATH, `${JSON.stringify(pending)}\n`);
+}
+
+async function readPending(): Promise<Record<string, StagedFeed>> {
+  const text = await readFile(PENDING_FEEDS_PATH, "utf-8").catch(() => null);
+  return text === null ? {} : (JSON.parse(text) as Record<string, StagedFeed>);
 }
 
 function sha256(bytes: ArrayBuffer): string {
@@ -380,12 +445,14 @@ if (import.meta.main) {
     if (flags.includes("--verify") && uploaded.length > 0) {
       await verifyHeaders(uploaded);
     }
+    await stagePending(r2Client(), await readDataUnits());
   } else if (command === "finish") {
     const sha = process.env.GITHUB_SHA;
     if (!sha) {
       throw new Error("finish names the deploy by GITHUB_SHA");
     }
     const units = await readDataUnits();
+    const pending = await readPending();
     const base = process.env.DATA_BASE ?? PUBLIC_BASE;
     const at = new Date();
     await finishDeploy(
@@ -396,8 +463,12 @@ if (import.meta.main) {
         base,
         generation: DATA_GENERATION,
         units: units.deploy,
+        pendingFeeds: Object.fromEntries(
+          Object.entries(pending).map(([unit, { hash }]) => [unit, hash]),
+        ),
       },
       at,
+      pending,
     );
   } else if (command === "compare") {
     await compare(500);

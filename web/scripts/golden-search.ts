@@ -2,12 +2,13 @@
 // shipped index, written to shared/fixtures/search/<city>.json for crates/core/tests/golden_search.rs.
 //   bun run golden-search [cities…]
 // Reads search/<city>.bin.gz and addresses/<city>.bin.gz under public/ (PUBLIC points a second
-// workspace at the main checkout's copy) and never builds anything. Each file records the sha256 of
-// both inputs, so a rebuilt index shows up as a changed input rather than as a mystery diff.
+// workspace at the main checkout's copy) and never builds anything. Both inputs are copied to
+// shared/fixtures/search/sources/, since the answers hold only for these exact bytes and the live
+// index moves monthly.
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { CITIES, type City } from "../src/cities";
 import {
@@ -36,9 +37,10 @@ import {
   searchCity,
 } from "../src/search/search-query";
 import { sharedDestinationText, sharedQueries } from "../src/share-target";
-import { writeFixture } from "./shared-json";
+import { FIXTURES_DIR, writeFixture } from "./shared-json";
 
 const PUBLIC_DIR = process.env.PUBLIC ?? join(import.meta.dirname, "../public");
+const SOURCES_DIR = join(FIXTURES_DIR, "search/sources");
 
 const SEED = 20261202;
 // MAX_LOCAL_RESULTS in src/geocode.ts, which the rows are asked with; the hits use DEFAULT_LIMIT.
@@ -116,6 +118,9 @@ async function load(city: City): Promise<Loaded> {
       sha256: createHash("sha256").update(bytes).digest("hex"),
       bytes: bytes.byteLength,
     };
+    const kept = join(SOURCES_DIR, path);
+    await mkdir(dirname(kept), { recursive: true });
+    await writeFile(kept, bytes);
     return new Uint8Array(gunzipSync(bytes));
   };
   const index = decodeSearchIndex(await read(`search/${city.id}.bin.gz`));
@@ -459,7 +464,7 @@ async function writeCity(loaded: Loaded): Promise<void> {
   const path = await writeFixture(`search/${loaded.city.id}.json`, {
     city: loaded.city.id,
     seed: SEED,
-    // Paths under web/public/; the answers hold only for these exact bytes.
+    // Paths under sources/; the answers hold only for these exact bytes.
     inputs: loaded.inputs,
     centers,
     hitLimit: HIT_LIMIT,

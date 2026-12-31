@@ -1,16 +1,15 @@
 name: search-data
 
-# Monthly because the .gz artifacts don't delta in git, so each refresh adds ~12 MB of history.
-# Builders sort before writing, so an unchanged month gives identical bytes and commits nothing.
+# Monthly, following Overture's releases.
+# Builders sort before writing, so an unchanged month gives identical bytes and uploads nothing.
 # The 5th because GitHub's cron is least reliable at popular slots like the 1st.
-# This job can't keep its own schedule alive, since it usually commits nothing; daily.yml does.
 on:
   schedule:
     - cron: "0 17 5 * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: search-data
@@ -29,6 +28,8 @@ jobs:
           lfs: false
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      # The live files, so a city this run cannot rebuild keeps the one it has.
+      - run: bun run pull-feeds --refresh addresses search
 
       # Indexes the deployed graph, so every name is one the app can route to; a city whose graph
       # is not deployed yet keeps its index as it is.
@@ -59,38 +60,12 @@ jobs:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
           SOCRATA_VERBOSE: "1"
 
-      # The push below triggers no build, so the tests that read these artifacts have to pass here.
+      # Nothing else tests these files before the app reads them, so the tests have to pass here.
       - run: bun test src/search
+        env:
+          PUBLIC: ${{ github.workspace }}/web/public
 
-      # No --force-with-lease: its lease is this checkout's fetch, which is the push it would clobber.
-      - name: commit the artifacts
-        run: |
-          staged="$(mktemp -d)"
-          mkdir -p "$staged/addresses" "$staged/search"
-          cp public/addresses/*.bin.gz "$staged/addresses/"
-          cp public/search/*.bin.gz "$staged/search/"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch --depth=1 origin main
-            git reset --quiet --hard FETCH_HEAD
-            mkdir -p public/addresses public/search
-            cp "$staged"/addresses/*.bin.gz public/addresses/
-            cp "$staged"/search/*.bin.gz public/search/
-            git add public/addresses public/search
-            if git diff --quiet --cached; then
-              echo "the artifacts are unchanged; nothing to commit"
-              exit 0
-            fi
-            git commit --quiet -m "chore(data): refresh the search artifacts from Overture $OVERTURE_RELEASE"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            echo "main moved under the push; rebuilding the commit on the new tip"
-          done
-          exit 1
-
-      # Into the bucket too, for shells that read the feed pointer; an unchanged city uploads nothing.
+      # An unchanged city uploads nothing; one pointer write moves every file that changed.
       - run: bun run publish-feeds addresses search
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}

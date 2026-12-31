@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { hashData } from "./data-units";
 import { FakeBucket } from "./fake-bucket";
-import { publishFeeds } from "./feeds";
+import { publishFeeds, shedHold, stageFeed } from "./feeds";
 import { putObject } from "./r2";
 import {
   DATA_GENERATION,
@@ -48,7 +48,6 @@ const DATA = {
   "tiles/shade/nyc/12/1/2/4.webp": "bin 12 b",
   "tiles/shade/nyc/.stamp-shade": "tiler stamp",
   "sheds/nyc/sheds.tsv": "sheds",
-  "sheds/nyc/inputs.json": "{}",
 };
 
 describe("hashing public/ into units", () => {
@@ -73,12 +72,11 @@ describe("hashing public/ into units", () => {
       before.deploy["routing/nyc.bin"],
     );
 
-    // A stamp or the shed gate's record changing moves nothing.
+    // A tiler stamp changing moves nothing.
     const stamped = await hashData(
       await tree({
         ...DATA,
         "tiles/shade/nyc/.stamp-shade": "new stamp",
-        "sheds/nyc/inputs.json": '{"new": true}',
       }),
     );
     expect(stamped).toEqual(before);
@@ -109,7 +107,7 @@ describe("uploading a deploy", () => {
     expect(puts.indexOf(`done/${shade}`)).toBeGreaterThan(
       puts.indexOf(`d/${shade}/tiles/shade/nyc/12/1/2/4.webp`),
     );
-    // Feeds, stamps and the shed gate's record never go up with a deploy.
+    // Feeds and stamps never go up with a deploy.
     expect(puts.some((key) => key.includes("sheds/"))).toBe(false);
     expect(puts.some((key) => key.includes(".stamp"))).toBe(false);
     expect(
@@ -161,12 +159,14 @@ describe("uploading a deploy", () => {
         at: "",
         base: "https://data.test/",
         units: units.deploy,
+        pendingFeeds: {},
       };
       deploys.push(manifest);
       await finishDeploy(
         bucket,
         manifest,
         new Date(Date.UTC(2026, 10, 27 + day)),
+        {},
         quiet,
       );
     }
@@ -210,11 +210,13 @@ describe("the data generation's pointer", () => {
       base: "https://data.test/",
       generation,
       units: units.deploy,
+      pendingFeeds: {},
     };
     await finishDeploy(
       bucket,
       manifest,
       new Date(Date.UTC(2026, 10, 27 + day)),
+      {},
       quiet,
     );
     return manifest;
@@ -399,5 +401,182 @@ describe("publishing the feeds", () => {
       log: quiet,
     });
     expect(pointer(bucket)?.feeds["ferry-schedule/nyc.bin"]).toBeUndefined();
+  });
+
+  test("a deploy's re-placed sheds go up early and the pointer moves only in finish", async () => {
+    const root = await tree(FEEDS);
+    const bucket = new FakeBucket();
+    await publishFeeds(bucket, root, ["sheds"], { log: quiet });
+    const daily = pointer(bucket)?.feeds["sheds/nyc"];
+    await write(root, { "sheds/nyc/sheds.tsv": "re-placed" });
+    const { feeds } = await hashData(root);
+    const staged = await stageFeed(
+      bucket,
+      root,
+      "sheds/nyc",
+      feeds["sheds/nyc"].hash,
+    );
+    expect(bucket.objects.has(`d/${staged.hash}/sheds/nyc/sheds.tsv`)).toBe(
+      true,
+    );
+    expect(pointer(bucket)?.feeds["sheds/nyc"]).toBe(daily);
+
+    const manifest: Manifest = {
+      sha: "f".repeat(40),
+      at: "",
+      base: "https://data.test/",
+      units: {},
+      pendingFeeds: { "sheds/nyc": staged.hash },
+    };
+    await finishDeploy(
+      bucket,
+      manifest,
+      new Date(Date.UTC(2026, 10, 27)),
+      { "sheds/nyc": staged },
+      quiet,
+    );
+    const moved = pointer(bucket);
+    expect(moved?.feeds["sheds/nyc"]).toBe(staged.hash);
+    expect(moved?.previous["sheds/nyc"]).toBe(daily);
+    expect(moved?.files["sheds/nyc"]).toEqual(["sheds/nyc/sheds.tsv"]);
+  });
+
+  test("a daily publish after the deploy's pull is replaced by the re-placed file, with a warning", async () => {
+    const root = await tree(FEEDS);
+    const bucket = new FakeBucket();
+    await publishFeeds(bucket, root, ["sheds"], { log: quiet });
+    const pulled = pointer(bucket)?.feeds["sheds/nyc"] ?? "";
+    await write(root, { "sheds/nyc/sheds.tsv": "re-placed" });
+    const staged = await stageFeed(
+      bucket,
+      root,
+      "sheds/nyc",
+      (await hashData(root)).feeds["sheds/nyc"].hash,
+    );
+    // The daily job lands its day, placed on the old graph, before the deploy finishes.
+    await write(root, { "sheds/nyc/sheds.tsv": "the next day, old graph" });
+    await publishFeeds(bucket, root, ["sheds"], { log: quiet });
+    const lines: string[] = [];
+    await finishDeploy(
+      bucket,
+      {
+        sha: "e".repeat(40),
+        at: "",
+        base: "https://data.test/",
+        units: {},
+        pendingFeeds: { "sheds/nyc": staged.hash },
+      },
+      new Date(Date.UTC(2026, 10, 27)),
+      { "sheds/nyc": { ...staged, pulled } },
+      (line) => lines.push(line),
+    );
+    expect(pointer(bucket)?.feeds["sheds/nyc"]).toBe(staged.hash);
+    expect(lines.some((line) => line.startsWith("::warning::sheds/nyc"))).toBe(
+      true,
+    );
+  });
+
+  test("staged sheds no deploy went live with are swept, and ones the pointer names stay", async () => {
+    const root = await tree(FEEDS);
+    const bucket = new FakeBucket();
+    await write(root, { "sheds/nyc/sheds.tsv": "a deploy that failed" });
+    const failed = await stageFeed(
+      bucket,
+      root,
+      "sheds/nyc",
+      (await hashData(root)).feeds["sheds/nyc"].hash,
+    );
+    await write(root, { "sheds/nyc/sheds.tsv": "a deploy that went live" });
+    const live = await stageFeed(
+      bucket,
+      root,
+      "sheds/nyc",
+      (await hashData(root)).feeds["sheds/nyc"].hash,
+    );
+    const finish = (sha: string, day: number, pending: string[]) =>
+      finishDeploy(
+        bucket,
+        {
+          sha: sha.repeat(40),
+          at: "",
+          base: "https://data.test/",
+          units: {},
+          pendingFeeds: pending.length ? { "sheds/nyc": live.hash } : {},
+        },
+        new Date(Date.UTC(2026, 10, day)),
+        pending.length ? { "sheds/nyc": live } : {},
+        quiet,
+      );
+    await finish("1", 27, ["sheds/nyc"]);
+    expect(bucket.objects.has(`done/${failed.hash}`)).toBe(false);
+    expect(bucket.objects.has(`d/${failed.hash}/sheds/nyc/sheds.tsv`)).toBe(
+      false,
+    );
+    // Two more deploys age its manifest out; the pointer still names it.
+    await finish("2", 28, []);
+    await finish("3", 29, []);
+    expect(bucket.objects.has(`d/${live.hash}/sheds/nyc/sheds.tsv`)).toBe(true);
+  });
+
+  // A deploy whose live graph is `graph`, as finish leaves it: its manifest and its version file.
+  function deployed(bucket: FakeBucket, graph: string, stamp: string): void {
+    const unit = `v${stamp}`;
+    bucket.write(
+      `d/${unit}/routing/nyc.version.json`,
+      JSON.stringify({ hash: graph, keyHash: "k" }),
+    );
+    bucket.write(
+      `manifests/${stamp}-aaaaaaaaaaaa.json`,
+      JSON.stringify({
+        units: { "routing/nyc.version.json": { hash: unit } },
+      }),
+    );
+  }
+
+  test("a shed file placed on a graph the live deploy no longer serves is held back", async () => {
+    const root = await tree(FEEDS);
+    const bucket = new FakeBucket();
+    deployed(bucket, "old-graph", "20261127T000000Z");
+    const hold = (placedOn: Record<string, string>) => (unit: string) =>
+      unit.startsWith("sheds/")
+        ? shedHold(bucket, unit, placedOn)
+        : Promise.resolve(null);
+    await publishFeeds(bucket, root, ["sheds", "ferry-schedule"], {
+      hold: hold({ "sheds/nyc": "old-graph" }),
+      log: quiet,
+    });
+    const first = pointer(bucket)?.feeds["sheds/nyc"];
+    expect(first).toBeDefined();
+
+    // The deploy flips and publishes between this job's pointer read and its swap.
+    await write(root, {
+      "sheds/nyc/sheds.tsv": "a day on the old graph",
+      "ferry-schedule/nyc.bin": "new boats",
+    });
+    let deploys = 1;
+    bucket.beforeSend = (command) => {
+      const input = (command as { input?: { Key?: string; IfMatch?: string } })
+        .input;
+      if (input?.Key === "live/feeds.json" && input.IfMatch && deploys > 0) {
+        deploys -= 1;
+        deployed(bucket, "new-graph", "20261128T000000Z");
+        bucket.write("live/feeds.json", JSON.stringify(pointer(bucket)));
+      }
+    };
+    await publishFeeds(bucket, root, ["sheds", "ferry-schedule"], {
+      hold: hold({ "sheds/nyc": "old-graph" }),
+      log: quiet,
+    });
+    // The retry found the new deploy: the sheds stay where it put them, the timetable still moves.
+    const after = pointer(bucket);
+    expect(after?.feeds["sheds/nyc"]).toBe(first);
+    expect(after?.previous["ferry-schedule/nyc.bin"]).toBeDefined();
+
+    // Placed on the live graph, the next day's file goes up.
+    await publishFeeds(bucket, root, ["sheds"], {
+      hold: hold({ "sheds/nyc": "new-graph" }),
+      log: quiet,
+    });
+    expect(pointer(bucket)?.feeds["sheds/nyc"]).not.toBe(first);
   });
 });

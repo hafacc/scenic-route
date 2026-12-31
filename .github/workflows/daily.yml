@@ -1,9 +1,9 @@
 name: daily
 
 # The DOB feed regenerates ~09:47 ET, so 15:00 UTC is after it; a late run catches up the next day.
-# Schedules die after 60 days without a push, and this job's daily push to main keeps them alive.
-# A disabled workflow can't re-enable itself; don't add a keepalive, GitHub bans them as abuse.
-# The push paths are what decides the timetables' bytes; this job's own outputs must stay out.
+# GitHub turns schedules off after 60 days without a push, and this job no longer pushes: ordinary
+# work and Dependabot's monthly merges keep them on. Don't add a keepalive, GitHub bans them as abuse.
+# The push paths are what decides the timetables' bytes.
 on:
   schedule:
     - cron: "0 15 * * *"
@@ -59,7 +59,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: daily
@@ -72,10 +72,17 @@ jobs:
       run:
         working-directory: web
     steps:
-      # No LFS: it would spend the account's bandwidth, and `raw` serves an LFS file as its pointer.
+      # No LFS: it would spend the account's bandwidth.
       - uses: actions/checkout@v7
+        with:
+          lfs: false
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      # Each file carries its own history (the shed file every shed since 2017, the timetables
+      # their past, pollen yesterday's dates), so the job extends the live copy rather than starting
+      # over, and nothing after this step runs without it.
+      - id: pull
+        run: bun run pull-feeds --refresh sheds ferry-schedule transit-schedule pollen
       # Runners share egress IPs and anonymous Socrata is throttled per IP, hence the app token.
       # Records what this runner can reach, since those failures never reproduce from a laptop.
       - run: bash scripts/socrata-probe.sh
@@ -91,55 +98,20 @@ jobs:
       # Writes only web/public/ferry-schedule/; the LFS zips under data/ferries/ must never be written here.
       # This and the steps after it run even when sheds fail, so a shed failure costs no timetable.
       - run: bun run update-ferry-schedule
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
 
       # Writes only web/public/transit-schedule/; data/transit/ is a graph input rebuilt by hand.
       # Fails, once the timetables are written, when a line has lost its trains; the rest still runs.
       - run: bun run update-transit-schedule
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
 
       # Writes only web/public/pollen/; a failed weather read keeps yesterday's file and exits 0.
       - run: bun run update-pollen
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
 
-      # Never track these in LFS: git deltas them to a few KB a day, LFS would store every copy.
-      # No --force-with-lease: its lease is this checkout's fetch, which is the push it would clobber.
-      - name: commit the artifacts
-        if: ${{ !cancelled() }}
-        run: |
-          staged="$(mktemp -d)"
-          mkdir -p "$staged/sheds" "$staged/ferry-schedule" "$staged/transit-schedule" "$staged/pollen"
-          # Per city, and the shed file alone: inputs.json is build-sheds' to write, never this job's.
-          (cd public && cp --parents sheds/*/sheds.tsv "$staged/")
-          cp public/ferry-schedule/*.bin "$staged/ferry-schedule/"
-          cp public/transit-schedule/*.bin "$staged/transit-schedule/"
-          cp public/pollen/*.json "$staged/pollen/"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch --depth=1 origin main
-            git reset --quiet --hard FETCH_HEAD
-            mkdir -p public/sheds public/ferry-schedule public/transit-schedule public/pollen
-            (root="$PWD" && cd "$staged" && cp --parents sheds/*/sheds.tsv "$root/public/")
-            cp "$staged"/ferry-schedule/*.bin public/ferry-schedule/
-            cp "$staged"/transit-schedule/*.bin public/transit-schedule/
-            cp "$staged"/pollen/*.json public/pollen/
-            git add public/sheds public/ferry-schedule public/transit-schedule public/pollen
-            if git diff --quiet --cached; then
-              echo "the artifact is unchanged; nothing to commit"
-              exit 0
-            fi
-            git commit --quiet -m "chore(data): update the daily artifacts through $(date -u +%F)"
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            echo "main moved under the push; rebuilding the commit on the new tip"
-          done
-          exit 1
-
-      # Into the bucket too, for shells that read the feed pointer; unchanged files upload nothing.
+      # Unchanged files upload nothing; one pointer write moves every file that changed.
       - run: bun run publish-feeds sheds ferry-schedule transit-schedule pollen
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

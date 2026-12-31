@@ -22,7 +22,6 @@ import {
   serializeShedFile,
 } from "../src/routing/shed-file";
 import { graphHashOf, graphKeyHashOf } from "./graph-hash";
-import { shedDir, writeShedInputs } from "./graph-inputs";
 import {
   buildSidewalkIndex,
   pickShedParts,
@@ -48,6 +47,11 @@ import {
 } from "./shed-permits";
 
 const PUBLIC_DIR = join(import.meta.dirname, "..", "public");
+
+// public/sheds/<city>/, placed on public/routing/<city>.bin.
+export function shedDir(city: ShedCity): string {
+  return join(PUBLIC_DIR, "sheds", city);
+}
 const ROUTING_DIR = join(PUBLIC_DIR, "routing");
 // The city the DOB permit feed covers; another city's sheds are another permit source.
 export const DOB_CITY: ShedCity = "nyc";
@@ -395,12 +399,6 @@ export async function buildSheds(flags: readonly string[]): Promise<void> {
   const placements = await placeSheds(graph, file.records);
   file.keySpace = graph.keyHash;
   await writeShedFile(DOB_CITY, file);
-  // Stamped only here: update-sheds re-stamping would launder an input change nobody re-placed.
-  const inputs = await writeShedInputs(DOB_CITY);
-  console.error(
-    `  inputs.json: ${inputs.files} committed key-space inputs stamped ${inputs.stamp}, key probe` +
-      ` ${inputs.keySpace}`,
-  );
   summarize(file.records, placements, file.seen);
 }
 

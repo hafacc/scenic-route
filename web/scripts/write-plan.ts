@@ -42,13 +42,7 @@ const CONVENTION_SOURCES = [
 ] as const;
 type ConventionSource = (typeof CONVENTION_SOURCES)[number];
 const MANIFEST_PATH = join(ROOT, "src", "tree-cover", "manifest.json");
-// The shed guard's plan skips the 1.77 GB DEM and lands in a separate file so no build renders it.
-const KEY_SPACE = process.argv.includes("--key-space");
-const PLAN_PATH = join(
-  ROOT,
-  ".build",
-  KEY_SPACE ? "key-space-plan.json" : "plan.json",
-);
+const PLAN_PATH = join(ROOT, ".build", "plan.json");
 
 interface PlanCity {
   id: string;
@@ -143,7 +137,7 @@ async function planCity(city: City): Promise<PlanCity> {
   );
   // Per city, since sun positions depend on latitude.
   const buckets = computeShadeBuckets(city.id);
-  const mosaics = KEY_SPACE ? [] : await fetchElevationMosaics(city.id);
+  const mosaics = await fetchElevationMosaics(city.id);
   return {
     id: city.id,
     // The alley invariants assert New York's meaning of an alley.
