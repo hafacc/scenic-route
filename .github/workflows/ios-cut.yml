@@ -1,0 +1,90 @@
+# Cut a release of the iPhone app: take Xcode Cloud's test result for main's tip, bump the version
+# on top of exactly that commit and push the bump and its tag to main together. Xcode Cloud builds
+# the tag and sends the archive to TestFlight. Started by hand.
+name: ios-cut
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: semver bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+# one cut at a time, shared with android-cut.yml, held from the test until the push
+concurrency:
+  group: cut
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  test:
+    uses: ./.github/workflows/xcode-cloud.yml
+    with:
+      ref: main # its tip now, so a cut that waited its turn tests the cuts before it
+    permissions:
+      contents: read
+      checks: read # see xcode cloud's result
+
+  cut:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the bump and tag
+      checks: read # see that xcode cloud started
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # a main that moved since, as the daily job moves it, is refused by the push: run the cut again
+          ref: ${{ needs.test.outputs.sha }}
+          lfs: false
+      - name: bump, commit and tag
+        id: bump
+        env:
+          bump: ${{ inputs.bump }}
+        # apple/Config/Versions.xcconfig is the version source of truth; xcode cloud numbers the builds
+        run: |
+          config=apple/Config/Versions.xcconfig
+          current=$(sed -nE 's/^MARKETING_VERSION = ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$config")
+          IFS=. read -r major minor patch <<< "$current"
+          case "$bump" in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            *) version="$major.$minor.$((patch + 1))" ;;
+          esac
+          sed -i "s/^MARKETING_VERSION = $current\$/MARKETING_VERSION = $version/" "$config"
+          grep -Fx "MARKETING_VERSION = $version" "$config"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "ios v$version"
+          git tag -a "ios-v$version" -m "ios v$version"
+          echo "tag=ios-v$version" >> "$GITHUB_OUTPUT"
+      - name: push
+        env:
+          tag: ${{ steps.bump.outputs.tag }}
+        # all or nothing: a refused main or tag leaves neither pushed. xcode cloud watches the
+        # repository itself, so a tag pushed with this token still starts its build
+        run: git push --atomic origin HEAD:main "refs/tags/$tag"
+      - name: check that xcode cloud started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          tag: ${{ steps.bump.outputs.tag }}
+        # xcode cloud puts a check on a tag's commit when it starts on it. only the archive's counts:
+        # the push to main starts the `tests` workflow on the same commit. waiting here also keeps
+        # the next cut's tag minutes after this one: of two tags pushed in the same second, xcode
+        # cloud builds only the last
+        run: |
+          for _ in $(seq 20); do
+            # a failed call decides nothing; the next one may work
+            started=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$tag/check-runs?per_page=100" \
+              --jq '.check_runs[] | select(.app.name == "Xcode Cloud" and (.name | endswith("| Archive - iOS"))) | .id') || started=
+            if [ -n "$started" ]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Xcode Cloud did not start on $tag. Start that build by hand in App Store Connect, from the tag."
+          exit 1

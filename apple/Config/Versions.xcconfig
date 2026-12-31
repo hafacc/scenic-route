@@ -1,2 +1,2 @@
-// The version the store shows. The ios-cut workflow will rewrite this line; keep it on one line.
+// The version the store shows. The ios-cut workflow rewrites this line; keep it on one line.
 MARKETING_VERSION = 0.1.0
