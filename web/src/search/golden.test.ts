@@ -1,59 +1,15 @@
 // Ranking checked against a real index, where a weight moved a tenth changes everything.
 
-import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
-import manifest from "../tree-cover/manifest.json";
-import { type AddressIndex, decodeAddresses } from "./addresses";
+import { expect } from "bun:test";
 import { reverseCity } from "./reverse";
 import { type DocKind, tokenize } from "./search-format";
-import {
-  decodeSearchIndex,
-  type SearchIndex,
-  searchCity,
-} from "./search-query";
+import { searchCity } from "./search-query";
+import { type City, type Point, testCity } from "./test-city";
 
-interface Point {
-  lat: number;
-  lng: number;
-}
-
-interface City {
-  index: SearchIndex;
-  addresses: AddressIndex;
-  center: Point;
-}
-
-// The kept index, or the one under PUBLIC: the monthly job tests what it just built.
-const DATA_DIR =
-  process.env.PUBLIC ??
-  join(import.meta.dirname, "../../../shared/fixtures/search/sources");
-
-function artifact(name: string): Uint8Array {
-  return new Uint8Array(gunzipSync(readFileSync(join(DATA_DIR, name))));
-}
-
-// Derived the way src/cities.ts derives it, so a bounds change moves both together.
-function load(cityId: string): City {
-  const bounds = manifest.cities.find(({ id }) => id === cityId)?.bounds;
-  if (bounds === undefined) {
-    throw new Error(`no city ${cityId} in the manifest`);
-  }
-  return {
-    index: decodeSearchIndex(artifact(`search/${cityId}.bin.gz`)),
-    addresses: decodeAddresses(artifact(`addresses/${cityId}.bin.gz`)),
-    center: {
-      lat: (bounds.north + bounds.south) / 2,
-      lng: (bounds.east + bounds.west) / 2,
-    },
-  };
-}
-
-const nyc = load("nyc");
-const sf = load("sf");
-const stl = load("stl");
-const phl = load("phl");
+const nyc = testCity("nyc");
+const sf = testCity("sf");
+const stl = testCity("stl");
+const phl = testCity("phl");
 
 function metersApart(left: Point, right: Point): number {
   const north = (left.lat - right.lat) * 111_320;
@@ -586,30 +542,30 @@ function check(city: City, golden: Golden): void {
 }
 
 for (const golden of NYC_GOLDEN) {
-  test(`nyc: "${golden.query}" — ${golden.why}`, () => {
+  nyc.test(`nyc: "${golden.query}" — ${golden.why}`, () => {
     check(nyc, golden);
   });
 }
 
 for (const golden of SF_GOLDEN) {
-  test(`sf: "${golden.query}" — ${golden.why}`, () => {
+  sf.test(`sf: "${golden.query}" — ${golden.why}`, () => {
     check(sf, golden);
   });
 }
 
 for (const golden of STL_GOLDEN) {
-  test(`stl: "${golden.query}" — ${golden.why}`, () => {
+  stl.test(`stl: "${golden.query}" — ${golden.why}`, () => {
     check(stl, golden);
   });
 }
 
 for (const golden of PHL_GOLDEN) {
-  test(`phl: "${golden.query}" — ${golden.why}`, () => {
+  phl.test(`phl: "${golden.query}" — ${golden.why}`, () => {
     check(phl, golden);
   });
 }
 
-test("the map center picks the branch, not the city", () => {
+nyc.test("the map center picks the branch, not the city", () => {
   const branch = (from: Point): Point => {
     const [top] = searchCity(nyc.index, nyc.addresses, {
       text: "shake sh",
@@ -624,7 +580,7 @@ test("the map center picks the branch, not the city", () => {
   expect(metersApart(branch(DUMBO), DUMBO)).toBeLessThan(500);
 });
 
-test("sf: a pin is named with something the box could have found", () => {
+sf.test("sf: a pin is named with something the box could have found", () => {
   const hit = reverseCity(sf.index, sf.addresses, {
     lat: 37.77317,
     lng: -122.4275,

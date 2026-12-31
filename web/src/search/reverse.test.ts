@@ -1,50 +1,14 @@
 // Reverse naming checked against a real index, since only real files have the real tenants.
 
-import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { expect } from "bun:test";
 import { formatHouseNumber } from "./address-format";
-import {
-  type AddressIndex,
-  decodeAddresses,
-  streetAddresses,
-} from "./addresses";
+import { streetAddresses } from "./addresses";
 import { type ReverseHit, reverseCity } from "./reverse";
-import {
-  decodeSearchIndex,
-  type SearchIndex,
-  searchCity,
-} from "./search-query";
+import { searchCity } from "./search-query";
+import { type City, type Point, testCity } from "./test-city";
 
-interface Point {
-  lat: number;
-  lng: number;
-}
-
-interface City {
-  index: SearchIndex;
-  addresses: AddressIndex;
-}
-
-// The kept index, or the one under PUBLIC: the monthly job tests what it just built.
-const DATA_DIR =
-  process.env.PUBLIC ??
-  join(import.meta.dirname, "../../../shared/fixtures/search/sources");
-
-function artifact(name: string): Uint8Array {
-  return new Uint8Array(gunzipSync(readFileSync(join(DATA_DIR, name))));
-}
-
-function load(cityId: string): City {
-  return {
-    index: decodeSearchIndex(artifact(`search/${cityId}.bin.gz`)),
-    addresses: decodeAddresses(artifact(`addresses/${cityId}.bin.gz`)),
-  };
-}
-
-const nyc = load("nyc");
-const sf = load("sf");
+const nyc = testCity("nyc");
+const sf = testCity("sf");
 
 function metersApart(left: Point, right: Point): number {
   const north = (left.lat - right.lat) * 111_320;
@@ -174,13 +138,13 @@ function check(city: City, named: Named): void {
 }
 
 for (const named of NYC_NAMED) {
-  test(`nyc: ${named.what} — ${named.why}`, () => {
+  nyc.test(`nyc: ${named.what} — ${named.why}`, () => {
     check(nyc, named);
   });
 }
 
 for (const named of SF_NAMED) {
-  test(`sf: ${named.what} — ${named.why}`, () => {
+  sf.test(`sf: ${named.what} — ${named.why}`, () => {
     check(sf, named);
   });
 }
@@ -222,15 +186,15 @@ function ownDoorstep(city: City, cityId: string): void {
   expect(numbered).toBeGreaterThan(100);
 }
 
-test("nyc: a point on a building is that building", () => {
+nyc.test("nyc: a point on a building is that building", () => {
   ownDoorstep(nyc, "nyc");
 });
 
-test("sf: a point on a building is that building", () => {
+sf.test("sf: a point on a building is that building", () => {
   ownDoorstep(sf, "sf");
 });
 
-test("no house number is ever invented", () => {
+nyc.test("no house number is ever invented", () => {
   const checked: string[] = [];
   for (let step = 0; step < 120; step += 1) {
     const lat = 40.62 + ((step * 37) % 200) / 1000;
@@ -252,7 +216,7 @@ test("no house number is ever invented", () => {
 });
 
 // A loose floor under "not a network round trip"; the median is about 2 ms in NYC and 1 ms in SF.
-test("naming a point costs milliseconds", () => {
+nyc.test("naming a point costs milliseconds", () => {
   const times: number[] = [];
   for (let step = 0; step < 200; step += 1) {
     const lat = 40.62 + ((step * 37) % 200) / 1000;

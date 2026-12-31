@@ -51,19 +51,13 @@ jobs:
           echo "OVERTURE_RELEASE=$release" >> "$GITHUB_ENV"
 
       # Never restore web/.cache/ in this job: it never expires, so it would pin every month's data.
-      - run: bun run update-addresses
-
-      - run: bun run update-places
-
-      - run: bun run update-search-index
+      # Tests each city's files, since nothing else does before the app reads them, and deletes a
+      # failing city's, which publish-feeds then leaves as they are live.
+      - id: search
+        run: bun run update-search
         env:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
           SOCRATA_VERBOSE: "1"
-
-      # Nothing else tests these files before the app reads them, so the tests have to pass here.
-      - run: bun test src/search
-        env:
-          PUBLIC: ${{ github.workspace }}/web/public
 
       # An unchanged city uploads nothing; one pointer write moves every file that changed.
       - run: bun run publish-feeds addresses search
@@ -71,3 +65,11 @@ jobs:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+      - name: every city passed
+        if: steps.search.outputs.failed != ''
+        run: |
+          echo "not published: $FAILED" >&2
+          exit 1
+        env:
+          FAILED: ${{ steps.search.outputs.failed }}

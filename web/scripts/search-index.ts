@@ -58,8 +58,11 @@ const SEARCH_DIR = join(ROOT, "public", "search");
 
 const CITIES = ["nyc", "sf", "stl", "phl"] as const;
 
-// `SEARCH_CITIES`, space-separated, narrows the run: the monthly job skips a city not yet deployed.
-function citiesToIndex(): readonly string[] {
+/**
+ * The cities to index: all of them, or those in `SEARCH_CITIES`, space-separated. The monthly job
+ * skips a city not yet deployed.
+ */
+export function citiesToIndex(): readonly string[] {
   const named = process.env.SEARCH_CITIES?.split(/\s+/).filter(Boolean);
   if (named === undefined) {
     return CITIES;
