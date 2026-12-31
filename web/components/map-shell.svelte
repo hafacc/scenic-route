@@ -1453,10 +1453,12 @@ const keysClass = $derived(
   {/if}
 {/snippet}
 
-<main class="relative h-dvh w-full overflow-hidden" style={accent}>
+<!-- Fixed and not sized by `dvh`, which an installed android app can report taller than the screen:
+the page could then scroll, and stayed shifted up once a field had been revealed. -->
+<main class="fixed inset-0 overflow-hidden" style={accent}>
   {#await mapView}
     <div
-      class="flex h-dvh w-full items-center justify-center text-sm text-slate-400"
+      class="flex h-full w-full items-center justify-center text-sm text-slate-400"
     >
       Loading map…
     </div>
@@ -1494,7 +1496,7 @@ const keysClass = $derived(
     />
   {:catch}
     <!-- The banner says why; nothing can be drawn without the map's code. -->
-    <div class="h-dvh w-full"></div>
+    <div class="h-full w-full"></div>
   {/await}
   <!-- First, so the keyboard meets it where the eye does. -->
   <FollowToggle

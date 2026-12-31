@@ -132,6 +132,28 @@ let container: HTMLDivElement;
 let map = $state.raw<MapLibreMap | null>(null);
 setMap(() => map);
 
+// Android shrinks the page for its keyboard, which would recenter the map, so the map keeps its
+// height and the keyboard covers it.
+const touch = matchMedia("(pointer: coarse)").matches;
+let pageWidth = window.innerWidth;
+let pageHeight = window.innerHeight;
+let heldHeight = $state.raw<number | null>(null);
+const holdHeight = (): void => {
+  const shrank =
+    window.innerWidth === pageWidth && window.innerHeight < pageHeight;
+  // Picking a result drops the focus before the keyboard has gone.
+  const typing =
+    heldHeight !== null ||
+    document.activeElement?.matches("input, textarea") === true;
+  if (touch && shrank && typing) {
+    heldHeight = pageHeight;
+  } else {
+    pageWidth = window.innerWidth;
+    pageHeight = window.innerHeight;
+    heldHeight = null;
+  }
+};
+
 // Built once, on the city it mounts with; the view is set before any layer mounts.
 onMount(() => {
   const created = new MapLibreMap({
@@ -168,8 +190,14 @@ onMount(() => {
 });
 </script>
 
+<svelte:window onresize={holdHeight} />
+
 <!-- Isolated, so no marker is drawn over the panels and dialogs. -->
-<div class="isolate h-dvh w-full" bind:this={container}></div>
+<div
+  class="isolate h-full w-full"
+  style:height={heldHeight === null ? null : `${heldHeight}px`}
+  bind:this={container}
+></div>
 {#if map}
   <Basemap {styleTheme} onLost={onBasemapLost} />
   {#each OVERLAYS.filter((overlay) =>
