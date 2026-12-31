@@ -229,7 +229,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.apple == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 48 # past the script's own limit, so that its message shows
+    timeout-minutes: 243 # past the script's own limit, so that its message shows
     permissions:
       checks: read # see xcode cloud's result
     steps:
@@ -239,8 +239,8 @@ jobs:
           commit: ${{ github.event.pull_request.head.sha || github.sha }}
           workflow: tests
           actions: '["Test - iOS"]' # all must have run; any other must pass too
-          appear_seconds: 300
-          finish_seconds: 2700 # Rust builds from scratch there
+          appear_seconds: 7200 # its queue can be hours long
+          finish_seconds: 14400 # from the job's start; Rust builds from scratch there
           poll_seconds: 15
         run: |
           while true; do
