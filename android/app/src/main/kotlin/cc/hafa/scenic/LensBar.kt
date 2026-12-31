@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,14 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.hafa.scenic.core.Familiar
@@ -126,7 +122,7 @@ class LensBarState(
 /**
  * The sheet's first row, as lens-bar.svelte in the web's phone panel: the lens row, then beside a
  * divider the routing switches the region answers, which never scroll away; [end], a trip's buttons,
- * follows them. Beside a trip's buttons the chosen lens drops its name when the lenses do not all fit.
+ * follows them. Beside a trip's buttons no lens is named.
  */
 @Composable
 fun LensBar(state: LensBarState, dark: Boolean, modifier: Modifier = Modifier, end: (@Composable () -> Unit)? = null) {
@@ -138,7 +134,7 @@ fun LensBar(state: LensBarState, dark: Boolean, modifier: Modifier = Modifier, e
         modifier.fillMaxWidth().padding(start = 12.dp, top = above, end = edge, bottom = above),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LensRow(state, dark, compactWhenTight = end != null, Modifier.weight(1f))
+        LensRow(state, dark, named = end == null, Modifier.weight(1f))
         Box(
             Modifier
                 .padding(horizontal = 6.dp)
@@ -151,37 +147,25 @@ fun LensBar(state: LensBarState, dark: Boolean, modifier: Modifier = Modifier, e
     }
 }
 
-// The lenses, scrolling under a fade when they do not fit.
+// The lenses, scrolling under a fade when they do not fit; the chosen one shows its name when [named].
 @Composable
-private fun LensRow(state: LensBarState, dark: Boolean, compactWhenTight: Boolean, modifier: Modifier) {
+private fun LensRow(state: LensBarState, dark: Boolean, named: Boolean, modifier: Modifier) {
     val scroll = rememberScrollState()
     val chosen = remember { BringIntoViewRequester() }
     // A trip's buttons narrow the row, which can push the chosen lens out of view.
     LaunchedEffect(state.active, scroll.viewportSize) { chosen.bringIntoView() }
-    val measurer = rememberTextMeasurer()
-    val style = lensNameStyle()
-    BoxWithConstraints(modifier) {
-        val name = state.lenses.firstOrNull { it.id == state.active }?.name.orEmpty()
-        val nameWidth = with(LocalDensity.current) { measurer.measure(name, style, maxLines = 1).size.width.toDp() }
-        val needed = CHIP_SIDE * state.lenses.size + CHIP_GAP * (state.lenses.size - 1) + CHIP_GAP + nameWidth
-        val named = !compactWhenTight || needed <= maxWidth
-        Row(
-            Modifier.fadedEnds(scroll).horizontalScroll(scroll).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (lens in state.lenses) {
-                val active = lens.id == state.active
-                val chip = if (active) Modifier.bringIntoViewRequester(chosen) else Modifier
-                LensChip(lens, active, named, dark, chip) { state.onLens(lens.id) }
-            }
+    Row(
+        modifier.fadedEnds(scroll).horizontalScroll(scroll).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (lens in state.lenses) {
+            val active = lens.id == state.active
+            val chip = if (active) Modifier.bringIntoViewRequester(chosen) else Modifier
+            LensChip(lens, active, named, dark, chip) { state.onLens(lens.id) }
         }
     }
 }
-
-@Composable
-private fun lensNameStyle(): TextStyle =
-    MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
 
 // Only the chosen lens is filled with its color and, when [named], shows its name, as lens-row.svelte on a phone.
 @Suppress("LongParameterList") // the lens, its state and look, and the tap
@@ -211,7 +195,10 @@ private fun LensChip(
         horizontalArrangement = Arrangement.spacedBy(CHIP_GAP, Alignment.CenterHorizontally),
     ) {
         Icon(painterResource(LENS_ICONS[lens.id] ?: R.drawable.ic_tree_fill), null, Modifier.size(16.dp), ink)
-        if (selected && named) Text(lens.name, color = ink, style = lensNameStyle(), maxLines = 1)
+        if (selected && named) {
+            val style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(lens.name, color = ink, style = style, maxLines = 1)
+        }
     }
 }
 
