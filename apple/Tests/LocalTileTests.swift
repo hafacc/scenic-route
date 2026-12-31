@@ -20,13 +20,13 @@ private func setUp() {
 }
 
 @Test func regionsReadTheSharedList() throws {
-  #expect(regions.cities.map(\.id) == ["nyc", "sf", "stl"])
+  #expect(regions.cities.map(\.id) == ["nyc", "sf", "stl", "phl"])
   #expect(regions.cityZoom == 13)
 }
 
 @Test func overlaysAreBoundedByTheRegionsOfferingThem() throws {
   setUp()
-  // Commercial is New York's alone; an unknown source is empty too.
+  // The Bay Area has no commercial layer; an unknown source is empty too.
   for path in ["light/commercial/14/2617/6333", "light/nonesuch/15/9651/12311"] {
     #expect(
       LocalTileProtocol.answer(URL(string: "https://local.scenic.invalid/\(path)")!).status == 204)

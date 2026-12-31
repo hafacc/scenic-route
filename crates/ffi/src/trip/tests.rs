@@ -384,7 +384,7 @@ fn request(golden: &Value, trip: usize, lens: &str) -> TripRequest {
 #[test]
 fn every_lens_plan_reads_as_the_web_s_cards_drawing_and_progress() {
     let mut failed = Vec::new();
-    for id in ["nyc", "sf", "stl"] {
+    for id in ["nyc", "sf", "stl", "phl"] {
         let Some(region) = open_region(id) else {
             continue;
         };

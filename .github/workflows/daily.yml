@@ -28,6 +28,7 @@ on:
       - "web/scripts/overpass.ts"
       - "web/scripts/packed-polygons.ts"
       - "web/scripts/paths.ts"
+      - "web/scripts/phl-land.ts"
       - "web/scripts/planar.ts"
       - "web/scripts/pollen-calendar.ts"
       - "web/scripts/pollen-normals.ts"

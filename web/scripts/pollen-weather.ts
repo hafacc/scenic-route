@@ -11,6 +11,7 @@ export const CITY_CENTERS: Readonly<
   nyc: { lat: 40.7306, lng: -73.9866 },
   stl: { lat: 38.627, lng: -90.1994 },
   sf: { lat: 37.77, lng: -122.44 },
+  phl: { lat: 39.9526, lng: -75.1652 },
 };
 
 // ACIS grid 1, the NRCC interpolated daily grid, which runs to yesterday.

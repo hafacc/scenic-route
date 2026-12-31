@@ -28,6 +28,11 @@ export const WIND_POINTS: readonly WindPoint[] = [
   { id: "sf-oakland", city: "sf", lat: 37.8044, lng: -122.2712 },
   { id: "sf-berkeley", city: "sf", lat: 37.87, lng: -122.27 },
   { id: "sf-san-leandro", city: "sf", lat: 37.72, lng: -122.16 },
+  { id: "phl-center", city: "phl", lat: 39.9526, lng: -75.1652 },
+  { id: "phl-west", city: "phl", lat: 39.96, lng: -75.22 },
+  { id: "phl-northwest", city: "phl", lat: 40.06, lng: -75.21 },
+  { id: "phl-northeast", city: "phl", lat: 40.06, lng: -75.04 },
+  { id: "phl-south", city: "phl", lat: 39.91, lng: -75.15 },
 ];
 
 /** One hour's wind: the compass bearing it blows from, and its speed in m/s. */

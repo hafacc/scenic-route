@@ -105,6 +105,41 @@
       ],
       "sidewalkInsetMeters": 2,
       "timeZone": "America/Chicago"
+    },
+    {
+      "bounds": {
+        "east": -74.95699580502726,
+        "north": 40.13885123071334,
+        "south": 39.85746665652586,
+        "west": -75.33011918365284
+      },
+      "center": { "lat": 39.9981589436196, "lng": -75.14355749434006 },
+      "evergreen": false,
+      "factors": {
+        "art": true,
+        "bridge": true,
+        "commercial": true,
+        "familiar": false,
+        "ferry": false,
+        "highway": true,
+        "hill": true,
+        "historic": true,
+        "industrial": true,
+        "landmark": true,
+        "pollen": true,
+        "shade": true,
+        "shelter": true,
+        "transit": true,
+        "tree": true
+      },
+      "id": "phl",
+      "name": "Philadelphia",
+      "overlays": [
+        "canopy", "genus", "pollen", "elevation", "landmarks", "art", "subway", "highways", "industrial", "historic",
+        "commercial", "shade", "treecover"
+      ],
+      "sidewalkInsetMeters": 2,
+      "timeZone": "America/New_York"
     }
   ],
   "cityZoom": 13,

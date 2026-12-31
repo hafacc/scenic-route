@@ -3,6 +3,7 @@ import { boxOf } from "./geometry";
 import { buildLandTest } from "./land-filter";
 import type { Bounds } from "./manifest";
 import type { Polygon } from "./overpass";
+import { fetchPhlLand } from "./phl-land";
 import { fetchSfLand } from "./sf";
 import { type Coord, NYC_OPEN_DATA } from "./socrata";
 import { fetchStlLand } from "./stl";
@@ -65,6 +66,7 @@ const LAND_BY_CITY: Record<string, () => Promise<Polygon[]>> = {
   nyc: fetchNycLand,
   sf: fetchBayAreaLand,
   stl: fetchStlLand,
+  phl: fetchPhlLand,
 };
 
 export async function loadLandContext(cityId: string): Promise<LandContext> {

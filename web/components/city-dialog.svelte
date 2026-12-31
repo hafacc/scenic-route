@@ -8,6 +8,7 @@ import {
   GatewayArch,
   GiSuspensionBridge,
   GiTorch,
+  LibertyBell,
 } from "../src/icons/glyphs";
 import type { IconData } from "../src/icons/types";
 import {
@@ -32,6 +33,7 @@ const CITY_ICONS: Record<string, IconData> = {
   nyc: GiTorch,
   sf: GiSuspensionBridge,
   stl: GatewayArch,
+  phl: LibertyBell,
 };
 
 interface CityDialogProps {

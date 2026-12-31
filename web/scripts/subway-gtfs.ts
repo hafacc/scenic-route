@@ -244,6 +244,16 @@ const DISPLAY_FEEDS: Readonly<Record<string, readonly DisplayFeed[]>> = {
       routes: (feed, source) => groupedRoutes(feed, source, busiestShapeTrips),
     },
   ],
+  phl: [
+    {
+      feedId: "septa",
+      routes: (feed, source) => groupedRoutes(feed, source, busiestShapeTrips),
+    },
+    {
+      feedId: "patco",
+      routes: (feed, source) => groupedRoutes(feed, source, busiestShapeTrips),
+    },
+  ],
 };
 
 // Routes come from the schedule, not drawn shapes; Muni has no parent_station, so stops stand in.

@@ -15,6 +15,7 @@ import {
   PROJECTIONS,
 } from "./lidar";
 import type { Polygon } from "./overpass";
+import { fetchPhlLand } from "./phl-land";
 import { fetchStlLand } from "./stl";
 
 const MAX_ATTEMPTS = 4;
@@ -119,6 +120,7 @@ const ALAMEDA_SOURCE_URL =
 interface StagedDem {
   demProject: string;
   crs: keyof typeof PROJECTIONS;
+  squares?: readonly string[]; // the only ones wanted of it
 }
 
 function demSquareOf(dem: StagedDem, lng: number, lat: number): string {
@@ -181,27 +183,44 @@ export const EAST_BAY_ELEVATION: () => Promise<ElevationRaster> = async () => {
   };
 };
 
-const STL_ATTRIBUTION = "Elevation © USGS 3DEP (public domain)";
+const STAGED_ATTRIBUTION = "Elevation © USGS 3DEP (public domain)";
 // The Illinois project stages its west edge on zone 15 too, so both mosaics share one projection.
+// Missouri first, so it wins the overlap.
 const STL_DEMS: readonly StagedDem[] = [
   { demProject: "MO_SaintLouis_2017", crs: "utm15n" },
   { demProject: "IL_HicksDome_FluorsparDistrict_2019_D19", crs: "utm15n" },
+];
+const PHL_DEMS: readonly StagedDem[] = [
+  { demProject: "PA_17County_D24", crs: "utm18n" },
+  // Camden, where the Pennsylvania flight runs out.
+  {
+    demProject: "DE_DelawareValley_HD_2015",
+    crs: "utm18n",
+    squares: ["x48y442", "x48y443", "x49y442", "x49y443"],
+  },
 ];
 
 function stagedSourceUrl(dem: StagedDem): string {
   return `https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/${dem.demProject}/`;
 }
 
-// Only squares holding land are fetched: each tile is ~160 MB. Missouri first, so it wins the overlap.
-async function stlElevation(): Promise<ElevationRaster[]> {
-  const land = await fetchStlLand();
+// Only squares holding land are fetched: each tile is a few hundred MB. The projects share a projection.
+async function stagedElevation(
+  place: string,
+  dems: readonly StagedDem[],
+  land: Polygon[],
+): Promise<ElevationRaster[]> {
   const box = boxOf(land);
-  const wanted = landSquares(STL_DEMS[0], land, box);
+  const wanted = landSquares(dems[0], land, box);
   const covered = new Set<string>();
   const mosaics: ElevationRaster[] = [];
-  for (const dem of STL_DEMS) {
-    const { paths, missing } = await fetchDemTiles(dem, box, wanted);
-    for (const square of wanted) {
+  for (const dem of dems) {
+    const asked =
+      dem.squares === undefined
+        ? wanted
+        : new Set(dem.squares.filter((square) => wanted.has(square)));
+    const { paths, missing } = await fetchDemTiles(dem, box, asked);
+    for (const square of asked) {
       if (!missing.includes(square)) {
         covered.add(square);
       }
@@ -211,7 +230,7 @@ async function stlElevation(): Promise<ElevationRaster[]> {
     );
     mosaics.push({
       paths,
-      attribution: STL_ATTRIBUTION,
+      attribution: STAGED_ATTRIBUTION,
       sourceUrl: stagedSourceUrl(dem),
       band: DTM_BAND,
       crs: dem.crs,
@@ -220,7 +239,7 @@ async function stlElevation(): Promise<ElevationRaster[]> {
   const absent = [...wanted].filter((square) => !covered.has(square));
   if (absent.length > 0) {
     throw new Error(
-      `no staged DEM has ground for ${absent.join(", ")}, which St. Louis has land in`,
+      `no staged DEM has ground for ${absent.join(", ")}, which ${place} has land in`,
     );
   }
   return mosaics;
@@ -229,7 +248,9 @@ async function stlElevation(): Promise<ElevationRaster[]> {
 // Where surveys overlap, the first wins. No mosaic means flat ground and a grayed-out hill weight.
 const ELEVATION_BY_CITY: Record<string, () => Promise<ElevationRaster[]>> = {
   sf: async () => [await SF_ELEVATION(), await EAST_BAY_ELEVATION()],
-  stl: stlElevation,
+  stl: async () => stagedElevation("St. Louis", STL_DEMS, await fetchStlLand()),
+  phl: async () =>
+    stagedElevation("Philadelphia", PHL_DEMS, await fetchPhlLand()),
 };
 
 export async function fetchElevationMosaics(

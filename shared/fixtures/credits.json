@@ -29,6 +29,58 @@
         "label": "Commercial streets"
       }
     ],
+    "phl": [
+      {
+        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+        "label": "Tree pollen"
+      },
+      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
+      {
+        "detail": "2018 tree canopy assessment · City of Philadelphia and the University of Vermont Spatial Analysis Lab, and meter-scale urban land cover for Philadelphia · US EPA EnviroAtlas",
+        "label": "Tree canopy"
+      },
+      {
+        "detail": "Meta and World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0)",
+        "label": "Tree heights"
+      },
+      { "detail": "2026 tree inventory · Philadelphia Parks & Recreation", "label": "Street trees" },
+      {
+        "detail": "Street centerlines and curbs · City of Philadelphia, local and state roads · Pennsylvania Department of Transportation, and road centerlines · New Jersey Office of GIS",
+        "label": "Streets"
+      },
+      { "detail": "Pedestrian network · Delaware Valley Regional Planning Commission", "label": "Sidewalks" },
+      { "detail": "SEPTA GTFS, and PATCO GTFS · Delaware River Port Authority", "label": "Transit lines" },
+      {
+        "detail": "National Register of Historic Places · National Park Service (NPS) (CC BY 4.0)",
+        "label": "Landmarks"
+      },
+      {
+        "detail": "Percent for Art and park monuments · City of Philadelphia, and OpenStreetMap",
+        "label": "Public art"
+      },
+      { "detail": "Local historic districts · Philadelphia Historical Commission", "label": "Historic districts" },
+      {
+        "detail": "2023 land use · Philadelphia City Planning Commission, and 2023 land use · Delaware Valley Regional Planning Commission",
+        "label": "Industrial land"
+      },
+      {
+        "detail": "2023 land use, sidewalk cafes and streeteries · City of Philadelphia, and OpenStreetMap",
+        "label": "Commercial streets"
+      },
+      {
+        "detail": "Address points · City of Philadelphia, and address points · New Jersey Office of GIS",
+        "label": "Addresses"
+      },
+      {
+        "detail": "City limits · City of Philadelphia, and Upper Darby, Camden and the rivers from US Census TIGER",
+        "label": "Land"
+      },
+      {
+        "detail": "Building footprints with roof heights · City of Philadelphia, 2015 building outlines · Delaware Valley Regional Planning Commission, and Overture Maps Foundation footprints (ODbL) with heights measured from the USGS 3DEP 2015 Delaware Valley LiDAR (public domain)",
+        "label": "Building shade"
+      },
+      { "detail": "USGS 3DEP 1 m digital elevation models (public domain)", "label": "Elevation" }
+    ],
     "sf": [
       {
         "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",

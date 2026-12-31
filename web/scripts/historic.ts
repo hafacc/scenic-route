@@ -12,6 +12,7 @@ import { type LandContext, loadLandContext } from "./land";
 import type { SourceFile } from "./manifest";
 import type { Polygon } from "./overpass";
 import { DATA_DIR } from "./paths";
+import { PHL_SERVICES, phlLayer } from "./phl-land";
 import { DATA_SF } from "./socrata";
 
 const HISTORIC_DIR = join(DATA_DIR, "historic");
@@ -42,6 +43,8 @@ const STL_COUNTY_DISTRICTS =
 // 109 and 18 on 2026-11-26; each layer answers in one page.
 const STL_CITY_DISTRICT_FLOOR = 100;
 const STL_COUNTY_DISTRICT_FLOOR = 16;
+
+const PHL_DISTRICT_FLOOR = 43; // 45 on 2026-12-29
 
 type GeoJsonGeometry =
   | { type: "Polygon"; coordinates: [number, number][][] }
@@ -274,6 +277,31 @@ async function fetchStlDistricts(land: LandContext): Promise<Districts> {
   return { polygons, districts, offLand };
 }
 
+// The city leaves some districts' dates empty or at the year 3000, so a date can't tell a pending one.
+async function fetchPhlDistricts(land: LandContext): Promise<Districts> {
+  const features = await phlLayer<unknown>({
+    cacheName: "phl-historic-districts",
+    service: `${PHL_SERVICES}/HistoricDistricts_Local/FeatureServer/0`,
+    where: "1=1",
+    outFields: "OBJECTID,name",
+    floor: PHL_DISTRICT_FLOOR,
+  });
+  const polygons: Polygon[] = [];
+  let districts = 0;
+  let offLand = 0;
+  for (const { geometry } of features) {
+    if (
+      geometry &&
+      keepDistrict(geometry as GeoJsonGeometry, land.onLand, polygons)
+    ) {
+      districts += 1;
+    } else {
+      offLand += 1;
+    }
+  }
+  return { polygons, districts, offLand };
+}
+
 // Another city's districts clipped to this shoreline would write an empty artifact, so no fallback.
 const DISTRICTS_BY_CITY: Record<
   string,
@@ -282,6 +310,7 @@ const DISTRICTS_BY_CITY: Record<
   nyc: fetchNycDistricts,
   sf: fetchBayAreaDistricts,
   stl: fetchStlDistricts,
+  phl: fetchPhlDistricts,
 };
 
 async function fetchCityDistricts(

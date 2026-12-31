@@ -246,25 +246,26 @@ in its own band.
 
 | what | source | notes |
 | --- | --- | --- |
-| trees | **NYC**: ForMS "Forestry Tree Points", Socrata `hn5i-inap`. **SF**: Public Works street trees, DataSF `tkzw-k3nq`. **East Bay**: the Oakland Public Tree Inventory (ArcGIS, live) and Berkeley's Arborwell survey (a committed copy, see below) **St. Louis**: the city's `CITY_TREES.geojson` register (genus from its free-typed common name, `scripts/stl-genus.ts`) the Forest Park inventory (`FORESTRY/FORESTRY_TREES/MapServer/4`, a real genus field), Tower Grove Park's (`TowerGroveParkTreesAll_WFL` layers 0-3, a genus field), the Missouri Botanical Garden's plant records (`MBG/MBG_Plants_view_only/FeatureServer/0`, trees only, genus from the Latin name) and Olivette's street trees (`Street_Tree_Inventory/FeatureServer/0`, genus from the Latin name); the rest of the county and East St. Louis get OSM's trees only | standing trees only — no stumps, empty pits or planting sites; a trunk diameter in inches is read to size each crown, and the species to give it a genus. Drives the genus overlay ONLY: cover and shade come from the canopy polygons |
-| streets | NYC CSCL street centerline, Socrata `inkn-q76z`. **St. Louis**: the city's `BASEMAP/MapServer/0`, St. Louis County's `OpenData/FeatureServer/1` outside the city, and IDOT's functional-class roads in East St. Louis (`scripts/stl.ts`) | `rw_type` in 1, 5, 6, 7, 10 = street, boardwalk, path/trail, step street, alley, plus pedestrian bridges/tunnels (3, 4) where `nonped != 'V'` |
-| land | **NYC**: borough boundaries (water areas excluded), Socrata `gthc-hcne`. **Bay Area**: SF's analysis neighborhoods, DataSF `j2bu-swwd`, unioned with seven Alameda County city limits (`Administrative_Boundaries/2`) and the ridge parkland above Oakland (CPAD `cpad_2024a_holdingsgdb`), less the Census TIGER tidal water that legal boundary runs out into **St. Louis**: the city limits, the county's central-corridor municipalities (centroid 38.56–38.69 N, east of -90.43, plus Beverly Hills, Uplands Park and the two Veldas on its north edge) with every enclosed hole filled, and East St. Louis (TIGER place `1722255`), less TIGER's river polygons | the population the cover distribution is taken over, and the clip that drops New Jersey — and, in the Bay Area, the bay itself and southern Marin |
-| canopy | **NYC**: the 2017 LiDAR tree canopy, ArcGIS `TreeCanopy2017_Simplified_1ft`. **SF**: the 2013 Urban Forest Plan canopy analysis, DataSF `ni2e-vpbg`. **East Bay**: the Alameda / Contra Costa 1 m lidar canopy height model, thresholded and vectorized here (`scripts/alcc.ts` + `scripts/canopy-raster.ts`) **St. Louis**: EPA EnviroAtlas's 1 m land cover `SLMO_MULC` (classes 40 tree and 91 woody wetland), traced the East Bay way | the *measured* canopy footprint the cover field is blurred from, a committed source, magic `CNPY` — feeds the density blobs and, through them, routing; see below |
-| canopy heights | **NYC**: the 1 m LiDAR canopy height model of Ma et al. 2023, figshare doi `10.6084/m9.figshare.20522895` (`NY_CHM_10Int260m.tif`, CC BY 4.0). **SF**: band 2 of the same 3DEP tiles the terrain overlay reads. **East Bay**: the Alameda / Contra Costa 1 m lidar CHM, the same raster its canopy cover is traced from **St. Louis**: Meta and WRI's global 1 m canopy height map, tile `023111311` (CC BY 4.0, web mercator), resampled into UTM 15N float32 tiles under `.cache/stl-chm/` | rasters cached but never committed; `tiler ingest` samples each per canopy polygon and writes the result *into* the `CNPY` file — a region may name several, and a polygon keeps the reading of whichever covered it — see below |
+| trees | **NYC**: ForMS "Forestry Tree Points", Socrata `hn5i-inap`. **SF**: Public Works street trees, DataSF `tkzw-k3nq`. **East Bay**: the Oakland Public Tree Inventory (ArcGIS, live) and Berkeley's Arborwell survey (a committed copy, see below) **St. Louis**: the city's `CITY_TREES.geojson` register (genus from its free-typed common name, `scripts/stl-genus.ts`) the Forest Park inventory (`FORESTRY/FORESTRY_TREES/MapServer/4`, a real genus field), Tower Grove Park's (`TowerGroveParkTreesAll_WFL` layers 0-3, a genus field), the Missouri Botanical Garden's plant records (`MBG/MBG_Plants_view_only/FeatureServer/0`, trees only, genus from the Latin name) and Olivette's street trees (`Street_Tree_Inventory/FeatureServer/0`, genus from the Latin name); the rest of the county and East St. Louis get OSM's trees only **Philadelphia**: the city's `ppr_tree_inventory_2026` (genus from the Latin name); Upper Darby and Camden get OSM's trees only | standing trees only — no stumps, empty pits or planting sites; a trunk diameter in inches is read to size each crown, and the species to give it a genus. Drives the genus overlay ONLY: cover and shade come from the canopy polygons |
+| streets | NYC CSCL street centerline, Socrata `inkn-q76z`. **St. Louis**: the city's `BASEMAP/MapServer/0`, St. Louis County's `OpenData/FeatureServer/1` outside the city, and IDOT's functional-class roads in East St. Louis (`scripts/stl.ts`) **Philadelphia**: the city's `Street_Centerline`, PennDOT's local and state roads in Upper Darby and New Jersey's `Tran_road` in Camden (`scripts/phl.ts`, `scripts/phl-suburbs.ts`) | `rw_type` in 1, 5, 6, 7, 10 = street, boardwalk, path/trail, step street, alley, plus pedestrian bridges/tunnels (3, 4) where `nonped != 'V'` |
+| land | **NYC**: borough boundaries (water areas excluded), Socrata `gthc-hcne`. **Bay Area**: SF's analysis neighborhoods, DataSF `j2bu-swwd`, unioned with seven Alameda County city limits (`Administrative_Boundaries/2`) and the ridge parkland above Oakland (CPAD `cpad_2024a_holdingsgdb`), less the Census TIGER tidal water that legal boundary runs out into **St. Louis**: the city limits, the county's central-corridor municipalities (centroid 38.56–38.69 N, east of -90.43, plus Beverly Hills, Uplands Park and the two Veldas on its north edge) with every enclosed hole filled, and East St. Louis (TIGER place `1722255`), less TIGER's river polygons **Philadelphia**: the city limits, TIGER's outlines of Upper Darby, Millbourne, East Lansdowne and Camden, less TIGER's river polygons (`scripts/phl-land.ts`) | the population the cover distribution is taken over, and the clip that drops New Jersey — and, in the Bay Area, the bay itself and southern Marin |
+| canopy | **NYC**: the 2017 LiDAR tree canopy, ArcGIS `TreeCanopy2017_Simplified_1ft`. **SF**: the 2013 Urban Forest Plan canopy analysis, DataSF `ni2e-vpbg`. **East Bay**: the Alameda / Contra Costa 1 m lidar canopy height model, thresholded and vectorized here (`scripts/alcc.ts` + `scripts/canopy-raster.ts`) **St. Louis**: EPA EnviroAtlas's 1 m land cover `SLMO_MULC` (classes 40 tree and 91 woody wetland), traced the East Bay way **Philadelphia**: the city's `TreeCanopyChange_2008_2018` (what stood in 2018), and EnviroAtlas's 1 m land cover `PhiPA_MULC` in Upper Darby and Camden | the *measured* canopy footprint the cover field is blurred from, a committed source, magic `CNPY` — feeds the density blobs and, through them, routing; see below |
+| canopy heights | **NYC**: the 1 m LiDAR canopy height model of Ma et al. 2023, figshare doi `10.6084/m9.figshare.20522895` (`NY_CHM_10Int260m.tif`, CC BY 4.0). **SF**: band 2 of the same 3DEP tiles the terrain overlay reads. **East Bay**: the Alameda / Contra Costa 1 m lidar CHM, the same raster its canopy cover is traced from **St. Louis**: Meta and WRI's global 1 m canopy height map, tile `023111311` (CC BY 4.0, web mercator), resampled into UTM 15N float32 tiles under `.cache/stl-chm/` **Philadelphia**: Meta and WRI's map again, resampled into UTM 18N under `.cache/phl-chm/` and `.cache/phl-suburb-chm/` | rasters cached but never committed; `tiler ingest` samples each per canopy polygon and writes the result *into* the `CNPY` file — a region may name several, and a polygon keeps the reading of whichever covered it — see below |
 | paths | OSM pedestrian/park ways (footway/path/pedestrian/steps/cycleway/bridleway/track) plus park drives (roads closed to through motor traffic) and cemetery lanes, via Overpass | the park, greenway and car-free-drive network CSCL lacks; a separate committed source, magic `PATH` — see below and "Binary layouts" |
-| sidewalks | OSM `footway=sidewalk`/`crossing`/`traffic_island` ways via Overpass; the city's own survey — NYC's planimetric SIDEWALK polygons, Socrata `52n9-sdep` (`sub_code` 380000 = street right-of-way), or SF's 2014 Sidewalk Widths study; and the `sidewalk`/`sidewalk:left`/`sidewalk:right`/`sidewalk:both` tags OSM puts on the **road** **St. Louis**: MSD's public sidewalk lines (`IGDS_LAYER='PUBSIDEWALK'`), probed per side — see "St. Louis" under "Adding a city" | the ways are a committed source, magic `SWLK`; the three together settle the four per-side sidewalk bits of every offsetted `STRT` record, and the ways themselves are the walking network wherever they exist — see below and "Binary layouts" |
+| sidewalks | OSM `footway=sidewalk`/`crossing`/`traffic_island` ways via Overpass; the city's own survey — NYC's planimetric SIDEWALK polygons, Socrata `52n9-sdep` (`sub_code` 380000 = street right-of-way), or SF's 2014 Sidewalk Widths study; and the `sidewalk`/`sidewalk:left`/`sidewalk:right`/`sidewalk:both` tags OSM puts on the **road** **St. Louis**: MSD's public sidewalk lines (`IGDS_LAYER='PUBSIDEWALK'`), probed per side — see "St. Louis" under "Adding a city" **Philadelphia**: DVRPC's `pedestriannetwork_lines` (`line_type=1`), probed the same way | the ways are a committed source, magic `SWLK`; the three together settle the four per-side sidewalk bits of every offsetted `STRT` record, and the ways themselves are the walking network wherever they exist — see below and "Binary layouts" |
 | ferries | the two NYC ferry GTFS feeds — Staten Island Ferry (NYC DOT) and NYC Ferry (Hornblower, via Connexionz) | consolidated to a time-independent ferry graph, a committed source, magic `FERR` — OSM- and canopy-independent, read by a later phase's routing graph, not the cover pipeline; see below and "Binary layouts" |
 | subway | the MTA's subway GTFS feed, `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | the 29 routes as 91 polylines (every shape variant the feed runs that draws track nothing else does) and the 496 stations, with the colors and names the MTA publishes for each route and, per station, the set of routes that genuinely serve it and the complex `transfers.txt` puts it in; a committed source, magic `SBWY` — **display only**, it enters no routing input (the rail a route rides comes from `TRNS`); see below and "Binary layouts" |
 | transit (Bay Area) | SFMTA's Muni GTFS, `https://muni-gtfs.apps.sfmta.com/data/muni_gtfs-current.zip`, and BART's, `https://www.bart.gov/dev/schedules/google_transit.zip` — both keyless | Muni's rail (the six Metro lines, the F streetcar, the three cable cars) and **all six BART lines**, as 49 polylines drawn whole rather than cut at the region, and the 310 stations (no complexes: neither feed publishes a transfer between two of its stations), in the **same `SBWY`** blob New York's subway ships as; **display only**, it enters no routing input. Muni is San Francisco's alone; BART is what makes this a regional layer rather than a city one; see below |
+| transit (Philadelphia) | SEPTA's GTFS, `https://github.com/septadev/GTFS/releases/latest/download/gtfs_public.zip` (a zip of two; `google_bus.zip` holds the rail wanted here), and PATCO's, `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13562/PATCO_GTFS.zip` | the L, the three Broad Street services, the five trolleys, the G, D and M lines and PATCO, each drawn whole; Regional Rail is left out |
 | legacy | SF Legacy Business Registry (ArcGIS, Office of Small Business) and NY State Historic Business Preservation Registry (ArcGIS, State Parks) | businesses trading 50+ years, at their register's own point; a committed POI source, magic `LGCY` — overlay only, no per-edge byte; see "Binary layouts" |
-| landmarks | **NYC**: LPC Individual Landmark Sites, Socrata `buis-pvji`. **SF**: Planning's Article 10 landmarks, `rzic-39gi`. **East Bay**: the California OHP's Built Environment Resource Directory for Alameda County, geocoded against the county's address points and parcels (`scripts/alameda.ts`). **St. Louis**: the city's `PDA/Historic_Landmarks/FeatureServer/3`, St. Louis County's `County_Landmarks` (demolished rows out) and the National Park Service's National Register points for East St. Louis (`scripts/stl-heritage.ts`) | designated historic/touristy sites as points — ~1.5k in New York, 458 in the Bay Area, 551 in St. Louis; a committed POI source, magic `LMRK` — fanned out into a per-edge routing discount, not the cover pipeline. **The East Bay's are a different kind of designation from the other two** — federal and state, not a local register, because neither Oakland's nor Berkeley's is published as data; see "Binary layouts" |
-| art | **NYC**: PDC Outdoor Public Art Inventory (Socrata `2pg3-gcaa`). **SF**: the Civic Art Collection, the 1% Art Program and the StreetSmArts murals. **St. Louis**: the Regional Arts Commission's murals, `CDA/RAC_Murals/MapServer/14`. Everywhere: OSM `tourism=artwork` via Overpass | public art and murals (OSM carries the murals a city inventory is thin on), deduped by proximity; a committed POI source, magic `ARTW` — its own routing discount, distinct scenery from landmarks. The East Bay has no city inventory worth reading — Oakland's Socrata set is frozen at 2013 and 59 of its 90 rows share one placeholder coordinate — so its 371 works are OSM's, which the region-wide Overpass query already returns; see "Binary layouts" |
+| landmarks | **NYC**: LPC Individual Landmark Sites, Socrata `buis-pvji`. **SF**: Planning's Article 10 landmarks, `rzic-39gi`. **East Bay**: the California OHP's Built Environment Resource Directory for Alameda County, geocoded against the county's address points and parcels (`scripts/alameda.ts`). **St. Louis**: the city's `PDA/Historic_Landmarks/FeatureServer/3`, St. Louis County's `County_Landmarks` (demolished rows out) and the National Park Service's National Register points for East St. Louis (`scripts/stl-heritage.ts`) **Philadelphia**: the National Park Service's National Register points alone (`scripts/phl-heritage.ts`) | designated historic/touristy sites as points — ~1.5k in New York, 458 in the Bay Area, 551 in St. Louis; a committed POI source, magic `LMRK` — fanned out into a per-edge routing discount, not the cover pipeline. **The East Bay's are a different kind of designation from the other two** — federal and state, not a local register, because neither Oakland's nor Berkeley's is published as data; see "Binary layouts" |
+| art | **NYC**: PDC Outdoor Public Art Inventory (Socrata `2pg3-gcaa`). **SF**: the Civic Art Collection, the 1% Art Program and the StreetSmArts murals. **St. Louis**: the Regional Arts Commission's murals, `CDA/RAC_Murals/MapServer/14`. Everywhere: OSM `tourism=artwork` via Overpass **Philadelphia**: `Percent_for_Art_Public` and `PPR_Art_Monuments_point`. | public art and murals (OSM carries the murals a city inventory is thin on), deduped by proximity; a committed POI source, magic `ARTW` — its own routing discount, distinct scenery from landmarks. The East Bay has no city inventory worth reading — Oakland's Socrata set is frozen at 2013 and 59 of its 90 rows share one placeholder coordinate — so its 371 works are OSM's, which the region-wide Overpass query already returns; see "Binary layouts" |
 | highways | OSM big roads (`motorway`, `trunk`, `primary`, `secondary`, `tertiary`, each with its `_link` ramps folded in) and above-ground rail (surface, open cut, or elevated — anything not `tunnel`), via Overpass; tunneled roads are excluded too. **NYC** adds FHWA HPMS 2024 for New York (ArcGIS, `geo.dot.gov/.../HPMS_FULL_NY_2024/FeatureServer/0`), whose per-segment AADT matches NYSDOT's counts (`scripts/hpms.ts`) | the lines walking near is unpleasant, as polylines, each with a class byte and a severity byte; a committed source, magic `HWAY` — proximity to it is a per-edge routing *penalty* scaled by that severity; never itself routed; see "Binary layouts" |
-| buildings | **NYC**: NYC Building Footprints, Socrata `5zhs-2jue` (`feature_code=2100` with a positive `height_roof`, feet→meters). **SF**: DataSF `ynuv-fyni`, whose rows carry their own LiDAR height (`hgt_median_m`) and ground (`gnd_min_m`). **East Bay**: Overture's footprints (ODbL) with the heights `tiler ndsm` measures off the 2021 county LiDAR, merged by `scripts/overture-buildings.ts`. **St. Louis**: the city's `BASEMAP/MapServer/3` footprints (`BLDGHEIGHT` feet→meters), the county corridor's and East St. Louis's from Overture, all measured off the 2017 Missouri and 2019 Illinois LiDAR and merged by `scripts/stl-buildings.ts` | 867,920 footprints in New York, 426,509 in the Bay Area and 181,344 in St. Louis, each with its roof height; a committed source, magic `BLDG` — the walls the **building-shade** factor raises to cast shadows, for both the shade overlay pyramid and the signed per-edge shade routing bake; see "Binary layouts" and "The LiDAR building surface" |
-| landuse | NYC PLUTO, Socrata `64uk-42ks` (lots with `landuse` 1..5) | 788,591 tax lots, each with a land-use class byte; a committed source, magic `PLUT` — the commercial-vs-residential signal for the **commercial-area** overlay; see "Binary layouts" |
-| industrial | **NYC**: PLUTO's tax-lot polygons, DCP's MAPPLUTO ArcGIS FeatureServer (`services5.arcgis.com/.../MAPPLUTO/FeatureServer/0`), `LandUse = '06'`. **SF**: DataSF Land Use `c5ge-t6pj` + Zoning `3i4a-hu95`, the rule in `scripts/sf.ts`. **East Bay**: Alameda County's assessor parcels (`services5.arcgis.com/.../Parcels/FeatureServer/0`), `UseCode` in the 4xxx industrial band, plus MTC/SFEI Existing Land Use 2020 for the tax-exempt land no roll carries (`scripts/alameda.ts`) | industrial land as **polygons** — 9,295 lots in New York and 6,269 parcels in the Bay Area (2,573 in San Francisco, 3,696 in the East Bay); a committed source, magic `INDL` — drawn as an overlay so the region's industrial land can be seen, and sampled per edge into the graph's industrial-frontage penalty (the GRPH industrial column). New York's geometry has to come from ArcGIS: the Socrata copy of PLUTO is lot centroids and its `geom` column is null on every row. See "Binary layouts" |
-| historic | **NYC**: LPC **Historic Districts** ArcGIS FeatureServer (`services5.arcgis.com/Oos4pNA2538iVFA1/.../Historic_Districts/FeatureServer/0`). **SF**: DataSF **Historic Districts** `63x5-g3m4`, filtered to `a10='Listed' OR a11='Listed'`. **East Bay**: Oakland's `HistoricDistrict_API_shp` and the S-7/S-20 preservation combining zones (`services.arcgis.com/9tC74aDHuml0x5Yz`); Berkeley publishes none. **St. Louis**: the city's `PDA/Historic_Districts/MapServer/0` (National Register, local, certified local and landmark districts) and St. Louis County's `County_Landmarks_-_Districts_and_Subdivisions` | the designated historic districts as **polygons** — whole landmarked neighborhoods (Park Slope, Brooklyn Heights, Greenwich Village …; Jackson Square, Telegraph Hill, Alamo Square …; Old Oakland, Preservation Park, the Lake Merritt shore …), not the individual buildings `landmarks` carries; 159 districts in New York, 89 in the Bay Area (23 in San Francisco, 66 in the East Bay), 125 in St. Louis; a committed source, magic `HDST` — drawn as an overlay, and sampled per edge into the graph's historic-district discount (the GRPH historic column). Each place's obvious copy is a decoy: see "Binary layouts" |
-| dining | NYC Dining Out `fpeh-f7ci` + OSM `outdoor_seating` via Overpass | outdoor-dining points; a committed source, magic `DINE` — a "cute" signal for the commercial overlay |
+| buildings | **NYC**: NYC Building Footprints, Socrata `5zhs-2jue` (`feature_code=2100` with a positive `height_roof`, feet→meters). **SF**: DataSF `ynuv-fyni`, whose rows carry their own LiDAR height (`hgt_median_m`) and ground (`gnd_min_m`). **East Bay**: Overture's footprints (ODbL) with the heights `tiler ndsm` measures off the 2021 county LiDAR, merged by `scripts/overture-buildings.ts`. **St. Louis**: the city's `BASEMAP/MapServer/3` footprints (`BLDGHEIGHT` feet→meters), the county corridor's and East St. Louis's from Overture, all measured off the 2017 Missouri and 2019 Illinois LiDAR and merged by `scripts/stl-buildings.ts` **Philadelphia**: the city's `LI_BUILDING_FOOTPRINTS` (`approx_hgt`, feet), DVRPC's 2015 outlines in Upper Darby, and Overture's in Camden measured off the 2015 Delaware Valley LiDAR | 867,920 footprints in New York, 426,509 in the Bay Area and 181,344 in St. Louis, each with its roof height; a committed source, magic `BLDG` — the walls the **building-shade** factor raises to cast shadows, for both the shade overlay pyramid and the signed per-edge shade routing bake; see "Binary layouts" and "The LiDAR building surface" |
+| landuse | NYC PLUTO, Socrata `64uk-42ks` (lots with `landuse` 1..5) **Philadelphia**: the city's 2023 `Land_Use` parcels, as centroids mapped to New York's classes | 788,591 tax lots, each with a land-use class byte; a committed source, magic `PLUT` — the commercial-vs-residential signal for the **commercial-area** overlay; see "Binary layouts" |
+| industrial | **NYC**: PLUTO's tax-lot polygons, DCP's MAPPLUTO ArcGIS FeatureServer (`services5.arcgis.com/.../MAPPLUTO/FeatureServer/0`), `LandUse = '06'`. **SF**: DataSF Land Use `c5ge-t6pj` + Zoning `3i4a-hu95`, the rule in `scripts/sf.ts`. **East Bay**: Alameda County's assessor parcels (`services5.arcgis.com/.../Parcels/FeatureServer/0`), `UseCode` in the 4xxx industrial band, plus MTC/SFEI Existing Land Use 2020 for the tax-exempt land no roll carries (`scripts/alameda.ts`) **Philadelphia**: the same layer's `c_dig2=31`, and DVRPC's 2023 land use in Upper Darby and Camden | industrial land as **polygons** — 9,295 lots in New York and 6,269 parcels in the Bay Area (2,573 in San Francisco, 3,696 in the East Bay); a committed source, magic `INDL` — drawn as an overlay so the region's industrial land can be seen, and sampled per edge into the graph's industrial-frontage penalty (the GRPH industrial column). New York's geometry has to come from ArcGIS: the Socrata copy of PLUTO is lot centroids and its `geom` column is null on every row. See "Binary layouts" |
+| historic | **NYC**: LPC **Historic Districts** ArcGIS FeatureServer (`services5.arcgis.com/Oos4pNA2538iVFA1/.../Historic_Districts/FeatureServer/0`). **SF**: DataSF **Historic Districts** `63x5-g3m4`, filtered to `a10='Listed' OR a11='Listed'`. **East Bay**: Oakland's `HistoricDistrict_API_shp` and the S-7/S-20 preservation combining zones (`services.arcgis.com/9tC74aDHuml0x5Yz`); Berkeley publishes none. **St. Louis**: the city's `PDA/Historic_Districts/MapServer/0` (National Register, local, certified local and landmark districts) and St. Louis County's `County_Landmarks_-_Districts_and_Subdivisions` **Philadelphia**: the city's `HistoricDistricts_Local` | the designated historic districts as **polygons** — whole landmarked neighborhoods (Park Slope, Brooklyn Heights, Greenwich Village …; Jackson Square, Telegraph Hill, Alamo Square …; Old Oakland, Preservation Park, the Lake Merritt shore …), not the individual buildings `landmarks` carries; 159 districts in New York, 89 in the Bay Area (23 in San Francisco, 66 in the East Bay), 125 in St. Louis; a committed source, magic `HDST` — drawn as an overlay, and sampled per edge into the graph's historic-district discount (the GRPH historic column). Each place's obvious copy is a decoy: see "Binary layouts" |
+| dining | NYC Dining Out `fpeh-f7ci` + OSM `outdoor_seating` via Overpass **Philadelphia**: `SidewalkCafes_and_Streeteries_Public`, active licenses, + OSM | outdoor-dining points; a committed source, magic `DINE` — a "cute" signal for the commercial overlay |
 | openstreets | NYC DOT Open Streets `uiay-nctu` (non-school), sampled every ~10 m | Open Streets corridor points; a committed source, magic `OSTR` — a "cute" signal for the commercial overlay |
 
 The commercial overlay's per-segment signals are then precomputed at **build time** by the commercial pass (run after the chunks pass): it snaps `landuse`/`buildings`/`dining`/`openstreets` onto each street segment by *frontage* (perpendicular, projection in-span) and writes `public/commercial/{x}/{y}.bin` (magic `CMRC`, 3 bytes/segment: commercial fraction, median roof height, flags for open-street/seating), one file per `STCK` chunk, gitignored. The overlay reads those and applies the gate (>50% commercial AND low-rise AND (open-street OR seating)) client-side, so its thresholds stay tunable without a rebuild. The **same gate** also runs at build time to emit the qualifying blocks' centerlines as `public/commercial-lines/<id>.bin` (magic `CMLN`, the `HWAY` single-ring-polygon layout without its class and severity bytes, gitignored), which the graph pass proximity-bakes into the per-edge commercial routing discount (the GRPH commercial column).
@@ -1236,12 +1237,13 @@ bun run build-tree-data:sf               # one city
 REFRESH=1 bun run build-tree-data:sf     # bypass .cache/, go back to the network
 bun run build-east-bay-heights           # the East Bay's roof heights; see below
 bun run build-stl-heights                # St. Louis's, the same way
+bun run build-camden-heights             # and Camden's
 bun run build-buildings sf               # after it; the other ingests take a city the same way
 bun run build-tiles                      # every city's pyramids and graphs
 ```
 
-**`build-buildings sf` needs `build-east-bay-heights` to have run first**, and `build-buildings stl`
-needs `build-stl-heights`. That is the pass that
+**`build-buildings sf` needs `build-east-bay-heights` to have run first**, `build-buildings stl`
+needs `build-stl-heights`, and `build-buildings phl` needs `build-camden-heights`. That is the pass that
 measures the East Bay's roofs off the LiDAR ("The LiDAR building surface", below); it writes
 `.build/east-bay-heights.json`, which is gitignored build glue and so is absent on a fresh checkout,
 and the ingest refuses to start without it rather than shipping half a city's walls. It refuses
@@ -1529,7 +1531,8 @@ serves and report success.
         }
       ],
       "shoreReachMeters": 0   // optional: how far past the land the elevation overlay keeps a pier standing
-                              // 2.5 m above sea level (default 300); 0 for St. Louis, whose river is ~115 m up
+                              // 2.5 m above sea level (default 300); 0 for St. Louis and Philadelphia, whose rivers
+                              // run above that
     }
   ]
 }
@@ -2942,6 +2945,8 @@ publisher's idea of one:
 | Bay Area | Alameda County `Address_Points` | 296,494 | ArcGIS feature service, paged |
 | St. Louis | the city's `ASSESSOR/PARCEL_PTS` parcel points | 134,252 | ArcGIS map service, paged |
 | St. Louis | St. Louis County `OpenData` Address Points | 265,791 | ArcGIS feature service, paged |
+| Philadelphia | the city's `AIS_Address_Points`, rows without a unit | 667,663 | ArcGIS feature service, keyset |
+| Philadelphia | New Jersey's `AddressPoints` around Camden | 50,769 | ArcGIS feature service, keyset |
 
 `bun run update-addresses` (`scripts/addresses.ts`) concatenates a city's feeds and encodes them
 **once**, so a name occurring in two of them is two streets in the artifact rather than one run
@@ -3058,8 +3063,8 @@ county's server refuses the default ones.
 
 Everything a destination box gets typed at that is not an address: the shops, restaurants, parks,
 schools, stations and landmarks. `bun run update-places` (`scripts/places.ts`) reads them out of
-**Overture Maps**, release **`2026-09-23.1`**, pinned in the script — bumping it is a deliberate act,
-because every count below was measured against that release and has to be re-measured with the next.
+**Overture Maps**, release **`2026-12-16.0`**, pinned in the script. The counts below were measured
+against `2026-09-23.1`, which is no longer published; this one keeps about a quarter more places in New York and San Francisco.
 The monthly job described under the search index leaves this constant alone and passes it the newest
 release the bucket holds instead, naming that release in the commit it writes: Overture drops a
 release from its public bucket after 60 days, so a job reading a fixed pin would find nothing there
@@ -4869,6 +4874,13 @@ The **OSM sources already work anywhere** — Overpass is queried by bounding bo
 city. The estimator, the encoders and the tiler are all city-agnostic; only the source fetchers and
 the crown allometry are not.
 
+**The daily and monthly files need no upload by hand.** A new region has none in the bucket, and each
+job starts one from nothing. The push that adds `data/transit/<id>.bin` runs the daily job, which
+publishes the region's timetable and pollen file beside the others. The search index is built from the
+*deployed* graph, so it comes after the deploy: run the `search-data` workflow then, or its address and
+search files wait for the 5th of the month. Until it has run, the region's own places and addresses are
+missing from search.
+
 San Francisco is the second city, and what it took is in `scripts/sf.ts`. DataSF is a Socrata
 deployment, so the reading is shared and most of the work was a field remap; three things were not,
 and each is the kind of thing a third city should expect to hit:
@@ -5134,4 +5146,85 @@ type, so they are drawn as districts. Ferguson's and Florissant's fall outside t
 125 with the city's 109. The Regional Arts Commission's 28 murals join OSM's 539 works, 20 of which
 sit within 30 m of a mural and drop; an untitled mural is named for its artist.
 
-**Not yet here:** buildings (`data/buildings/stl.bin` is empty), search, addresses and places.
+### Philadelphia
+
+`phl` is the fourth region: the City of Philadelphia, Upper Darby with Millbourne and East Lansdowne,
+and Camden across the Delaware. `scripts/phl.ts` holds the city's sources, `scripts/phl-suburbs.ts`
+the others' and `scripts/phl-land.ts` the outline and the ArcGIS reader both share.
+
+**The mask.** The city limits, TIGER's county subdivisions `4204579000` (Upper Darby township),
+`4204549504` (Millbourne) and `4204521384` (East Lansdowne), and TIGER's place `3410000` (Camden), less
+TIGER's river polygons. Those under 28 m wide stay land: the tiler reads land on a 20 m grid, so Cobbs
+Creek's 6 m strip left dashes of missing canopy where the trees meet over it. East Lansdowne fills the hole in the township. The township has a second piece,
+0.87 km² cut off by Lansdowne and Aldan; it touches nothing else here, so it is dropped, and the build
+stops if it ever passes 1 km². 394.9 km² of land, 351.3 of it the city's.
+
+**Streets.** Three sources, one id space. The city's `Street_Centerline` keeps its `seg_id`. Its
+`class` has no published domain; read from the names, 2-5 are arterial to local streets, 13 lanes in
+new developments and 12 paths closed to traffic. Expressways (1, with Roosevelt Boulevard's inner
+lanes), driveways (6), ramps (9, 10), the city-line rows (14), walkway connectors (15) and places that
+are no street (18) are left out, and the fetch throws on a class it has no reading of. The layer has no width, so each street is as wide
+as the city's curb polygons stand apart at its middle: 38,418 of 39,842 fall between two curbs. Camden's are
+New Jersey's `Tran_road` (+100,000,000) by `ROADCLASS`, without interstates, ramps, parking aisles and
+unnamed alleys; it records no width. Upper Darby's are PennDOT's local roads (`LRS_ID` +200,000,000, `ROAD_TYPE`
+R only: the P rows repeat a state road) and state roads (+300,000,000). PennDOT draws a divided road as
+two rows, an even segment and the odd one after it, so the pair is drawn once down the middle, as wide
+as the roadways stand apart plus one roadway.
+
+**Trees.** The city's 2026 inventory, 152,413 rows, names each tree in Latin; 1,878 have no genus and 323 stand off
+the land. It is republished every year under a new name, so the fetch throws when a newer one is up.
+Upper Darby and Camden publish no inventory: their trees are OSM's, and few carry a genus.
+
+**Canopy.** The city's canopy assessment compares 2008 with 2018; what stood in 2018 is `No Change`
+plus `Gain`. Its polygons part a crown into its old core and its new ring, so they are drawn into 1 m
+blocks and traced back out, as St. Louis's raster is. Upper Darby and Camden are traced from EPA
+EnviroAtlas's 1 m land cover (classes 40 and 91), from 2012 imagery, six years older: 281,683 polygons
+in the city and 23,188 beyond it, 80.8 km² of canopy in all. The height map is newer than that imagery and
+shows some of its woods gone, most of all Camden's Cramer Hill landfill. Where more than 24 m across
+of its trees stand bare in the height map, they are taken out (0.37 km²): left in, they cast shade at
+their surviving neighbors' height up to the edge of a 256 m block and none past it. The raster's origin sits a fraction of a cell off the whole
+meters, and the windows are rounded to it. Crown heights are Meta and WRI's for all of it. The two traces
+are cached apart, so a change to the suburbs' outline leaves the city's alone.
+
+**The sidewalk survey.** DVRPC maps every sidewalk in Philadelphia, Delaware and Camden counties as one
+line a side (`line_type=1`; 2 is crosswalks), probed as St. Louis's are, within 4 m. Its `state` field
+reads PA on New Jersey rows too, so rows are picked by `county`. No street here goes unstated, and the
+default existence bounds hold: 17.5% of derived sidewalk dropped and a 0.279 p90 cell demoted share.
+
+**Buildings.** The city's footprints carry heights in feet; `approx_hgt` is the main roof's and
+`max_hgt` the highest point's (Comcast Technology Center: 914 and 1,121), so City Hall is as tall as its roof,
+not its tower. DVRPC's 2015 building outlines cover Upper Darby, with `height_estimate` in feet.
+Camden's are Overture's (release `2026-12-16.0`), measured by `bun run build-camden-heights` off
+`USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017`: 11,359 of 11,400 read, **+1.69 m** median and 2.16 m mean
+absolute against 2,559 OSM-tagged heights at the 75th percentile. One roof in the port reads 433 m in the flight and in
+Overture both, so nothing over 120 m is kept there: City Hall, the tallest, is 113.
+
+**Elevation.** `PA_17County_D24` (2024), then `DE_DelawareValley_HD_2015` for the four squares Camden
+falls in, both staged in UTM 18N. The Schuylkill above the Fairmount dam and the Wissahickon run well above
+sea level, so the shore reach is 0, as in St. Louis.
+
+**Transit.** SEPTA's download is a zip of two zips; `google_bus.zip` holds the metro and trolleys, and
+Regional Rail, in the other, is left out. Lines are drawn and timed whole, so the D and M lines run on past
+the region's edge. Two stops no one can board at ("96 Signal - not a stop", "Employee Platform -
+Employees Only") are dropped by name. Only some stations have a parent row. The feed's entrance rows
+come first and OSM's `railway=subway_entrance` nodes fill in the stations it has none for. Two of them
+stand in the roadway in the city's 2025 aerial photographs, and `SEPTA_MISPLACED` corrects them: 69th
+Street's shopping concourse door moves to its sidewalk, and 37th Street's second node goes. SEPTA and PATCO publish no
+transfer between them, so three complexes are joined by hand: 8th-Market, 13th St and Walnut-Locust.
+**14 routes, 421 stations, 62 patterns.**
+
+**Commercial streets.** The first region with them after New York. The city's 2023 land-use codes map to
+New York's classes (11-13 to 1-3, 23 to 4, 21 and 22 to 5), and its sidewalk-cafe and streetery licenses join OSM's outdoor seating.
+A license's point is the middle of its lot, nearer the side street than its own for two in three, so it is
+moved onto the street its address names.
+The city publishes no Open Streets list, and the thresholds are New York's, so far fewer blocks pass:
+81, among them East Passyunk, Center City and South Street from 15th to 18th. South Street east of Broad
+stays blank: its lots read commercial, but most of its cafe licenses have lapsed and OSM maps little seating there.
+Upper Darby and Camden have none.
+
+**Landmarks, districts and art.** The National Register's points (533 in the region) are the only list
+that names what it lists; the city's own register is addresses. The Historical Commission's 45 districts and
+two city art inventories, 426 works, join OSM's.
+
+**Not here:** scaffolding (no feed), old businesses (no register), ferries, open streets, traffic counts, house
+numbers in Upper Darby, Millbourne and East Lansdowne (Delaware County's address server answered 502 throughout).

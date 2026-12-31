@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   CITIES,
+  CROSS_CITY_METERS,
   citiesInSentence,
   citiesInView,
   cityById,
@@ -10,6 +11,7 @@ import {
   metersFromCity,
   nearestCity,
 } from "./cities";
+import { haversineMeters } from "./routing/snap";
 import { SITE_JSON_LD } from "./site";
 
 test("every city offers overlays and a center inside its own bounds", () => {
@@ -22,12 +24,13 @@ test("every city offers overlays and a center inside its own bounds", () => {
 
 test("the cities read as one sentence's list, and the site says it serves each", () => {
   expect(citiesInSentence(CITIES)).toBe(
-    "New York City, the Bay Area and St. Louis",
+    "New York City, the Bay Area, St. Louis and Philadelphia",
   );
   expect(SITE_JSON_LD.areaServed).toEqual([
     { "@type": "City", name: "New York City" },
     { "@type": "Place", name: "San Francisco Bay Area" },
     { "@type": "City", name: "St. Louis" },
+    { "@type": "City", name: "Philadelphia" },
   ]);
 });
 
@@ -69,6 +72,21 @@ test("an unknown or absent city id resolves to nothing rather than a default", (
 });
 
 // The camera hands over the city only when a view names exactly one.
+test("every pair of cities is far enough apart for the camera to cut between them", () => {
+  for (const [index, city] of CITIES.entries()) {
+    for (const other of CITIES.slice(index + 1)) {
+      expect(
+        haversineMeters(
+          city.center.lat,
+          city.center.lng,
+          other.center.lat,
+          other.center.lng,
+        ),
+      ).toBeGreaterThan(CROSS_CITY_METERS);
+    }
+  }
+});
+
 test("a view reports every city it overlaps, however little", () => {
   const { bounds } = DEFAULT_CITY;
   const clipped = {

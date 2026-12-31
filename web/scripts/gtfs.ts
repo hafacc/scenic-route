@@ -80,6 +80,7 @@ export async function fetchGtfsZip(
 export async function fetchGtfsZipFile(
   name: string,
   url: string,
+  archive: string | null = null, // a feed zipped inside the downloaded zip
 ): Promise<Uint8Array> {
   const path = await cachedFile(
     name,
@@ -90,7 +91,15 @@ export async function fetchGtfsZipFile(
     },
     { maxAgeMs: FEED_MAX_AGE_MS },
   );
-  return new Uint8Array(await readFile(path));
+  const zip = new Uint8Array(await readFile(path));
+  if (archive === null) {
+    return zip;
+  }
+  const inner = unzip(zip, (entry) => entry === archive).get(archive);
+  if (inner === undefined) {
+    throw new Error(`${url} holds no ${archive}`);
+  }
+  return inner;
 }
 
 const EOCD_SIGNATURE = 0x06054b50;

@@ -9,6 +9,7 @@ import { type LandContext, loadLandContext } from "./land";
 import type { SourceFile } from "./manifest";
 import { fetchOsmArtwork, type OsmArtwork } from "./overpass";
 import { DATA_DIR } from "./paths";
+import { fetchPhlArt } from "./phl-heritage";
 import { fetchSfArt } from "./sf";
 import type { Coord } from "./socrata";
 import { NYC_OPEN_DATA } from "./socrata";
@@ -75,6 +76,8 @@ export const NYC_ART: ArtSource = nycArt;
 export const SF_ART: ArtSource = (land) => fetchSfArt(land.onLand);
 // The Regional Arts Commission's murals; OSM supplies the rest.
 export const STL_ART: ArtSource = fetchStlMurals;
+// The percent-for-art program and the parks' monuments; OSM supplies the murals.
+export const PHL_ART: ArtSource = fetchPhlArt;
 
 export async function ingestArt(
   cityId: string,
@@ -114,6 +117,7 @@ const ART_BY_CITY: Record<string, ArtSource | null> = {
   nyc: NYC_ART,
   sf: SF_ART,
   stl: STL_ART,
+  phl: PHL_ART,
 };
 
 if (import.meta.main) {

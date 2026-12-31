@@ -11,7 +11,8 @@ const CITY_SITES_SERVICE =
   "https://maps8.stlouis-mo.gov/arcgis/rest/services/PDA/Historic_Landmarks/FeatureServer/3/query";
 const COUNTY_LANDMARKS_SERVICE =
   "https://services2.arcgis.com/w657bnjzrjguNyOy/arcgis/rest/services/County_Landmarks/FeatureServer/0/query";
-const NATIONAL_REGISTER_SERVICE =
+/** The National Register's points, nationwide. */
+export const NATIONAL_REGISTER_SERVICE =
   "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/nrhp_points_v1/FeatureServer/0/query";
 const MURALS_SERVICE =
   "https://maps8.stlouis-mo.gov/arcgis/rest/services/CDA/RAC_Murals/MapServer/14/query";
@@ -54,7 +55,8 @@ interface PointFeature<Properties> {
   properties?: Properties | null;
 }
 
-async function fetchPoints<Properties>(
+/** Read a one-page point layer, failing a truncated read. */
+export async function fetchPoints<Properties>(
   cacheName: string,
   service: string,
   where: string,
@@ -80,7 +82,8 @@ async function fetchPoints<Properties>(
   return features;
 }
 
-function pointOf(
+/** A feature's point under a tidied name, or null without a geometry. */
+export function pointOf(
   feature: PointFeature<unknown>,
   name: string,
 ): NamedPoint | null {
@@ -116,8 +119,8 @@ export function sameSite(left: NamedPoint, right: NamedPoint): boolean {
   return fewer.size > 0 && [...fewer].every((word) => more.has(word));
 }
 
-// A few hundred points, so a direct scan beats a spatial index.
-function withoutDuplicates(
+/** Add the points naming no site already kept, and count them; a few hundred, so by direct scan. */
+export function withoutDuplicates(
   points: readonly NamedPoint[],
   kept: NamedPoint[],
 ): number {

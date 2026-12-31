@@ -33,6 +33,15 @@ export const UTM_15N: Tmerc = {
   falseNorthing: 0.0,
 };
 
+// NAD83 / UTM zone 18N (EPSG:26918), Philadelphia's ground and canopy; the tiler calls it `utm18n`.
+export const UTM_18N: Tmerc = {
+  centralMeridian: -75.0,
+  latOrigin: 0.0,
+  scaleFactor: 0.9996,
+  falseEasting: 500_000.0,
+  falseNorthing: 0.0,
+};
+
 // Must match the tiler's forward projection exactly, since the inverse below undoes it.
 function meridianArc(phi: number, eccentricity2: number): number {
   return (

@@ -551,7 +551,7 @@ pub(crate) mod tests {
     fn a_tile_is_empty_where_no_region_offers_its_overlay() {
         let files = files(Vec::new());
         let overlays = Overlays::new(files.clone(), regions(), Vec::new());
-        // Commercial: New York only, so San Francisco and St. Louis are empty unasked.
+        // Neither San Francisco nor St. Louis offers commercial, so both are empty unasked.
         assert_eq!(
             overlays.tile("commercial".to_owned(), 14, 2617, 6333, false, 1),
             Ok(None)

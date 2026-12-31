@@ -24,9 +24,11 @@ import {
   type RouteTracks,
   routeKey,
   SOUTHBOUND_SIDE,
+  septaStationName,
   TRANSIT_DIR,
   type TransitTopology,
   type UndergroundStation,
+  withoutStops,
 } from "./transit";
 import { bandDepartures, buildTimetable } from "./transit-schedule";
 
@@ -557,6 +559,23 @@ test("the committed MetroLink topology enters only its four tunnel stations from
     "Skinker",
     "University City-Big Bend",
   ]);
+});
+
+test("a SEPTA stop loses its side-of-the-street note, and calls no one can board at are dropped", () => {
+  expect(septaStationName("Spruce St & 40th St - FS")).toBe(
+    "Spruce St & 40th St",
+  );
+  expect(septaStationName("Race Vine Station - BSL")).toBe("Race-Vine");
+  const [{ feed }] = fixtureFeeds();
+  const [gone] = feed.stops.filter((stop) =>
+    feed.stopTimes.some((time) => time.stop_id === stop.stop_id),
+  );
+  const names = new Set([gone.stop_name.trim()]);
+  const kept = withoutStops(feed, names);
+  expect(kept.stopTimes.length).toBeLessThan(feed.stopTimes.length);
+  expect(kept.stops.some((stop) => names.has(stop.stop_name.trim()))).toBe(
+    false,
+  );
 });
 
 // The fixture's feed with one stop renamed, and moved north if asked.

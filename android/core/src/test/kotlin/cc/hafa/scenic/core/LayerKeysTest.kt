@@ -25,7 +25,10 @@ class LayerKeysTest {
     @Test
     fun theSubwayIsNamedPerRegion() {
         val subway = keys.entry("subway")!!
-        assertEquals(listOf("Subway", "Muni & BART", "MetroLink"), listOf("nyc", "sf", "stl").map(subway::label))
+        assertEquals(
+            listOf("Subway", "Muni & BART", "MetroLink", "SEPTA & PATCO"),
+            listOf("nyc", "sf", "stl", "phl").map(subway::label),
+        )
         assertEquals("Tree cover", keys.entry("treecover")!!.label("sf"))
     }
 

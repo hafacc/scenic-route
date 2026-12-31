@@ -125,8 +125,9 @@ const EXISTENCE_CEILINGS: Record<string, ExistenceCeilings> = {
 };
 
 // The elevation overlay keeps a pier past the land if it stands above sea-level water. The
-// Mississippi's surface is ~115 m, so every river cell would pass; St. Louis keeps only its land.
-const SHORE_REACH_METERS: Record<string, number> = { stl: 0 };
+// Mississippi's surface is ~115 m and the Schuylkill stands above its dams, so every river cell
+// there would pass; those regions keep only their land.
+const SHORE_REACH_METERS: Record<string, number> = { stl: 0, phl: 0 };
 
 // The sun grid is computed here because the client inverts the same module.
 async function planCity(city: City): Promise<PlanCity> {

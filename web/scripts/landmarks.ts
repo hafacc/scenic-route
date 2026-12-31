@@ -7,6 +7,7 @@ import { encodePoints, type NamedPoint } from "./geometry";
 import { type LandContext, loadLandContext } from "./land";
 import type { SourceFile } from "./manifest";
 import { DATA_DIR } from "./paths";
+import { fetchPhlLandmarks } from "./phl-heritage";
 import { fetchSfLandmarks } from "./sf";
 import type { Coord } from "./socrata";
 import { NYC_OPEN_DATA } from "./socrata";
@@ -67,6 +68,8 @@ export const SF_LANDMARKS: LandmarkSource = async (land) => {
 };
 // The city's and county's registers, and the National Register for East St. Louis.
 export const STL_LANDMARKS: LandmarkSource = fetchStlLandmarks;
+// The National Register, since the city's own names addresses only.
+export const PHL_LANDMARKS: LandmarkSource = fetchPhlLandmarks;
 
 export async function ingestLandmarks(
   cityId: string,
@@ -98,6 +101,7 @@ const LANDMARKS_BY_CITY: Record<string, LandmarkSource | null> = {
   nyc: NYC_LANDMARKS,
   sf: SF_LANDMARKS,
   stl: STL_LANDMARKS,
+  phl: PHL_LANDMARKS,
 };
 
 if (import.meta.main) {

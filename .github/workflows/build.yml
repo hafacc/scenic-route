@@ -120,6 +120,8 @@ jobs:
             web/.cache/dem-CA_AlamedaCounty_2021_B21-*.bin
             web/.cache/dem-MO_SaintLouis_2017-*.bin
             web/.cache/dem-IL_HicksDome_FluorsparDistrict_2019_D19-*.bin
+            web/.cache/dem-PA_17County_D24-*.bin
+            web/.cache/dem-DE_DelawareValley_HD_2015-*.bin
           key: dem-${{ hashFiles('web/scripts/elevation.ts', 'web/scripts/lidar.ts') }}
           restore-keys: |
             dem-

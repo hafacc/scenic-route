@@ -29,7 +29,7 @@ async function staleInput(fixture: Fixture): Promise<string | null> {
   return null;
 }
 
-for (const cityId of ["nyc", "sf", "stl"]) {
+for (const cityId of ["nyc", "sf", "stl", "phl"]) {
   const read = async (name: string): Promise<Fixture> =>
     JSON.parse(await readFile(join(FIXTURES_DIR, `routes/${name}`), "utf8"));
   const routes = await read(`${cityId}.json`);

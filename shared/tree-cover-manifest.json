@@ -857,6 +857,292 @@
       },
       "trees": 123932,
       "updated": "2026-11-27"
+    },
+    {
+      "attribution": "Philadelphia Parks & Recreation tree inventory (2026)",
+      "bounds": {
+        "east": -74.95699580502726,
+        "north": 40.13885123071334,
+        "south": 39.85746665652586,
+        "west": -75.33011918365284
+      },
+      "field": {
+        "attribution": "path & tree data © OpenStreetMap contributors",
+        "canopy": {
+          "attribution": "Tree canopy © City of Philadelphia and University of Vermont (2018 LiDAR)",
+          "bytes": 14679084,
+          "file": "phl.bin",
+          "format": 2,
+          "heightAttribution": "Canopy heights © Meta and World Resources Institute (CC BY 4.0)",
+          "heightSourceUrl": "https://registry.opendata.aws/dataforgood-fb-forests/",
+          "measuredHeights": 213678,
+          "polygons": 304871,
+          "sha256": "9c15e1dd1b39a7370e695bfe7df346733d1b8d5f4b20a8583ab6358a359e1ec8",
+          "sourceUrl": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/TreeCanopyChange_2008_2018/FeatureServer/0",
+          "squareKm": 80.8,
+          "updated": "2026-12-30",
+          "vertices": 5341614
+        },
+        "clampedTrees": 50,
+        "coverSamples": 1000000,
+        "coverSeed": 42,
+        "crownAllometry": {
+          "a": -0.75195,
+          "b": 2.41418,
+          "form": "loglog",
+          "logBiasCorrection": 0.009885,
+          "source": "McPherson, van Doorn & Peper 2016 (USDA GTR-PSW-253), NoEast London planetree"
+        },
+        "density": {
+          "max": 1,
+          "mean": 0.204,
+          "median": 0.097,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0.008,
+            "p30": 0.028,
+            "p40": 0.057,
+            "p5": 0,
+            "p50": 0.097,
+            "p60": 0.151,
+            "p70": 0.23,
+            "p80": 0.356,
+            "p90": 0.602,
+            "p95": 0.863,
+            "p97": 0.972,
+            "p99": 1
+          }
+        },
+        "fillSigmaMeters": 15,
+        "genus": {
+          "otherCount": 47012,
+          "table": [
+            { "common": "Maple", "count": 26640, "genus": "Acer" },
+            { "common": "London planetree", "count": 16295, "genus": "Platanus" },
+            { "common": "Cherry", "count": 16267, "genus": "Prunus" },
+            { "common": "Oak", "count": 13581, "genus": "Quercus" },
+            { "common": "Pear", "count": 7032, "genus": "Pyrus" },
+            { "common": "Honeylocust", "count": 6328, "genus": "Gleditsia" },
+            { "common": "Linden", "count": 5192, "genus": "Tilia" },
+            { "common": "Zelkova", "count": 4526, "genus": "Zelkova" },
+            { "common": "Lilac", "count": 4058, "genus": "Syringa" },
+            { "common": "Ginkgo", "count": 3710, "genus": "Ginkgo" },
+            { "common": "Elm", "count": 3563, "genus": "Ulmus" }
+          ]
+        },
+        "imputedDbhInches": 10,
+        "imputedTrees": 27,
+        "land": {
+          "bytes": 37935,
+          "count": 4,
+          "file": "phl.bin",
+          "format": 1,
+          "sha256": "6463ba76349af38f78152059d1874ed28407899f873c88041939bfc430742eb0"
+        },
+        "maxDbhInches": 60,
+        "meanCoverOverLand": 0.204,
+        "osmImputedCrowns": 3966,
+        "osmTreeDedup": 4058,
+        "osmTrees": 3992,
+        "pollen": {
+          "bytes": 1802556,
+          "count": 150212,
+          "file": "phl.bin",
+          "format": 1,
+          "sha256": "87a63214bcd9b13935c12ae78ced1dc5d670b2a4e179493b77f60e0009a4dc19",
+          "slots": [
+            {
+              "color": 10,
+              "common": "Elm",
+              "count": 3563,
+              "key": "Ulmus",
+              "mix": 0.013022209521752747,
+              "slot": 0,
+              "typical": [63, 81, 101]
+            },
+            {
+              "color": 0,
+              "common": "Maple",
+              "count": 26640,
+              "key": "Acer",
+              "mix": 0.013040121539273529,
+              "slot": 1,
+              "typical": [63, 88, 118]
+            },
+            {
+              "color": 2,
+              "common": "Birch",
+              "count": 1065,
+              "key": "Betula",
+              "mix": 0.005968404364183843,
+              "slot": 2,
+              "typical": [88, 106, 124]
+            },
+            {
+              "color": 4,
+              "common": "Ash",
+              "count": 2546,
+              "key": "Fraxinus",
+              "mix": 0.008661007622566056,
+              "slot": 3,
+              "typical": [94, 111, 128]
+            },
+            {
+              "color": 7,
+              "common": "Zelkova",
+              "count": 4526,
+              "key": "Zelkova",
+              "mix": 0.016205381553948926,
+              "slot": 4,
+              "typical": [96, 111, 126]
+            },
+            {
+              "color": 1,
+              "common": "Planetree",
+              "count": 16295,
+              "key": "Platanus",
+              "mix": 0.4011308943888473,
+              "slot": 5,
+              "typical": [106, 120, 138]
+            },
+            {
+              "color": 9,
+              "common": "Ginkgo",
+              "count": 3710,
+              "key": "Ginkgo",
+              "mix": 0.01850162485827034,
+              "slot": 6,
+              "typical": [111, 124, 138]
+            },
+            {
+              "color": 3,
+              "common": "Oak",
+              "count": 13581,
+              "key": "Quercus",
+              "mix": 0.12473423811253159,
+              "slot": 7,
+              "typical": [108, 126, 149]
+            },
+            {
+              "color": 5,
+              "common": "Mulberry",
+              "count": 862,
+              "key": "Morus",
+              "mix": 0.07298442013112252,
+              "slot": 8,
+              "typical": [114, 126, 144]
+            },
+            {
+              "color": 6,
+              "common": "Pine",
+              "count": 1949,
+              "key": "Pinus",
+              "mix": 0.014703010055980808,
+              "slot": 9,
+              "typical": [128, 144, 165]
+            },
+            {
+              "color": 8,
+              "common": "Other wind-pollinated",
+              "count": 6817,
+              "key": "other",
+              "mix": 0.02326603227815828,
+              "slot": 10,
+              "typical": [75, 117, 157]
+            }
+          ],
+          "unnamedWeight": 0.5
+        },
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "tightSigmaAcrossMeters": 4,
+        "tightSigmaAlongMeters": 15,
+        "trees": {
+          "bytes": 897214,
+          "count": 154204,
+          "file": "phl.bin",
+          "format": 3,
+          "sha256": "f477c1748ac004bf80c38ed0afa07f2b0fe94ef6f64e9447d5657170eeffa284"
+        },
+        "updated": "2026-12-30"
+      },
+      "id": "phl",
+      "name": "Philadelphia",
+      "paths": {
+        "attribution": "OpenStreetMap contributors",
+        "bytes": 955291,
+        "density": {
+          "max": 1,
+          "mean": 0.441,
+          "median": 0.334,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0.001,
+            "p20": 0.034,
+            "p30": 0.106,
+            "p40": 0.206,
+            "p5": 0,
+            "p50": 0.334,
+            "p60": 0.505,
+            "p70": 0.743,
+            "p80": 0.98,
+            "p90": 1,
+            "p95": 1,
+            "p97": 1,
+            "p99": 1
+          }
+        },
+        "file": "phl.bin",
+        "format": 1,
+        "km": 977.8,
+        "segments": 14372,
+        "sha256": "072429886667e5a789494908e3b233fd286e46ccc1ae7f5ca73be1332503f4dc",
+        "sourceUrl": "https://www.openstreetmap.org/copyright",
+        "updated": "2026-12-30",
+        "vertices": 118081,
+        "ways": 14372
+      },
+      "sourceUrl": "https://opendataphilly.org/datasets/philadelphia-tree-inventory/",
+      "streets": {
+        "alleys": false,
+        "attribution": "City of Philadelphia street centerlines and curbs",
+        "bytes": 2854106,
+        "densifyMeters": 25,
+        "density": {
+          "max": 1,
+          "mean": 0.15,
+          "median": 0.049,
+          "min": 0,
+          "percentiles": {
+            "p1": 0,
+            "p10": 0,
+            "p20": 0,
+            "p30": 0.006,
+            "p40": 0.022,
+            "p5": 0,
+            "p50": 0.049,
+            "p60": 0.092,
+            "p70": 0.157,
+            "p80": 0.262,
+            "p90": 0.457,
+            "p95": 0.662,
+            "p97": 0.807,
+            "p99": 1
+          }
+        },
+        "file": "phl.bin",
+        "format": 6,
+        "segments": 45626,
+        "sha256": "fbb38c5aef3c621dced8df1c3575390e5048e5ba6362c8396ebf676a52bb26a5",
+        "sidewalkInsetMeters": 2,
+        "sourceUrl": "https://opendataphilly.org/datasets/street-centerlines/",
+        "updated": "2026-12-30",
+        "vertices": 290598
+      },
+      "trees": 150212,
+      "updated": "2026-12-30"
     }
   ],
   "version": 5

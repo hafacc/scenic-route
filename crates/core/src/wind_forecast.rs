@@ -43,7 +43,7 @@ const fn point(id: &'static str, city: &'static str, lat: f64, lng: f64) -> Wind
 }
 
 /// The forecast points, spread over each region where shore, river and hills turn the wind.
-pub const WIND_POINTS: [WindPoint; 15] = [
+pub const WIND_POINTS: [WindPoint; 20] = [
     point("nyc-manhattan", "nyc", 40.7306, -73.9866),
     point("nyc-bronx", "nyc", 40.85, -73.89),
     point("nyc-queens", "nyc", 40.73, -73.82),
@@ -59,6 +59,11 @@ pub const WIND_POINTS: [WindPoint; 15] = [
     point("sf-oakland", "sf", 37.8044, -122.2712),
     point("sf-berkeley", "sf", 37.87, -122.27),
     point("sf-san-leandro", "sf", 37.72, -122.16),
+    point("phl-center", "phl", 39.9526, -75.1652),
+    point("phl-west", "phl", 39.96, -75.22),
+    point("phl-northwest", "phl", 40.06, -75.21),
+    point("phl-northeast", "phl", 40.06, -75.04),
+    point("phl-south", "phl", 39.91, -75.15),
 ];
 
 /// The forecast point nearest a place, by distance on the ground.
