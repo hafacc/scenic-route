@@ -215,6 +215,12 @@ test("a name the query opens leads one that only contains it, other things equal
   expect(names(barry, "barry gi")[0]).toBe("Ray Barry Gift");
 });
 
+test("a name asked for without its The is asked for whole", () => {
+  const index = build([place("Bronx Zoo Gate"), place("The Bronx Zoo")]);
+  expect(names(index, "bronx zoo")[0]).toBe("The Bronx Zoo");
+  expect(names(index, "the bronx zoo")[0]).toBe("The Bronx Zoo");
+});
+
 test("a name the query opens does not bury one far nearer or far better known", () => {
   const steakhouse = place("Peter Luger Steak House", {
     lat: HERE.lat + 0.01,

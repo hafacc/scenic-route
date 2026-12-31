@@ -45,6 +45,7 @@ import {
 import { writeVarint, zigzag } from "./geometry";
 import { fetchNycBoroughs, loadLandContext } from "./land";
 import { buildLandTest } from "./land-filter";
+import { namedStation, namesakes, nameWords, tenants } from "./namesakes";
 import { DATA_DIR } from "./paths";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -207,6 +208,9 @@ const PROMINENCE_RULES: readonly { prominence: number; slug: RegExp }[] = [
       "transfer",
     ),
   },
+  // A museum's shop and its garage answer to the museum's name, and are not what was asked for.
+  { prominence: 100, slug: slugs("gift_shop") },
+  { prominence: 40, slug: slugs("parking", "parking_garage", "parking_lot") },
   {
     prominence: 120,
     slug: slugWords(
@@ -248,6 +252,8 @@ const DEFAULT_PROMINENCE = 80;
 const STREET_PROMINENCE = 170;
 
 const STATION_PROMINENCE = 240;
+// Under the region's own stations, which many of these repeat.
+const NAMED_STATION_PROMINENCE = 220;
 // Corner-named stops ("Judah St & 40th Ave", most Muni stops) are a curb, not a destination.
 const STOP_PROMINENCE = 150;
 const CORNER_NAME = /&/;
@@ -265,9 +271,17 @@ const SAME_AREA_METERS = 1000;
 const MIN_AREA_NAME_WORDS = 2;
 // The repeats still name the ground they sit on, a tier down, so the surest leads a search.
 const REPEATED_AREA_DROP = 40;
+// A listing that only carries a place's name; still findable, from beside it or by a longer name.
+const NAMESAKE_PROMINENCE = 0;
+// A museum's store in another building, such as the Met's at Macy's.
+const BRANCH_PROMINENCE = 60;
+// A plaza or a coach stop named for the station it is at.
+const TENANT_PROMINENCE = 120;
 
 // Same name within this is one place across sources; an NYC block is about 80 m.
 const SAME_PLACE_METERS = 150;
+// From the middle of a landmark's lot to its door; the Metropolitan Museum's is 380 m.
+const LANDMARK_LOT_METERS = 500;
 const LOGGED_DUPLICATES = 25;
 
 // Overture takes addresses from business listings, so a park with a house number is a shop.
@@ -588,6 +602,13 @@ interface StreetDoc {
   placeIndex: number;
 }
 
+// Every way "Saint Louis Zoo" is typed, for a name several listings spell differently.
+function everySpelling(tokens: readonly string[]): string[] {
+  return tokens.some((token) => token === "saint" || token === "st")
+    ? [...new Set([...tokens, "saint", "st"])]
+    : [...tokens];
+}
+
 // "5 AV" is stored, "5th Avenue" shown, and neither contains "fifth", so all spellings are indexed.
 export function streetTokens(source: string, pretty: string): string[] {
   const tokens = new Set([...tokenize(source), ...tokenize(pretty)]);
@@ -753,6 +774,7 @@ export interface Summary {
   untokenized: number;
   longNames: number; // more words than the four-bit token count can hold
   repeatedAreas: number; // open spaces filed again nearby, a tier down
+  namesakes: number; // listings that only carry a place's name, at the bottom of the scale
 }
 
 export interface PlaceArea {
@@ -1244,6 +1266,7 @@ export function buildDocs(
     untokenized: 0,
     longNames: 0,
     repeatedAreas: 0,
+    namesakes: 0,
   };
   const boroughs = areas.length === 0 ? null : new AreaBoroughs(addresses);
   const boroughOf = (at: { lat: number; lng: number }): number => {
@@ -1291,7 +1314,9 @@ export function buildDocs(
       tokens,
       lat: row.lat,
       lng: row.lng,
-      prominence: prominenceOf(row.category, row.houseNumber !== null),
+      prominence: namedStation(row.name, row.category)
+        ? NAMED_STATION_PROMINENCE
+        : prominenceOf(row.category, row.houseNumber !== null),
       category: row.category,
       placeIndex,
       streetIndex: street ?? -1,
@@ -1300,11 +1325,6 @@ export function buildDocs(
     overture.push({ doc, confidence: row.confidence });
     candidates.push({ source: "overture", priority: OVERTURE_PRIORITY, doc });
   }
-  for (const { doc } of repeatedAreas(overture)) {
-    doc.prominence -= REPEATED_AREA_DROP;
-    summary.repeatedAreas += 1;
-  }
-
   for (const set of sets) {
     for (const point of set.points) {
       const tokens = [...new Set(tokenize(point.name))];
@@ -1371,6 +1391,67 @@ export function buildDocs(
     });
   }
 
+  const listings = overture.map(({ doc, confidence }) => ({
+    name: doc.name,
+    lat: doc.lat,
+    lng: doc.lng,
+    category: doc.category,
+    prominence: prominenceOf(doc.category, false),
+    addressed: doc.number !== null,
+    confidence,
+  }));
+  for (const index of tenants(listings)) {
+    overture[index].doc.prominence = TENANT_PROMINENCE;
+  }
+  const { real, carriers, branches } = namesakes(
+    listings,
+    candidates
+      .filter(({ source }) => source !== "addresses")
+      .map(({ doc }) => doc),
+  );
+  for (const index of branches) {
+    overture[index].doc.prominence = BRANCH_PROMINENCE;
+  }
+  for (const index of real) {
+    // A garden's own gate has a house number too.
+    const { doc } = overture[index];
+    doc.prominence = Math.max(doc.prominence, listings[index].prominence);
+    doc.tokens = everySpelling(doc.tokens);
+  }
+  for (const { doc } of repeatedAreas(
+    overture.filter((_, index) => !carriers.has(index)),
+  )) {
+    doc.prominence -= REPEATED_AREA_DROP;
+    summary.repeatedAreas += 1;
+  }
+  for (const index of carriers) {
+    overture[index].doc.prominence = NAMESAKE_PROMINENCE;
+    summary.namesakes += 1;
+  }
+
+  // A landmark is filed at the middle of its tax lot, which for a museum in a park is the park's.
+  const doors = new Map<string, SearchDoc[]>();
+  for (const index of real) {
+    const { doc } = overture[index];
+    if (doc.number !== null) {
+      const key = tokenKey(nameWords(doc.name));
+      doors.set(key, [...(doors.get(key) ?? []), doc]);
+    }
+  }
+  for (const { doc } of candidates) {
+    const door =
+      doc.kind === "landmark"
+        ? doors
+            .get(tokenKey(nameWords(doc.name)))
+            ?.find((other) => metersApart(doc, other) <= LANDMARK_LOT_METERS)
+        : undefined;
+    if (door !== undefined) {
+      doc.lat = door.lat;
+      doc.lng = door.lng;
+      inherit(doc, door);
+    }
+  }
+
   const { docs, dropped } = dedupe(candidates);
   summary.duplicates = dropped.length;
   return { docs, summary, dropped };
@@ -1418,7 +1499,8 @@ export async function updateSearchIndex(): Promise<void> {
         `${summary.homeless} with no place at all, ` +
         `${summary.untokenized} names with no searchable word, ` +
         `${summary.longNames} names past ${MAX_NAME_TOKENS} words, ` +
-        `${summary.repeatedAreas} open spaces filed again nearby`,
+        `${summary.repeatedAreas} open spaces filed again nearby, ` +
+        `${summary.namesakes} only carrying another place's name`,
     );
     console.error(
       `search-index: ${cityId}: ${megabytes(encoded.bytes.length)} MB raw ` +

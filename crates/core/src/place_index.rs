@@ -250,15 +250,18 @@ fn named_whole_area(
 }
 
 // Streets also read spelled out, as indexed, so "fifth avenue" names all of 5th Ave but not 55th Ave.
-fn spellings_of(kind: PlaceKind, name: &str) -> Vec<Vec<String>> {
+// A place asked for in full but for its "The", which few type: "Bronx Zoo" is The Bronx Zoo.
+fn spellings_of(kind: PlaceKind, name: &str, query_words: usize) -> Vec<Vec<String>> {
     let words = tokenize(name);
-    let spelled = if kind == PlaceKind::Street {
+    let second = if kind == PlaceKind::Street {
         spelled_ordinals(&words)
+    } else if words.len() == query_words + 1 && words[0] == "the" {
+        Some(words[1..].to_vec())
     } else {
         None
     };
-    match spelled {
-        Some(spelled) => vec![words, spelled],
+    match second {
+        Some(second) => vec![words, second],
         None => vec![words],
     }
 }
@@ -872,7 +875,7 @@ impl SearchIndex {
                 let name = self.doc_name(doc);
                 let kind = self.kinds[doc];
                 let mut best = (0.0, 0.0);
-                for name_words in spellings_of(kind, &name) {
+                for name_words in spellings_of(kind, &name, tokens.len()) {
                     let answered = named as i64 - doubled_words(&query_words, &name_words) as i64;
                     let leads = name_words
                         .first()

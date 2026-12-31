@@ -3315,14 +3315,23 @@ the DISPLAY name's word count — or the coverage term would dock a street for b
 `prominence` is baked so that tuning the ranking is a rebuild rather than a redesign: transit 240,
 parks and plazas 235, museums and attractions 220, theaters and playgrounds 195, designated landmarks
 210, legacy businesses 180, streets and civic buildings 170, public art, neighborhoods and curbside
-transit stops 150, food and retail 120, generic services 80, and the `professional_service` /
-contractor / LLC tier 40. A place's tier is matched off its Overture slug; a curated point takes its set's. Two rules
+transit stops 150, food and retail 120, gift shops 100, generic services 80, and the
+`professional_service` / contractor / LLC / parking tier 40. A place's tier is matched off its Overture slug; a curated point takes its set's. Two rules
 read more than the slug: an open space carrying a **house number** is a storefront named after the
 park rather than the park, and drops to 80; and a station named after the corner it stands on —
 "Judah St & 40th Ave", 182 of San Francisco's 217 Muni stops as the index was last built — is a curb
 with a sign on it and takes
-the stop tier. The tiers are judgment, not measurement; the golden-query file that settles them is
-not written yet.
+the stop tier. The tiers are judgment, not measurement; `src/search/golden.test.ts` settles them.
+
+**The real place against its namesakes.** Overture files the Metropolitan Museum of Art at seven
+pins, one of them in Queens, and its confidence does not tell them apart. The neighbors do: the real
+museum has shops, entrances and departments within 300 m that say its name. `scripts/namesakes.ts`
+compares the listings that share a name, and a copy that nothing around it names drops to 0 when
+another copy has such neighbors. So does a listing far from the known place its name opens with, and
+a railroad's station that is unsure and alone or named only "Amtrak". A museum's shop in another
+building drops to 60, and a coach stop "at 30th Street Station" to 120. All stay findable. When a
+landmark record and an addressed listing of one place are within 500 m, the record takes the
+listing's pin, since the city files it at the middle of its tax lot.
 
 One thing at query time overrides a tier. A **street or a neighborhood whose whole name was typed
 and nothing else** is scored at the top of the scale and on the flatter distance curve a house number

@@ -76,6 +76,10 @@ const GOLDEN_QUERIES: Readonly<Record<string, readonly string[]>> = {
     "peter lugar",
     "fifth avenue",
     "fifth ave",
+    "Metropolitan Museum of Art",
+    "Museum of Modern Art",
+    "New York Botanical Garden",
+    "Bronx Zoo",
   ],
   sf: ["Ferry Building", "992 Valencia St", "tartine bakery", "tartine bakry"],
   stl: [
@@ -85,6 +89,8 @@ const GOLDEN_QUERIES: Readonly<Record<string, readonly string[]>> = {
     "Forest Park DeBaliviere",
     "4651 Maryland Ave",
     "7700 Forsyth Blvd",
+    "Amtrak",
+    "St. Louis Zoo",
   ],
   phl: [
     "1234 Market St",
@@ -95,6 +101,12 @@ const GOLDEN_QUERIES: Readonly<Record<string, readonly string[]>> = {
     "Rittenhouse Square",
     "1100 S 9th St",
     "reading terminl market",
+    "Liberty Bell",
+    "University of Pennsylvania",
+    "Philadelphia Museum of Art",
+    "Franklin Institute",
+    "Lincoln Financial Field",
+    "Adventure Aquarium",
   ],
 };
 
