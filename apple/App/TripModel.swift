@@ -20,40 +20,111 @@ enum TripField: Hashable {
   }
 }
 
+/// The sheet's spacing in its own points; a sheet short of full height is drawn at 0.96 of them.
+enum SheetMetrics {
+  /// From the last thing in the sheet to its bottom edge: 26 points on screen, 34 above the
+  /// screen's own.
+  static let bottomGap: CGFloat = 27
+  /// ``bottomGap`` at full height, where the sheet's edge is the screen's.
+  static let fullGap: CGFloat = 34
+  /// What a list leaves under its last row by itself.
+  static let listFoot: CGFloat = 12
+  /// From the sheet's top edge to the lens row.
+  static let top: CGFloat = 20
+  /// Between the sheet's rows.
+  static let spacing: CGFloat = 12
+  /// The shortest detent the system draws as the normal floating sheet; under it the sheet
+  /// narrows and curves tighter.
+  static let shortestDetent: CGFloat = 101
+
+  /// The room for the home indicator, which the system adds under every detent; 0 on a phone
+  /// with a home button. Never read it in a view's body: asking the window for it there, while the
+  /// app launches, stops the view from updating.
+  @MainActor static var homeInset: CGFloat {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.compactMap(\.keyWindow).first ?? scenes.flatMap(\.windows).first
+    return window?.safeAreaInsets.bottom ?? 34
+  }
+
+  /// The least height of a field, the pick hint and the minimized directions at `textSize`: 44
+  /// points until the minimized row's two lines need more.
+  static func row(at textSize: DynamicTypeSize) -> CGFloat {
+    textSize.isAccessibilitySize ? 52 : 44
+  }
+
+  /// The detent that ends ``bottomGap`` under content whose foot is `bottom` points down the sheet.
+  @MainActor static func detent(endingAt bottom: CGFloat) -> CGFloat {
+    max(shortestDetent, (bottom + bottomGap - homeInset).rounded(.up))
+  }
+
+  /// The detent of the lens row over one ``row(at:)``.
+  @MainActor static func peek(at textSize: DynamicTypeSize) -> CGFloat {
+    detent(endingAt: peekBottom(at: textSize))
+  }
+
+  /// The detent of the lens row, the field and "Get directions".
+  @MainActor static func found(at textSize: DynamicTypeSize) -> CGFloat {
+    // The system's button pads its label by 7 points above and below.
+    let label = UIFont.preferredFont(
+      forTextStyle: .body, compatibleWith: traits(min(textSize, .accessibility1))
+    ).lineHeight
+    return detent(endingAt: peekBottom(at: textSize) + spacing + max(32, label) + 14)
+  }
+
+  /// The detent of the lens row, both fields and "Finding routes…" with its spinner.
+  @MainActor static func finding(at textSize: DynamicTypeSize) -> CGFloat {
+    let line = UIFontMetrics(forTextStyle: .body).scaledValue(
+      for: 17, compatibleWith: traits(textSize))
+    return detent(
+      endingAt: peekBottom(at: textSize) + 8 + row(at: textSize) + spacing + 30 + line)
+  }
+
+  private static func peekBottom(at textSize: DynamicTypeSize) -> CGFloat {
+    let lenses = UIFontMetrics(forTextStyle: .body).scaledValue(
+      for: 32, compatibleWith: traits(min(textSize, .xxxLarge)))
+    return top + lenses + spacing + row(at: textSize)
+  }
+
+  private static func traits(_ textSize: DynamicTypeSize) -> UITraitCollection {
+    UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
+  }
+}
+
 /// The sheet's heights (design 2.0).
 enum SheetDetent {
   /// The lens row and one 44 point row.
   static let peek = PresentationDetent.custom(PeekDetent.self)
   /// The lens row, the field and "Get directions".
   static let found = PresentationDetent.custom(FoundDetent.self)
-  /// A chosen card's directions, and the cards until they are measured.
+  /// A trip's fields and "Finding routes…", which it opens at.
+  static let finding = PresentationDetent.custom(FindingDetent.self)
+  /// A chosen card's directions.
   static let half = PresentationDetent.fraction(0.5)
   /// A field being typed in.
   static let full = PresentationDetent.large
-  /// The peek's height at the standard text size, its rows' own. Under about 100 points the
-  /// system narrows the sheet and drops the home indicator's room.
-  static let peekHeight: CGFloat = 108
-  /// The found height at the standard text size.
-  static let foundHeight: CGFloat = 166
 }
 
 /// The lens row and a field, with the home indicator's room under them.
 private struct PeekDetent: CustomPresentationDetent {
   static func height(in context: Context) -> CGFloat? {
-    SheetDetent.peekHeight + growth(at: context.dynamicTypeSize)
+    let textSize = context.dynamicTypeSize
+    return MainActor.assumeIsolated { SheetMetrics.peek(at: textSize) }
   }
+}
 
-  // How much taller the field stands at larger text; its rows stop growing at the first
-  // accessibility size.
-  static func growth(at textSize: DynamicTypeSize) -> CGFloat {
-    textSize <= .large ? 0 : 10
+/// The lens row, both fields and "Finding routes…", with the home indicator's room under them.
+private struct FindingDetent: CustomPresentationDetent {
+  static func height(in context: Context) -> CGFloat? {
+    let textSize = context.dynamicTypeSize
+    return MainActor.assumeIsolated { SheetMetrics.finding(at: textSize) }
   }
 }
 
 /// The lens row, a field and "Get directions", with the home indicator's room under them.
 private struct FoundDetent: CustomPresentationDetent {
   static func height(in context: Context) -> CGFloat? {
-    SheetDetent.foundHeight + PeekDetent.growth(at: context.dynamicTypeSize)
+    let textSize = context.dynamicTypeSize
+    return MainActor.assumeIsolated { SheetMetrics.found(at: textSize) }
   }
 }
 
@@ -133,7 +204,7 @@ final class TripModel {
   /// The sheet's height.
   var detent = SheetDetent.peek
   /// The sheet's measured height in points, capped at half the screen, for the attribution.
-  private(set) var sheetHeight: CGFloat = SheetDetent.peekHeight
+  private(set) var sheetHeight: CGFloat = SheetMetrics.shortestDetent
   /// The tallest the sheet grows, half the screen, which a route is framed above.
   @ObservationIgnored private(set) var sheetCap: CGFloat = 437
   /// The routing sheet's height that ends at its last row, every card shown, as the web's card
@@ -142,7 +213,11 @@ final class TripModel {
   /// The plans: the one on screen and the one being asked for.
   private(set) var plan = PlanState<Trip>()
   /// The landed plan's cards, best first.
-  private(set) var cards: [RouteCard] = []
+  private(set) var cards: [RouteCard] = [] {
+    didSet { cardsVersion += 1 }
+  }
+  /// Which set of cards ``cards`` is, counted from the first.
+  private(set) var cardsVersion = 0
   /// The chosen card's index; nil while every card is offered.
   private(set) var chosen: Int?
   /// How many pins taps on the map have dropped, bumped for the sheet's tap back.
@@ -169,8 +244,6 @@ final class TripModel {
   @ObservationIgnored private let location: LocationFeed
   @ObservationIgnored private let debouncer = Debouncer()
   @ObservationIgnored private let settle = Debouncer(delay: .milliseconds(250))
-  @ObservationIgnored private var sheetFrame: CGFloat = 0
-  @ObservationIgnored private var calibrated = false
   @ObservationIgnored private var cardsBottom: CGFloat = 0
   @ObservationIgnored private var routingBottom: CGFloat = 0
   @ObservationIgnored private var linkedCity: Bool
@@ -179,6 +252,10 @@ final class TripModel {
   @ObservationIgnored private var lastTileZoom: Double?
   @ObservationIgnored private var detentBeforeTyping: PresentationDetent?
   @ObservationIgnored private var sheetKey = ""
+  // The heights of the states just left.
+  private var lingering: Set<PresentationDetent> = []
+  @ObservationIgnored private var offered: Set<PresentationDetent> = [SheetDetent.peek]
+  @ObservationIgnored private var lingerTask: Task<Void, Never>?
   @ObservationIgnored private var indexTask: Task<Void, Never>?
   @ObservationIgnored private var received: [String: (UInt64, UInt64?)] = [:]
   @ObservationIgnored private var queries: [TripField: Int] = [:]
@@ -230,7 +307,8 @@ final class TripModel {
     if let (center, tileZoom) = at {
       let pinOnly = landing?.camera != nil && landing?.ownCamera == false
       camera = CameraMove(
-        center: center, tileZoom: tileZoom, bottomInset: pinOnly ? SheetDetent.foundHeight : 0)
+        center: center, tileZoom: tileZoom,
+        bottomInset: pinOnly ? SheetMetrics.found(at: .large) : 0)
     } else {
       camera = CameraMove(center: region.centerPoint, tileZoom: regions.cityZoom)
     }
@@ -271,7 +349,7 @@ final class TripModel {
     if let (center, tileZoom) = landing.camera {
       camera = CameraMove(
         center: center, tileZoom: tileZoom,
-        bottomInset: landing.ownCamera ? 0 : SheetDetent.foundHeight)
+        bottomInset: landing.ownCamera ? 0 : SheetMetrics.found(at: .large))
     }
     if landing.placesView { following = false }
     changed()
@@ -333,8 +411,25 @@ final class TripModel {
     sharedLookups += 1
   }
 
-  /// The heights the sheet offers now.
-  var detents: Set<PresentationDetent> { Set(detentSteps) }
+  /// The heights the sheet takes now: those it offers and those it is leaving.
+  var detents: Set<PresentationDetent> { Set(detentSteps).union(lingering) }
+
+  // Keeps the heights just left on offer while the sheet moves off them. Taken away with the
+  // sheet still at one, the system drops it to its lowest before it grows.
+  private func linger() {
+    let steps = Set(detentSteps)
+    guard steps != offered else { return }
+    lingering.formUnion(offered)
+    offered = steps
+    lingerTask?.cancel()
+    lingerTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(700))
+      guard !Task.isCancelled, let self else { return }
+      // A drag can have ended at one of them.
+      if !detentSteps.contains(detent) { detent = enteringDetent }
+      lingering = []
+    }
+  }
 
   /// The heights the sheet offers now, lowest first.
   var detentSteps: [PresentationDetent] {
@@ -379,29 +474,22 @@ final class TripModel {
     }
   }
 
-  // Tall enough for every row and card once measured; half the screen until then.
+  // Tall enough for every row and card once measured; for "Finding routes…" until then.
   private var routingDetent: PresentationDetent {
-    routingFit.map { PresentationDetent.height($0) } ?? SheetDetent.half
+    routingFit.map { PresentationDetent.height($0) } ?? SheetDetent.finding
   }
 
-  /// The sheet was laid out `height` points tall, its detent `outer` points with its safe areas,
-  /// on a screen `screen` points tall.
-  func sheetMeasured(height: CGFloat, outer: CGFloat, screen: CGFloat) {
+  /// The sheet was laid out `height` points tall over the home indicator, on a screen `screen`
+  /// points tall.
+  func sheetMeasured(height: CGFloat, screen: CGFloat) {
     sheetCap = screen / 2
     sheetHeight = min(height, max(sheetCap, routingFit ?? 0))
-    // What lies outside the content is the safe areas' estimate until the sheet stands at a
-    // height detent over cards, whose list gives way so the content is exactly the sheet's.
-    if let fit = routingFit, detent == routingDetent, !cards.isEmpty {
-      sheetFrame = fit - height
-      calibrated = true
-    } else if !calibrated {
-      sheetFrame = outer - height
-    }
-    fitCards()
   }
 
-  /// The cards' list starts `top` points down the sheet's content and its cards take `content`.
+  /// The cards' list starts `top` points down the sheet and its cards take `content`, with the
+  /// gap under the last.
   func cardsMeasured(top: CGFloat, content: CGFloat) {
+    guard content > 0 else { return }
     cardsBottom = top + content
     fitCards()
   }
@@ -413,17 +501,22 @@ final class TripModel {
     fitCards()
   }
 
-  // The sheet's height that ends at the last row, taken once the sheet has settled.
+  // The sheet's height that ends under the last row, taken once the sheet has settled. While
+  // routes load it only grows, so it never dips between two of them.
   private func fitCards() {
     settle.schedule { [weak self] in
       guard let self, endpoints.routing, chosen == nil, focused == nil, armed == nil,
         detent == routingDetent
       else { return }
-      let bottom = cards.isEmpty ? routingBottom : cardsBottom
-      let fit = (bottom + sheetFrame).rounded(.up)
-      guard fit > SheetDetent.peekHeight, abs(fit - (routingFit ?? 0)) >= 1 else { return }
+      let bottom = cards.isEmpty ? routingBottom : cardsBottom - SheetMetrics.bottomGap
+      let fit = SheetMetrics.detent(endingAt: bottom)
+      let loading = plan.pending != nil || findingRoutes
+      if let routingFit {
+        guard loading ? fit - routingFit >= 1 : abs(fit - routingFit) >= 1 else { return }
+      }
       routingFit = fit
       detent = routingDetent
+      linger()
     }
   }
 
@@ -431,17 +524,19 @@ final class TripModel {
   private func syncDetent() {
     let key =
       "\(focused.map { "\($0)" } ?? "-") \(armed.map { "\($0)" } ?? "-") \(endpoints.routing) \(endpoints.pin != nil) \(chosen != nil)"
+    if !endpoints.routing { routingFit = nil }
     if key != sheetKey {
       sheetKey = key
-      if focused == nil, let before = detentBeforeTyping, detents.contains(before) {
+      if focused == nil, let before = detentBeforeTyping, detentSteps.contains(before) {
         detent = before
       } else {
         detent = enteringDetent
       }
       if focused == nil { detentBeforeTyping = nil }
-    } else if !detents.contains(detent) {
+    } else if !detentSteps.contains(detent) {
       detent = enteringDetent
     }
+    linger()
   }
 
   /// A lens or switch changed: a routing sheet at its peek comes back up.
@@ -571,7 +666,7 @@ final class TripModel {
       // Only ever zoomed in to: someone looking at one block isn't pulled back out.
       let zoom = max(lastTileZoom ?? 0, Self.locatedZoom)
       camera = CameraMove(
-        center: point, tileZoom: zoom, duration: 0.5, bottomInset: SheetDetent.foundHeight)
+        center: point, tileZoom: zoom, duration: 0.5, bottomInset: SheetMetrics.found(at: .large))
       following = false
     }
     changed()
@@ -893,6 +988,7 @@ final class TripModel {
     syncDetent()
     if TripEndpoints.moved(from: lastEnds, to: endpoints) {
       chosen = nil
+      syncDetent()
       lensChanged()
     }
     if endpoints.dest == nil { framedDest = nil }
@@ -959,6 +1055,7 @@ final class TripModel {
       guard let next else { return }
       if next.unchooses(after: lastAsk), chosen != nil {
         chosen = nil
+        syncDetent()
         loadChosen()
       }
       let recapture = next.recaptures(after: lastAsk)
@@ -981,6 +1078,7 @@ final class TripModel {
     cards = []
     planError = nil
     streets = nil
+    fitCards()
     loadChosen()
     redraw()
   }
@@ -1088,6 +1186,7 @@ final class TripModel {
       if let text = TripText.planError(error, in: region) { planError = text }
     }
     streets = nil
+    fitCards()
     redraw()
   }
 

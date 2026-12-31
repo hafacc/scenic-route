@@ -14,31 +14,40 @@ struct TripSheet: View {
   let lenses: Lenses
 
   @FocusState private var focus: TripField?
+  @Environment(\.dynamicTypeSize) private var textSize
+  @State private var keyboardUp = false
 
   /// The sheet content's coordinate space, which the cards' list is measured in.
   static let space = "tripSheet"
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: SheetMetrics.spacing) {
       lensBar.trailing(crowded: trip.endpoints.routing) {
         if trip.endpoints.routing { TripControls(trip: trip) }
       }
-      if let armed = trip.armed {
-        Text(TripText.pickHint(armed.end))
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, minHeight: 44)
-      } else if trip.endpoints.routing, let card = trip.chosenCard, let index = trip.chosen {
-        if trip.detent == SheetDetent.peek {
-          PeekRow(trip: trip, card: card, tint: tint)
+      Group {
+        if let armed = trip.armed {
+          Text(TripText.pickHint(armed.end))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            // One row, as the sheet's height leaves it.
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(maxWidth: .infinity, minHeight: SheetMetrics.row(at: textSize))
+        } else if trip.endpoints.routing, let card = trip.chosenCard, let index = trip.chosen {
+          if trip.detent == SheetDetent.peek {
+            PeekRow(trip: trip, card: card, tint: tint)
+          } else {
+            ChosenCard(trip: trip, card: card, index: index, tint: tint, lenses: lenses)
+          }
+        } else if trip.endpoints.routing {
+          routing
         } else {
-          ChosenCard(trip: trip, card: card, index: index, tint: tint, lenses: lenses)
+          idle
         }
-      } else if trip.endpoints.routing {
-        routing
-      } else {
-        idle
       }
+      .transition(.opacity)
       if let field = trip.focused {
         results(field)
       } else {
@@ -46,10 +55,18 @@ struct TripSheet: View {
       }
     }
     .padding(.horizontal, 16)
-    .padding(.top, trip.detent == SheetDetent.peek ? 14 : 20)
+    .padding(.top, SheetMetrics.top)
     .coordinateSpace(.named(Self.space))
     // Rows too tall for the sheet, as a trip's at its peek, go under its foot, never its top.
     .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+    // Down to the sheet's own edge; the keyboard still lifts it.
+    .ignoresSafeArea(.container, edges: .bottom)
+    .animation(.easeInOut(duration: 0.25), value: phase)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.safeAreaInsets.bottom
+    } action: { inset in
+      keyboardUp = inset > SheetMetrics.homeInset + 1
+    }
     // Under the chips, which take the taps where the two meet.
     .background(alignment: .top) { SheetHandle(trip: trip) }
     .tint(tint)
@@ -63,6 +80,15 @@ struct TripSheet: View {
     .sensoryFeedback(.selection, trigger: trip.chosen) { _, chosen in chosen != nil }
     .sensoryFeedback(.impact(weight: .light), trigger: trip.pinTaps)
     .sensoryFeedback(.error, trigger: trip.error) { _, error in error != nil }
+  }
+
+  private var phase: SheetPhase {
+    let chosen = trip.walking
+    return SheetPhase(
+      armed: trip.armed, routing: trip.endpoints.routing, pin: trip.endpoints.pin != nil,
+      chosen: chosen, minimized: chosen && trip.detent == SheetDetent.peek, focused: trip.focused,
+      finding: trip.findingRoutes, waiting: trip.waitsForStart, error: trip.error,
+      cards: trip.cardsVersion)
   }
 
   private var idle: some View {
@@ -83,6 +109,7 @@ struct TripSheet: View {
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
       }
     }
   }
@@ -137,7 +164,7 @@ struct TripSheet: View {
             SubwayWarning(trip: trip)
           }
           if !trip.cards.isEmpty {
-            CardList(trip: trip, lenses: lenses)
+            CardList(trip: trip, lenses: lenses).id(trip.cardsVersion).transition(.opacity)
           }
         }
       }
@@ -184,7 +211,7 @@ struct TripSheet: View {
       .buttonStyle(.borderless)
       .padding(.leading, 16)
       .padding(.trailing, 6)
-      .frame(minHeight: 44)
+      .frame(minHeight: SheetMetrics.row(at: textSize))
       .background(.fill.tertiary, in: .capsule)
       .dynamicTypeSize(...DynamicTypeSize.accessibility1)
       if trip.focused == field {
@@ -241,8 +268,25 @@ struct TripSheet: View {
     }
     .listStyle(.plain)
     .scrollContentBackground(.hidden)
+    .contentMargins(
+      .bottom, keyboardUp ? 0 : SheetMetrics.fullGap - SheetMetrics.listFoot, for: .scrollContent
+    )
     .foregroundStyle(.primary)
   }
+}
+
+/// What the sheet shows, any change of which fades.
+private struct SheetPhase: Equatable {
+  let armed: TripField?
+  let routing: Bool
+  let pin: Bool
+  let chosen: Bool
+  let minimized: Bool
+  let focused: TripField?
+  let finding: Bool
+  let waiting: Bool
+  let error: String?
+  let cards: Int
 }
 
 /// A search row: the web's glyph, then its line, on two when the address needs it.
@@ -408,8 +452,11 @@ private struct CardList: View {
     }
     .listStyle(.plain)
     .scrollContentBackground(.hidden)
+    .contentMargins(
+      .bottom, SheetMetrics.bottomGap - SheetMetrics.listFoot, for: .scrollContent
+    )
     .onScrollGeometryChange(for: CGFloat.self) { geometry in
-      geometry.contentSize.height + geometry.contentInsets.top
+      geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
     } action: { _, content in
       listContent = content
       trip.cardsMeasured(top: listTop, content: content)
@@ -744,6 +791,7 @@ private struct ManeuverList: View {
       }
       .listStyle(.plain)
       .scrollContentBackground(.hidden)
+      .contentMargins(.bottom, margin, for: .scrollContent)
       .onChange(of: trip.progress?.next) { _, next in
         guard let next else { return }
         withAnimation(reduceMotion ? nil : .default) { scroller.scrollTo(Int(next)) }
@@ -755,6 +803,12 @@ private struct ManeuverList: View {
         if let next = trip.progress?.next { scroller.scrollTo(Int(next)) }
       }
     }
+  }
+
+  // Down to the last step's glyph, which stands 14 points up its row.
+  private var margin: CGFloat {
+    let gap = trip.detent == SheetDetent.full ? SheetMetrics.fullGap : SheetMetrics.bottomGap
+    return gap - SheetMetrics.listFoot - 14
   }
 
   // The web's maneuverState: the next row is highlighted, every row up to the current one passed.
@@ -851,6 +905,7 @@ private struct PeekRow: View {
   let trip: TripModel
   let card: RouteCard
   let tint: Color
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     Button {
@@ -875,7 +930,7 @@ private struct PeekRow: View {
         }
         Spacer(minLength: 0)
       }
-      .frame(minHeight: 40)
+      .frame(minHeight: SheetMetrics.row(at: textSize))
       .contentShape(.rect)
     }
     .buttonStyle(.plain)

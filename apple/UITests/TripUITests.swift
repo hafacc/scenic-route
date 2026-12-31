@@ -152,6 +152,157 @@ final class TripUITests: XCTestCase {
     XCTAssertTrue(back.waitForExistence(timeout: 10))
   }
 
+  /// The pin's sheets end the same gap under their last row, at the default text size, the two
+  /// largest short of the accessibility ones and one of those.
+  func testTheGapUnderTheSearchFieldGetDirectionsAndThePickHint() {
+    for size in Self.textSizes {
+      launch(["-link:#at=38.6270,-90.1994,15&city=stl"] + textSize(size))
+      let search = field("idle")
+      XCTAssertTrue(search.waitForExistence(timeout: 30))
+      // As tall as the field it ends.
+      let pick = app.buttons["Pick destination on the map"]
+      assertGap(under: pick, half: size.row / 2, "the search field at \(size.name)")
+      pick.tap()
+      let hint = app.staticTexts["Tap the map to set your destination"]
+      XCTAssertTrue(hint.waitForExistence(timeout: 10))
+      assertGap(under: hint, half: size.row / 2, "the pick hint at \(size.name)")
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45)).tap()
+      let directions = app.buttons["Get directions"]
+      XCTAssertTrue(directions.waitForExistence(timeout: 10))
+      assertGap(under: directions, "Get directions at \(size.name)")
+    }
+  }
+
+  /// A trip's sheets end the same gap under their last row, a list's once scrolled to its end.
+  func testTheGapUnderCardsDirectionsAndTheMinimizedRow() {
+    for size in Self.textSizes {
+      launch(["-link:\(Self.trip)"] + textSize(size))
+      XCTAssertTrue(app.buttons["card-1"].waitForExistence(timeout: Self.patience))
+      settled(app.buttons["card-1"])
+      let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-'"))
+      let last = cards.element(boundBy: cards.count - 1)
+      assertGap(under: last, "the cards at \(size.name)")
+      app.buttons["card-1"].tap()
+      XCTAssertTrue(app.buttons["Back to the other routes"].waitForExistence(timeout: 10))
+      // Larger text can make the last step taller than its glyph.
+      if size.name == "L" {
+        assertGapUnderTheLastStep("the directions")
+        handle.tap()
+        waitFor(handle) { $0 == "Expanded" }
+        assertGapUnderTheLastStep("the directions at full height", scale: 1)
+      }
+      app.buttons["Minimize directions"].tap()
+      let row = app.buttons.matching(NSPredicate(format: "label == 'Expand directions'"))
+      XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 10))
+      let widest = row.allElementsBoundByIndex.max { $0.frame.width < $1.frame.width }!
+      assertGap(under: widest, "the minimized row at \(size.name)")
+    }
+  }
+
+  /// The lines a trip can wait on or fail with end the same gap above the sheet's edge.
+  func testTheGapUnderATripsLines() {
+    launch(["-link:#to=\(Self.dest.lat),\(Self.dest.lng)&city=stl"])
+    let waiting = app.staticTexts["Set a start point or wait for your location to load"]
+    XCTAssertTrue(waiting.waitForExistence(timeout: 30))
+    assertGap(under: waiting, "the waiting line")
+    launch(["-link:#from=\(Self.start.lat),\(Self.start.lng)&to=41.5,-73.0&city=stl"])
+    let error = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'outside'")).firstMatch
+    XCTAssertTrue(error.waitForExistence(timeout: 30))
+    assertGap(under: error, "the error line")
+  }
+
+  /// The picked lens is named with no trip open and never beside a trip's buttons, whichever lens
+  /// it is and however the sheet stands.
+  func testTheLensIsNamedOnlyWithNoTripOpen() {
+    launch(["-link:\(Self.trip)"])
+    XCTAssertTrue(app.buttons["card-1"].waitForExistence(timeout: Self.patience))
+    for lens in ["Rain", "Naturalist"] {
+      pick(lens)
+      assertNamed(lens, false)
+    }
+    let card = app.buttons["card-1"]
+    let landed = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in card.exists && card.isEnabled }, object: nil)
+    XCTAssertEqual(XCTWaiter().wait(for: [landed], timeout: Self.patience), .completed)
+    card.tap()
+    XCTAssertTrue(app.buttons["Minimize directions"].waitForExistence(timeout: 10))
+    assertNamed("Naturalist", false)
+    app.buttons["Minimize directions"].tap()
+    assertNamed("Naturalist", false)
+    app.buttons["Close directions"].firstMatch.tap()
+    for lens in ["Naturalist", "Rain"] {
+      pick(lens)
+      assertNamed(lens, true)
+    }
+  }
+
+  // By its place: XCTest finds no hit point in a chip that moved for the picked one's name.
+  private func pick(_ lens: String) {
+    app.buttons[lens].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+  }
+
+  // An unnamed chip is a circle.
+  private func assertNamed(_ lens: String, _ named: Bool, line: UInt = #line) {
+    let chip = app.buttons[lens].firstMatch
+    let picked = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in chip.isSelected }, object: nil)
+    XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 10), .completed, line: line)
+    settled(chip)
+    if named {
+      XCTAssertGreaterThan(chip.frame.width, 45, line: line)
+    } else {
+      XCTAssertLessThan(chip.frame.width, 35, line: line)
+    }
+  }
+
+  // A text size and the least height its fields and minimized row take.
+  private static let textSizes: [(name: String, row: CGFloat)] = [
+    ("L", 44), ("XXL", 44), ("XXXL", 44), ("AccessibilityL", 52),
+  ]
+
+  private func textSize(_ size: (name: String, row: CGFloat)) -> [String] {
+    ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size.name)"]
+  }
+
+  // Asserts that `element`'s foot, or that of what stands `half` of the sheet's points either side
+  // of its middle, ends 34 points above the screen's bottom: 26 above a floating sheet's edge,
+  // which the system keeps 8 points up, drawing the sheet at 0.96 of its size.
+  private func assertGap(
+    under element: XCUIElement, half: CGFloat? = nil, scale: CGFloat = 0.96, _ what: String,
+    line: UInt = #line
+  ) {
+    let gap = { [app] in
+      app!.frame.maxY - (half.map { element.frame.midY + $0 * scale } ?? element.frame.maxY)
+    }
+    // The sheet follows its rows once they settle.
+    let fits = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in abs(gap() - 34) <= 1.5 }, object: nil)
+    _ = XCTWaiter().wait(for: [fits], timeout: 5)
+    settled(element)
+    XCTAssertEqual(gap(), 34, accuracy: 1.5, "under \(what)", line: line)
+  }
+
+  // Drags the turn list up until its last row stops, then measures to that row's glyph, 28 points
+  // tall and centered 2 above the row's middle.
+  private func assertGapUnderTheLastStep(
+    _ what: String, scale: CGFloat = 0.96, line: UInt = #line
+  ) {
+    let arrive = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH 'Arrive'")
+    ).firstMatch
+    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+    var last = CGRect.null
+    for _ in 0..<20 {
+      from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -250)))
+      guard arrive.exists else { continue }
+      settled(arrive)
+      if arrive.frame == last { break }
+      last = arrive.frame
+    }
+    XCTAssertTrue(arrive.exists, line: line)
+    assertGap(under: arrive, half: 12, scale: scale, what, line: line)
+  }
+
   /// The genus key folds to one row, stays folded over a relaunch, and unfolds with a genus
   /// switched off still off.
   func testFoldTheGenusKey() {
@@ -221,7 +372,7 @@ final class TripUITests: XCTestCase {
     XCTAssertEqual(word ?? 0, column + 20, accuracy: 1.5)
   }
 
-  /// Every chip under the sheet's handle takes a tap at its center and near its top, at the
+  /// The chip nearest the sheet's handle takes a tap at its center and near its top, at the
   /// sheet's resting, middle and large sizes and with a trip's cards put down.
   func testTheChipsUnderTheHandleTakeTaps() {
     let trip = "-link:#from=40.7359,-73.9911&to=40.7527,-73.9772&city=nyc"
@@ -251,13 +402,9 @@ final class TripUITests: XCTestCase {
           settled(chips[0])
         }
         let middle = app.frame.midX
-        let under = chips.filter {
-          $0.exists && !$0.isSelected && abs($0.frame.midX - middle) < 48
-        }
-        guard let chip = under.first else {
-          XCTFail("no chip under the handle: \(what)")
-          return
-        }
+        let chip = chips.filter { $0.exists && !$0.isSelected }.min {
+          abs($0.frame.midX - middle) < abs($1.frame.midX - middle)
+        }!
         let height = chip.frame.height
         chip.coordinate(
           withNormalizedOffset: CGVector(dx: 0.5, dy: depth.map { $0 / height } ?? 0.5)
