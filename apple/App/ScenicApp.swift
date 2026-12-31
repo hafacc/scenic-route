@@ -45,12 +45,12 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
   var id: String { rawValue }
 
-  /// The web's label for it.
+  /// Its label under the menu's Theme.
   var label: String {
     switch self {
-    case .system: "System theme"
-    case .light: "Light theme"
-    case .dark: "Dark theme"
+    case .system: "System"
+    case .light: "Light"
+    case .dark: "Dark"
     }
   }
 

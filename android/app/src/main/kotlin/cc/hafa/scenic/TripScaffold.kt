@@ -129,7 +129,7 @@ private fun SideScaffold(
             Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(top = CONTROL_MARGIN + CONTROL_SIZE + SIDE_GAP, end = SIDE_MARGIN, bottom = SIDE_GAP)
+                .padding(top = CONTROL_MARGIN + CONTROL_TARGET + SIDE_GAP, end = SIDE_MARGIN, bottom = SIDE_GAP)
                 .width(width),
         ) {
             Surface(

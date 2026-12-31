@@ -7,16 +7,18 @@ import kotlin.test.assertTrue
 
 private val repository = File(System.getProperty("scenic.repository"))
 
-/** The credits read from the shared fixture: a region's sources, then the shared ones. */
+/** The credits read from the shared fixture: each region's sources, and the shared ones. */
 class CreditsTest {
     private val credits = Credits.parse(repository.resolve("shared/fixtures/credits.json").readText())
 
     @Test
-    fun aRegionListsItsOwnSourcesThenTheSharedOnes() {
-        val nyc = credits.sources("nyc")
-        assertEquals("Tree pollen", nyc.first().label)
-        assertEquals(credits.shared, nyc.takeLast(credits.shared.size))
-        assertEquals(credits.shared, credits.sources("nowhere"))
+    fun everyRegionListsItsOwnSourcesAndTheSharedOnesAreListedOnce() {
+        val regions = Regions.parse(repository.resolve("shared/fixtures/cities.json").readText())
+        assertEquals(regions.cities.map { it.id }.toSet(), credits.regions.keys)
+        assertEquals("Tree pollen", credits.shared.first().label)
+        for (sources in credits.regions.values) {
+            assertTrue(sources.isNotEmpty() && sources.none { it in credits.shared })
+        }
     }
 
     @Test

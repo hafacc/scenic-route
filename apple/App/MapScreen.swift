@@ -290,7 +290,7 @@ struct MapScreen: View {
           offline: offline, regions: setup.regions, walks: walks, recorder: recorder,
           showDownloads: launch.screen == "downloads")
       case .about:
-        AboutView(region: region, credits: setup.credits)
+        AboutView(region: region, regions: setup.regions.cities, credits: setup.credits)
       }
     }
   }
@@ -395,13 +395,11 @@ struct MapScreen: View {
             Text(theme.label)
           }
           .pickerStyle(.menu)
-          // The web's entry, opening a new GitHub issue; a button, since a link drops the subtitle.
+          // The web's entry, opening a new GitHub issue.
           Button {
             openURL(URL(string: "https://github.com/hafacc/scenic-route/issues/new")!)
           } label: {
-            Image(systemName: "bubble.left")
-            Text("Feedback")
-            Text("Tell me about a problem or an idea")
+            Label("Feedback", systemImage: "bubble.left")
           }
           Button {
             screen = .settings

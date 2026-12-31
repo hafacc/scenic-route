@@ -6,32 +6,20 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,14 +32,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.work.WorkInfo
@@ -101,29 +87,47 @@ private fun rememberNetwork(context: Context): NetworkNow {
 }
 
 /**
- * The Settings screen: "History", with "Remember where I walk" and its count; then "Offline maps",
- * with the coverage cap, what is kept, "Clear stored maps" and the downloaded regions. Back closes it.
+ * The Settings screen: "History", with "Remember where I walk" and its count; "Appearance", with the
+ * [theme]; "Offline maps", with the storage limit, what is kept and "Clear stored maps"; and the
+ * downloaded regions. Back closes it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(app: ScenicApplication, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        val history = rememberHistory(app)
-        SettingsList(app, history, padding)
-        HistoryDisclosure(history)
-        ForgetQuestion(history)
+fun SettingsScreen(app: ScenicApplication, theme: Theme, onTheme: (Theme) -> Unit, onBack: () -> Unit) {
+    BackPage(onBack) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.settings)) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            val history = rememberHistory(app)
+            SettingsList(app, history, padding) { ThemeRow(theme, onTheme) }
+            HistoryDisclosure(history)
+            ForgetQuestion(history)
+        }
+    }
+}
+
+// The theme in force, opening the three to pick from.
+@Composable
+private fun ThemeRow(theme: Theme, onTheme: (Theme) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    GroupRow(
+        GroupPlace(0, 1),
+        stringResource(R.string.theme),
+        detail = { Text(theme.label) },
+        onClick = { choosing = true },
+    )
+    if (choosing) {
+        val choices = Theme.entries.map { Choice(it, it.label) }
+        ChoiceDialog(R.string.theme, choices, theme, onDismiss = { choosing = false }, onChoose = onTheme)
     }
 }
 
@@ -173,7 +177,12 @@ private class OfflineMapsState(
 }
 
 @Composable
-private fun SettingsList(app: ScenicApplication, history: HistoryState, padding: PaddingValues) {
+private fun SettingsList(
+    app: ScenicApplication,
+    history: HistoryState,
+    padding: PaddingValues,
+    themeRow: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state = remember { OfflineMapsState(app, scope) }
@@ -196,17 +205,20 @@ private fun SettingsList(app: ScenicApplication, history: HistoryState, padding:
         state.change { Downloads.start(context, region, wifiOnly, update = false) }
     }
     LaunchedEffect(Unit) { state.measure() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+    GroupedPage(padding) {
         historyItems(history, app.walkMemory)
-        coverageItems(state)
         item {
-            HorizontalDivider(Modifier.padding(top = 12.dp))
-            Heading(stringResource(R.string.downloaded_regions))
+            Heading(stringResource(R.string.appearance))
+            themeRow()
         }
-        items(app.regions.cities, key = { it.id }) { region ->
+        coverageItems(state)
+        item { Heading(stringResource(R.string.downloaded_regions)) }
+        val cities = app.regions.cities
+        itemsIndexed(cities, key = { _, region -> region.id }) { index, region ->
             val job = Downloads.job(jobs, transfers, region.id, network)
             val row = regionRow(state.records[region.id], job, state.sizes[region.id])
             RegionItem(
+                GroupPlace(index, cities.size),
                 region,
                 row,
                 onDownload = {
@@ -217,14 +229,7 @@ private fun SettingsList(app: ScenicApplication, history: HistoryState, padding:
                 onRemove = { state.change { Downloads.remove(context, region.id) } },
             )
         }
-        item {
-            Text(
-                stringResource(R.string.settings_footer),
-                Modifier.padding(16.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        item { Footer() }
     }
     asking?.let { region ->
         CellularQuestion(state.sizes[region.id], onDismiss = { asking = null }) { wifiOnly ->
@@ -234,30 +239,43 @@ private fun SettingsList(app: ScenicApplication, history: HistoryState, padding:
     }
 }
 
-// The heading, the caption, the four caps, the usage line and "Clear stored maps".
+// Where the settings live, under everything.
+@Composable
+private fun Footer() {
+    Text(
+        stringResource(R.string.settings_footer),
+        Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+// The heading, the caption, the storage limit, the usage line and "Clear stored maps".
 private fun LazyListScope.coverageItems(state: OfflineMapsState) {
-    item { Heading(stringResource(R.string.offline_maps)) }
     item {
-        Text(
-            stringResource(R.string.offline_caption),
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Heading(stringResource(R.string.offline_maps))
+        Caption(stringResource(R.string.offline_caption))
+        StorageLimit(state.coverage) { state.change { state.settings.choose(it) } }
+        StoredMaps(state.usage, onClear = { state.change(state.settings::clear) })
     }
-    items(COVERAGE_CHOICES, key = { it.id }) { choice ->
-        val selected = state.coverage == choice.id
-        ListItem(
-            supportingContent = { Text(choice.detail) },
-            leadingContent = { RadioButton(selected = selected, onClick = null) },
-            modifier = Modifier.selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = { state.change { state.settings.choose(choice.id) } },
-            ),
-        ) { Text(choice.label) }
+}
+
+// The limit in force and its size, opening the four to pick from.
+@Composable
+private fun StorageLimit(coverage: String?, onChoose: (String) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val chosen = COVERAGE_CHOICES.firstOrNull { it.id == coverage }
+    GroupRow(
+        GroupPlace(0, 1),
+        stringResource(R.string.storage_limit),
+        // Blank until the store answers, so the row keeps its height.
+        detail = { Text(chosen?.let { "${it.label} · ${it.detail}" }.orEmpty()) },
+        onClick = { choosing = true },
+    )
+    if (choosing) {
+        val choices = COVERAGE_CHOICES.map { Choice(it.id, it.label, it.detail) }
+        ChoiceDialog(R.string.storage_limit, choices, coverage, onDismiss = { choosing = false }, onChoose = onChoose)
     }
-    item { StoredMaps(state.usage, onClear = { state.change(state.settings::clear) }) }
 }
 
 // Asked before a download on a metered network; `onChoose` hears whether to wait for Wi-Fi.
@@ -276,68 +294,42 @@ private fun CellularQuestion(size: ULong?, onDismiss: () -> Unit, onChoose: (Boo
     )
 }
 
-/** A section's heading. */
-@Composable
-internal fun Heading(text: String) {
-    Text(
-        text,
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
-// One region's row: tap to download, "Cancel" while downloading (which forgets it), and a tap or
-// long-press on a downloaded one for "Remove download".
-@OptIn(ExperimentalFoundationApi::class)
+// One region's row: tap to download, "Cancel" while downloading (which forgets it), "Remove" once downloaded.
 @Composable
 private fun RegionItem(
+    place: GroupPlace,
     region: Region,
     row: RegionRow,
     onDownload: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        ListItem(
-            supportingContent = {
-                Column {
-                    Text(row.detail)
-                    row.progress?.let { fraction ->
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        )
-                    }
+    GroupRow(
+        place,
+        region.name,
+        detail = {
+            Column {
+                Text(row.detail)
+                row.progress?.let { fraction ->
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
                 }
-            },
-            trailingContent = when {
-                row.canCancel -> {
-                    { TextButton(onClick = onRemove) { Text(stringResource(R.string.cancel)) } }
-                }
-                row.canDownload -> {
-                    { Icon(painterResource(R.drawable.ic_download), null) }
-                }
-                row.canRemove -> {
-                    { Icon(painterResource(R.drawable.ic_more_vert), null) }
-                }
-                else -> null
-            },
-            modifier = Modifier.combinedClickable(
-                enabled = row.canDownload || row.canRemove,
-                onClick = { if (row.canDownload) onDownload() else menu = true },
-                onLongClick = { if (row.canRemove) menu = true },
-            ),
-        ) { Text(region.name) }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.remove_download)) },
-                onClick = {
-                    menu = false
-                    onRemove()
-                },
-            )
-        }
-    }
+            }
+        },
+        trailing = when {
+            row.canCancel -> {
+                { TextButton(onClick = onRemove) { Text(stringResource(R.string.cancel)) } }
+            }
+            row.canRemove -> {
+                { TextButton(onClick = onRemove) { Text(stringResource(R.string.remove)) } }
+            }
+            row.canDownload -> {
+                { Icon(painterResource(R.drawable.ic_download), null) }
+            }
+            else -> null
+        },
+        onClick = onDownload.takeIf { row.canDownload },
+    )
 }

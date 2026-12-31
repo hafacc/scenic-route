@@ -9,15 +9,11 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -169,35 +164,25 @@ internal fun rememberHistory(app: ScenicApplication): HistoryState {
 }
 
 /**
- * The History section, as the web's: the caption, "Remember where I walk" with the line saying
- * whether walks are remembered with the app closed, and the count with "Forget my walks".
+ * The History group: the caption, "Remember where I walk" with the line saying whether walks are
+ * remembered with the app closed, "Allow all the time" while they are not, and the count with
+ * "Forget my walks".
  */
 internal fun LazyListScope.historyItems(history: HistoryState, memory: WalkMemory) {
     item { Heading(stringResource(R.string.history)) }
     item {
-        Text(
-            stringResource(R.string.history_caption),
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Caption(stringResource(R.string.history_caption))
     }
     item {
         val on by memory.on.collectAsState()
-        val closed = history.access.inBackground
-        ListItem(
-            supportingContent = if (on) {
-                { Text(stringResource(rememberingLine(history.access))) }
-            } else {
-                null
-            },
-            trailingContent = { Switch(checked = on, onCheckedChange = null) },
-            modifier = Modifier.toggleable(value = on, role = Role.Switch, onValueChange = history::turn),
-        ) { Text(stringResource(R.string.remember_walks)) }
         // Without Play services the phone cannot say when its owner walks, so there is nothing to allow.
-        if (on && !closed && history.access.playServices) {
-            OutlinedButton(onClick = history::start, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Text(stringResource(R.string.allow_all_the_time))
+        val allowable = on && !history.access.inBackground && history.access.playServices
+        val rows = if (allowable) 2 else 1
+        val status = if (on) stringResource(rememberingLine(history.access)) else null
+        Column {
+            GroupSwitch(GroupPlace(0, rows), stringResource(R.string.remember_walks), status, on, history::turn)
+            if (allowable) {
+                GroupRow(GroupPlace(1, rows), stringResource(R.string.allow_all_the_time), onClick = history::start)
             }
         }
     }
@@ -212,13 +197,12 @@ internal fun LazyListScope.historyItems(history: HistoryState, memory: WalkMemor
         item {
             Text(
                 stringResource(R.string.forget_failed),
-                Modifier.padding(horizontal = 16.dp),
+                Modifier.padding(horizontal = 32.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
         }
     }
-    item { HorizontalDivider(Modifier.padding(top = 12.dp)) }
 }
 
 // The line under the switch while it is on.

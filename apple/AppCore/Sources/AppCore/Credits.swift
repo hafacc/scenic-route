@@ -26,9 +26,4 @@ public struct Credits: Decodable, Sendable {
   public static func load(from url: URL) throws -> Credits {
     try JSONDecoder().decode(Credits.self, from: Data(contentsOf: url))
   }
-
-  /// A region's sources, then the shared ones, as the web's About lists them.
-  public func sources(for region: String) -> [Source] {
-    (regions[region] ?? []) + shared
-  }
 }

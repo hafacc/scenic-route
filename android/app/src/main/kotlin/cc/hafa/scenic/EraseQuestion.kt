@@ -45,7 +45,8 @@ internal fun EraseQuestion(
 @Composable
 internal fun KeptRow(kept: String, @StringRes erase: Int, enabled: Boolean = true, onErase: () -> Unit) {
     FlowRow(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        // The button's own padding brings its label in line with the group's words.
+        Modifier.fillMaxWidth().padding(start = 32.dp, end = 20.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {

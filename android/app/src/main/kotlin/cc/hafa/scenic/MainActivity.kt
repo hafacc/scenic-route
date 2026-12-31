@@ -1,5 +1,6 @@
 package cc.hafa.scenic
 
+import android.app.UiModeManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -8,17 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -45,12 +36,6 @@ private const val HOUR_MS = 60L * 60 * 1000
 
 // The saved state's share link of the view on screen.
 private const val VIEW_KEY = "view"
-
-// How long Settings and About take to come and go over the map, and the share of the width they slide.
-private const val FADE_IN_MS = 200
-private const val FADE_OUT_MS = 150
-private const val SLIDE_MS = 300
-private const val SLIDE_SHARE = 6
 
 /** What fills the screen: the map, or a full-screen destination over it. */
 enum class Screen {
@@ -114,14 +99,9 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(launch.dark?.let { if (it) Theme.DARK else Theme.LIGHT } ?: app.themeStore.load())
             }
             val dark = theme.dark(isSystemInDarkTheme())
-            // The status bar's icons follow the theme chosen, not the system's.
-            LaunchedEffect(dark) {
-                val bars = if (dark) {
-                    SystemBarStyle.dark(Color.TRANSPARENT)
-                } else {
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                }
-                enableEdgeToEdge(bars, bars)
+            LaunchedEffect(dark) { colorBars(dark) }
+            LaunchedEffect(theme) {
+                getSystemService(UiModeManager::class.java).setApplicationNightMode(theme.nightMode)
             }
             var screen by rememberSaveable { mutableStateOf(launch.screen) }
             var aboutRegion by rememberSaveable { mutableStateOf(opened?.id ?: app.regions.cities.first().id) }
@@ -132,12 +112,8 @@ class MainActivity : ComponentActivity() {
                         MapScreen(
                             app,
                             launch,
-                            MapLook(dark, epochMs, theme),
+                            MapLook(dark, epochMs),
                             ScreenActions(
-                                onTheme = {
-                                    theme = it
-                                    app.themeStore.save(it)
-                                },
                                 onSettings = { screen = Screen.SETTINGS },
                                 onAbout = {
                                     aboutRegion = it.id
@@ -149,7 +125,22 @@ class MainActivity : ComponentActivity() {
                             covered = screen != Screen.MAP,
                         )
                     }
-                    Over(app, screen, aboutRegion) { screen = Screen.MAP }
+                    val close = { screen = Screen.MAP }
+                    Over(screen, nothing = Screen.MAP) { shown ->
+                        when (shown) {
+                            Screen.SETTINGS -> SettingsScreen(
+                                app,
+                                theme,
+                                onTheme = {
+                                    theme = it
+                                    app.themeStore.save(it)
+                                },
+                                onBack = close,
+                            )
+                            Screen.ABOUT -> AboutScreen(app, app.regions.region(aboutRegion), close)
+                            Screen.MAP -> Unit
+                        }
+                    }
                 }
             }
         }
@@ -211,32 +202,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// Settings or About over the map, or nothing; each slides in from the end and back out.
-@Composable
-private fun Over(app: ScenicApplication, screen: Screen, aboutRegion: String, onClose: () -> Unit) {
-    AnimatedContent(
-        screen,
-        Modifier.fillMaxSize(),
-        transitionSpec = {
-            val change = if (targetState == Screen.MAP) {
-                EnterTransition.None togetherWith
-                    fadeOut(tween(FADE_OUT_MS)) + slideOutHorizontally(tween(SLIDE_MS)) { it / SLIDE_SHARE }
-            } else {
-                fadeIn(tween(FADE_IN_MS)) + slideInHorizontally(tween(SLIDE_MS)) { it / SLIDE_SHARE } togetherWith
-                    fadeOut(tween(FADE_OUT_MS))
-            }
-            change using null
-        },
-        label = "screen",
-    ) { shown ->
-        when (shown) {
-            Screen.SETTINGS -> SettingsScreen(app, onClose)
-            Screen.ABOUT -> AboutScreen(app, app.regions.region(aboutRegion), onClose)
-            Screen.MAP -> Unit
-        }
-    }
-}
-
 // The instant the map draws: the pinned one, or the clock read again in the foreground and as each hour turns.
 @Composable
 private fun rememberClock(pinned: Long?): Long {
@@ -254,4 +219,14 @@ private fun rememberClock(pinned: Long?): Long {
         }
     }
     return epochMs
+}
+
+// The status bar's icons follow the theme chosen, not the system's.
+private fun ComponentActivity.colorBars(dark: Boolean) {
+    val bars = if (dark) {
+        SystemBarStyle.dark(Color.TRANSPARENT)
+    } else {
+        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+    }
+    enableEdgeToEdge(bars, bars)
 }

@@ -1,11 +1,6 @@
 {
   "regions": {
     "nyc": [
-      {
-        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
-        "label": "Tree pollen"
-      },
-      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
       { "detail": "2017 LiDAR tree canopy · NYC OTI / NYC Parks", "label": "Tree canopy" },
       {
         "detail": "Ma et al. 2023, Individual structure mapping over six million trees for New York City (CC BY 4.0)",
@@ -30,11 +25,6 @@
       }
     ],
     "phl": [
-      {
-        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
-        "label": "Tree pollen"
-      },
-      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
       {
         "detail": "2018 tree canopy assessment · City of Philadelphia and the University of Vermont Spatial Analysis Lab, and meter-scale urban land cover for Philadelphia · US EPA EnviroAtlas",
         "label": "Tree canopy"
@@ -83,11 +73,6 @@
     ],
     "sf": [
       {
-        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
-        "label": "Tree pollen"
-      },
-      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
-      {
         "detail": "2013 Urban Forest Plan canopy analysis · SF Planning, and the 1 m LiDAR canopy height model for Alameda & Contra Costa · East Bay Regional Parks, CAL FIRE, USGS and Tukman Geospatial",
         "label": "Tree canopy"
       },
@@ -135,11 +120,6 @@
       { "detail": "USGS 3DEP / NASA WERK 1 m surface models (CC0)", "label": "Elevation" }
     ],
     "stl": [
-      {
-        "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
-        "label": "Tree pollen"
-      },
-      { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
       { "detail": "Meter-scale urban land cover for St. Louis · US EPA EnviroAtlas", "label": "Tree canopy" },
       {
         "detail": "Meta and World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0)",
@@ -179,6 +159,11 @@
     ]
   },
   "shared": [
+    {
+      "detail": "Pollen per tree after Katz, Morris & Batterman 2020, Pollen production for 13 urban North American tree species; flowering seasons are estimates",
+      "label": "Tree pollen"
+    },
+    { "detail": "Hourly wind forecast · National Weather Service", "label": "Wind forecast" },
     {
       "detail": "Overture Maps Foundation (CDLA-Permissive-2.0)",
       "label": "Places",
