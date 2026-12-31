@@ -3345,13 +3345,16 @@ prefix (5th Avenue, not 57th). `src/search/search-query.ts` holds it.
 
 #### Keeping them current — the monthly publish
 
-`.github/workflows/search-data.yml` pulls the live files out of the data bucket, runs the three
-builders in order — `bun run update-addresses`, `bun run update-places`, `bun run
-update-search-index` — on the 5th of the month at 17:00 UTC, and publishes `public/addresses/` and
+`.github/workflows/search-data.yml` pulls the live files out of the data bucket, runs `bun run
+update-search` on the 5th of the month at 17:00 UTC, and publishes `public/addresses/` and
 `public/search/` to the bucket the way the daily job (`daily.yml`) publishes its own: each changed file under
 its hash, then one conditional move of the feed pointer. `data/places/` is not in it — that file is
-the intermediate the index is built from, gitignored and re-read rather than stored. Nothing else
-tests the new files before the app reads them, so the job runs `bun test src/search` on them first.
+the intermediate the index is built from, gitignored and re-read rather than stored.
+
+`update-search` takes one city at a time through the three builders — `update-addresses`,
+`update-places` and `update-search-index` — and then `bun test src/search`, since nothing else tests
+the new files before the app reads them. A city that fails any of these keeps its live files; the
+others are published, and the job then ends red.
 
 Monthly rather than daily because Overture has published monthly since October 2023, mid-to-late in
 the month, and the cities' address files move slower still, so a daily run would rebuild identical

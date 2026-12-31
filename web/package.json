@@ -84,6 +84,7 @@
     "update-addresses": "bun run scripts/addresses.ts",
     "update-places": "bun run scripts/places.ts",
     "update-search-index": "bun run scripts/search-index.ts",
+    "update-search": "bun run scripts/update-search.ts",
     "replace-sheds": "bun run scripts/replace-sheds.ts"
   },
   "dependencies": {
