@@ -5,6 +5,7 @@ import { CITIES } from "./cities";
 export const SITE_URL = "https://scenic.hafa.cc"; // no trailing slash
 export const SITE_NAME = "Scenic Route";
 export const REPO_URL = "https://github.com/hafacc/scenic-route";
+export const SUPPORT_EMAIL = "support@scenic.hafa.cc";
 
 export const SITE_TITLE =
   "Scenic Route: nicer ways to walk New York, the Bay Area, St. Louis and Philadelphia";

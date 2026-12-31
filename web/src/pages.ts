@@ -28,10 +28,26 @@ export const ABOUT_PAGE: AppPage = {
   label: "About",
 };
 
+export const PRIVACY_PAGE: AppPage = {
+  file: "privacy.html",
+  path: "privacy",
+  href: "privacy",
+  label: "Privacy policy",
+};
+
+export const SUPPORT_PAGE: AppPage = {
+  file: "support.html",
+  path: "support",
+  href: "support",
+  label: "Support",
+};
+
 export const APP_PAGES: readonly AppPage[] = [
   LENSES_PAGE,
   EXPLORER_PAGE,
   ABOUT_PAGE,
+  PRIVACY_PAGE,
+  SUPPORT_PAGE,
 ];
 
 export const SHELL_EXTRAS: readonly string[] = [

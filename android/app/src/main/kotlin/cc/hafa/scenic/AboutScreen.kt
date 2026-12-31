@@ -61,6 +61,7 @@ private fun intro(regions: List<Region>) =
 private val NAME_LIST = ListFormatter.getInstance(Locale.UK)
 
 private const val SITE_ABOUT = "https://scenic.hafa.cc/about"
+private const val PRIVACY_POLICY = "https://scenic.hafa.cc/privacy"
 private const val SOURCE_CODE = "https://github.com/hafacc/scenic-route"
 
 // The adaptive icon's foreground is 108 units with its art inside the middle 72.
@@ -125,8 +126,9 @@ private fun LazyListScope.aboutItems(app: ScenicApplication, here: Region, onReg
     }
     item {
         Spacer(Modifier.height(24.dp))
-        LinkRow(GroupPlace(0, 2), stringResource(R.string.about_more), SITE_ABOUT)
-        LinkRow(GroupPlace(1, 2), stringResource(R.string.about_source), SOURCE_CODE)
+        LinkRow(GroupPlace(0, 3), stringResource(R.string.about_more), SITE_ABOUT)
+        LinkRow(GroupPlace(1, 3), stringResource(R.string.about_privacy), PRIVACY_POLICY)
+        LinkRow(GroupPlace(2, 3), stringResource(R.string.about_source), SOURCE_CODE)
         Version()
     }
 }
