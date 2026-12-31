@@ -2,10 +2,6 @@ package cc.hafa.scenic
 
 import android.annotation.SuppressLint
 import android.app.ForegroundServiceStartNotAllowedException
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -19,9 +15,8 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.app.ServiceCompat
 
-private const val CHANNEL = "walk"
-private const val NOTIFICATION_ID = 1
-private const val ACTION_STOP = "cc.hafa.scenic.action.STOP_WALK"
+private const val DIRECTIONS_ID = 1
+private const val RECORD_ID = 2
 
 // A fix each second while a walk is remembered, with no least move, so stillness is heard too.
 private const val RECORD_EVERY_MS = 1000L
@@ -31,8 +26,8 @@ private const val RECORD_EVERY_MS = 1000L
  * reasons: open directions, which [LocationFeed] starts from the front, and a walk remembered,
  * which [WalkRecorder] starts when the phone senses walking. A foreground service of the location
  * type with one ongoing notification, which follows the directions while they are open, else says
- * the walk is being remembered; its Stop ends both and its tap reopens the app. It stops when no
- * reason is left.
+ * the walk is being remembered, each in a channel of its own so the second can be turned off
+ * alone; its Stop ends both and its tap reopens the app. It stops when no reason is left.
  */
 class WalkService : Service() {
     private enum class Reason { DIRECTIONS, RECORD }
@@ -40,6 +35,10 @@ class WalkService : Service() {
     private val reasons = mutableSetOf<Reason>()
     private val main = Handler(Looper.getMainLooper())
     private var recording = false
+
+    // The reason the notification up now names, and the one it should: the directions, while they are open.
+    private var shown: Reason? = null
+    private val told get() = if (Reason.DIRECTIONS in reasons) Reason.DIRECTIONS else Reason.RECORD
 
     // Counts the walks started, so a walk begun again while the last is matched keeps its reason.
     private var walks = 0
@@ -83,19 +82,31 @@ class WalkService : Service() {
             walks += 1
             ending = false
         }
-        try {
+        val refusal = show(told)
+        if (refusal != null) {
+            refuse(reason, refusal)
+        } else if (reason == Reason.RECORD) {
+            startRecording()
+        }
+    }
+
+    // Each reason's notification has its own id, so the one it replaces goes even when its own channel is off.
+    // Returns why Android refused, as when the app left the front before the service came up.
+    private fun show(reason: Reason): Exception? {
+        val directions = reason == Reason.DIRECTIONS
+        return try {
             ServiceCompat.startForeground(
                 this,
-                NOTIFICATION_ID,
-                notification(),
+                if (directions) DIRECTIONS_ID else RECORD_ID,
+                walkNotification(this, directions),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
             )
-            if (reason == Reason.RECORD) startRecording()
+            shown = reason
+            null
         } catch (refused: SecurityException) {
-            refuse(reason, refused)
+            refused
         } catch (refused: ForegroundServiceStartNotAllowedException) {
-            // The app left the front before the service came up.
-            refuse(reason, refused)
+            refused
         }
     }
 
@@ -136,49 +147,14 @@ class WalkService : Service() {
         recording = false
     }
 
-    // Stops with no reason left, else posts the notification again, its words following the reasons.
+    // Stops with no reason left, else has the notification name the one that is.
     private fun follow() {
         if (reasons.isEmpty()) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
-        } else {
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+        } else if (shown != told) {
+            show(told)?.let { Log.w("ScenicLocation", "walk notification refused: ${it.message}") }
         }
-    }
-
-    private fun notification(): Notification {
-        val notifications = getSystemService(NotificationManager::class.java)
-        notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.walk_channel), NotificationManager.IMPORTANCE_LOW),
-        )
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java)
-                .setAction(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stop = PendingIntent.getService(
-            this,
-            0,
-            Intent(this, WalkService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stopAction = Notification.Action.Builder(null, getString(R.string.walk_stop), stop).build()
-        val directions = Reason.DIRECTIONS in reasons
-        return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_directions_walk)
-            .setColor(NOTIFICATION_TEAL)
-            .setShowWhen(false)
-            .setContentTitle(getString(if (directions) R.string.walk_following else R.string.walk_remembering))
-            .setContentText(getString(if (directions) R.string.walk_detail else R.string.walk_remembering_detail))
-            .setContentIntent(open)
-            .addAction(stopAction)
-            .setOngoing(true)
-            .setCategory(if (directions) Notification.CATEGORY_NAVIGATION else Notification.CATEGORY_SERVICE)
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
     }
 
     /** The intents that start the service for a reason or end one. */
@@ -188,6 +164,9 @@ class WalkService : Service() {
 
         /** Ends the walk remembered, once its fixes are matched. */
         const val ACTION_END_RECORD = "cc.hafa.scenic.action.END_RECORD_WALK"
+
+        /** Ends both reasons, as the notification's Stop does. */
+        const val ACTION_STOP = "cc.hafa.scenic.action.STOP_WALK"
 
         /** Ends the directions' reason. */
         const val ACTION_END_DIRECTIONS = "cc.hafa.scenic.action.END_DIRECTIONS"

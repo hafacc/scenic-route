@@ -36,9 +36,6 @@ enum class WalkAsk {
 
     /** "Allow all the time". */
     BACKGROUND,
-
-    /** The notification shown while a walk is remembered. */
-    NOTIFICATIONS,
 }
 
 /**
@@ -46,23 +43,21 @@ enum class WalkAsk {
  * @property location Precise location.
  * @property activity Physical activity.
  * @property background Location all the time.
- * @property notifications Notifications.
  * @property playServices Google Play services, which senses walking.
  */
 data class WalkAccess(
     val location: Boolean,
     val activity: Boolean,
     val background: Boolean,
-    val notifications: Boolean,
     val playServices: Boolean,
 ) {
     /** Whether walks are remembered with the app closed too; any refusal leaves only the app open. */
     val inBackground: Boolean
-        get() = playServices && location && activity && background && notifications
+        get() = playServices && location && activity && background
 
     /**
      * The asks the switch's flow makes, in order: the location; then, with Play services, the
-     * disclosure until both activity and all-the-time are held, each of those, and notifications.
+     * disclosure until both activity and all-the-time are held, and each of those.
      */
     fun asks(): List<WalkAsk> =
         buildList {
@@ -71,7 +66,6 @@ data class WalkAccess(
                 if (!activity || !background) add(WalkAsk.DISCLOSURE)
                 if (!activity) add(WalkAsk.ACTIVITY)
                 if (!background) add(WalkAsk.BACKGROUND)
-                if (!notifications) add(WalkAsk.NOTIFICATIONS)
             }
         }
 }

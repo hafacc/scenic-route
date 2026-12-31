@@ -22,6 +22,7 @@
     <string name="history">History</string>
     <string name="history_caption">The streets you walk are remembered on this phone alone — never synced or sent — so a route can prefer familiar streets or new ones. Allow location all the time and they are remembered with the app closed too, only while your phone senses you\u00A0walking.</string>
     <string name="remember_walks">Remember where I walk</string>
+    <string name="show_notice">Show a notification while walking</string>
     <string name="remembering_closed">Remembering with the app closed too, while you\u00A0walk.</string>
     <string name="remembering_open">Remembering only while the app is\u00A0open.</string>
     <string name="remembering_off">Location is off for Scenic Route, so nothing is\u00A0remembered.</string>
@@ -71,7 +72,8 @@
     <string name="follow">Follow your location</string>
     <string name="location_denied">Location is off for Scenic Route. Turn it on in the app\'s permissions.</string>
     <string name="open_settings">Open settings</string>
-    <string name="walk_channel">Walks</string>
+    <string name="walk_channel">Directions</string>
+    <string name="record_channel">Remembered walks</string>
     <string name="walk_following">Following your walk</string>
     <string name="walk_detail">Your directions keep up as you walk</string>
     <string name="walk_stop">Stop</string>

@@ -193,7 +193,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as ScenicApplication).walkMemory.seen(inFront = true)
+        val app = application as ScenicApplication
+        app.walkPermissions.notificationsAnswered(this)
+        app.walkMemory.seen(inFront = true)
     }
 
     override fun onPause() {

@@ -11,7 +11,6 @@ class WalkHistoryTest {
         location = true,
         activity = true,
         background = true,
-        notifications = true,
         playServices = true,
     )
 
@@ -30,7 +29,6 @@ class WalkHistoryTest {
             granted.copy(location = false),
             granted.copy(activity = false),
             granted.copy(background = false),
-            granted.copy(notifications = false),
             granted.copy(playServices = false),
         )) {
             assertFalse(refused.inBackground, "$refused")
@@ -38,21 +36,19 @@ class WalkHistoryTest {
     }
 
     @Test
-    fun theFlowAsksLocationThenTheDisclosureThenActivityAllTheTimeAndNotifications() {
+    fun theFlowAsksLocationThenTheDisclosureThenActivityAndAllTheTime() {
         val none = WalkAccess(
             location = false,
             activity = false,
             background = false,
-            notifications = false,
             playServices = true,
         )
         assertEquals(
-            listOf(WalkAsk.LOCATION, WalkAsk.DISCLOSURE, WalkAsk.ACTIVITY, WalkAsk.BACKGROUND, WalkAsk.NOTIFICATIONS),
+            listOf(WalkAsk.LOCATION, WalkAsk.DISCLOSURE, WalkAsk.ACTIVITY, WalkAsk.BACKGROUND),
             none.asks(),
         )
         // The disclosure comes back each time until both background asks are held.
         assertEquals(listOf(WalkAsk.DISCLOSURE, WalkAsk.BACKGROUND), granted.copy(background = false).asks())
-        assertEquals(listOf(WalkAsk.NOTIFICATIONS), granted.copy(notifications = false).asks())
     }
 
     @Test
@@ -61,7 +57,6 @@ class WalkHistoryTest {
             location = false,
             activity = false,
             background = false,
-            notifications = false,
             playServices = false,
         )
         assertEquals(listOf(WalkAsk.LOCATION), noPlay.asks())

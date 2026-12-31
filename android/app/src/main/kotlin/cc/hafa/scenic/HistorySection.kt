@@ -38,11 +38,16 @@ private val LOCATION_ASK = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Man
 
 /**
  * The History section's state: what the phone allows, and the flow "Remember where I walk" starts:
- * the location, the disclosure, physical activity, "Allow all the time" and notifications, in that
- * order, stopping at the first refusal, which leaves walks remembered only with the app open.
+ * the location, the disclosure, physical activity and "Allow all the time", in that order,
+ * stopping at the first refusal, which leaves walks remembered only with the app open.
  */
 @Stable
-internal class HistoryState(private val app: ScenicApplication, private val activity: Activity) {
+internal class HistoryState(
+    private val app: ScenicApplication,
+    private val activity: Activity,
+    /** The button for the notice of a walk being remembered. */
+    val notice: WalkNotice,
+) {
     private val memory = app.walkMemory
     private val permissions = app.walkPermissions
     private val steps = ArrayDeque<WalkAsk>()
@@ -126,7 +131,6 @@ internal class HistoryState(private val app: ScenicApplication, private val acti
             WalkAsk.DISCLOSURE -> disclosing = true
             WalkAsk.ACTIVITY -> ask(Manifest.permission.ACTIVITY_RECOGNITION) { permission.launch(it) }
             WalkAsk.BACKGROUND -> ask(Manifest.permission.ACCESS_BACKGROUND_LOCATION) { permission.launch(it) }
-            WalkAsk.NOTIFICATIONS -> ask(Manifest.permission.POST_NOTIFICATIONS) { permission.launch(it) }
         }
     }
 
@@ -152,7 +156,8 @@ internal class HistoryState(private val app: ScenicApplication, private val acti
 @Composable
 internal fun rememberHistory(app: ScenicApplication): HistoryState {
     val activity = checkNotNull(LocalActivity.current) { "Settings outside an activity" }
-    val history = remember { HistoryState(app, activity) }
+    val notice = rememberWalkNotice(activity, app.walkPermissions)
+    val history = remember { HistoryState(app, activity, notice) }
     history.permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         history.answered(it)
     }
@@ -165,8 +170,8 @@ internal fun rememberHistory(app: ScenicApplication): HistoryState {
 
 /**
  * The History group: the caption, "Remember where I walk" with the line saying whether walks are
- * remembered with the app closed, "Allow all the time" while they are not, and the count with
- * "Forget my walks".
+ * remembered with the app closed, "Allow all the time" while they are not or "Show a notification
+ * while walking" while they are unseen, and the count with "Forget my walks".
  */
 internal fun LazyListScope.historyItems(history: HistoryState, memory: WalkMemory) {
     item { Heading(stringResource(R.string.history)) }
@@ -177,12 +182,16 @@ internal fun LazyListScope.historyItems(history: HistoryState, memory: WalkMemor
         val on by memory.on.collectAsState()
         // Without Play services the phone cannot say when its owner walks, so there is nothing to allow.
         val allowable = on && !history.access.inBackground && history.access.playServices
-        val rows = if (allowable) 2 else 1
+        // Only a walk remembered in the background has a notice.
+        val unseen = on && history.access.inBackground && history.notice.hidden
+        val rows = if (allowable || unseen) 2 else 1
         val status = if (on) stringResource(rememberingLine(history.access)) else null
         Column {
             GroupSwitch(GroupPlace(0, rows), stringResource(R.string.remember_walks), status, on, history::turn)
             if (allowable) {
                 GroupRow(GroupPlace(1, rows), stringResource(R.string.allow_all_the_time), onClick = history::start)
+            } else if (unseen) {
+                GroupRow(GroupPlace(1, rows), stringResource(R.string.show_notice), onClick = history.notice::allow)
             }
         }
     }
