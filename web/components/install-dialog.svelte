@@ -2,7 +2,7 @@
 import { FiCheck, FiCopy, FiDownload, FiX } from "../src/icons/glyphs";
 import { useCopy } from "./copy-status.svelte";
 import Icon from "./icon.svelte";
-import { inAppBrowser } from "./in-app-browser";
+import { inAppBrowser, isIos } from "./in-app-browser";
 import Sheet from "./sheet.svelte";
 import { SHEET_SCROLL } from "./sheet-shell";
 
@@ -13,20 +13,17 @@ interface InstallDialogProps {
 // Read off the user agent: an install command is a menu item, not a feature-detectable API.
 function steps(app: string | null): string[] {
   const agent = window.navigator.userAgent;
-  // An iPad has reported itself as a Macintosh since iPadOS 13; the touch points give it away.
-  const isIos =
-    /iPhone|iPad|iPod/.test(agent) ||
-    (/Macintosh/.test(agent) && window.navigator.maxTouchPoints > 1);
+  const onIos = isIos(agent, window.navigator.maxTouchPoints);
   if (app) {
     // App menus word it differently: Open in Safari, Open in browser, Open in external browser.
-    const browser = isIos ? "Safari" : "Chrome";
+    const browser = onIos ? "Safari" : "Chrome";
     return [
       `The browser inside ${app} can't install web apps.`,
       `Tap the ⋯ or ⋮ menu and pick Open in ${browser}, or Open in browser.`,
       `No such option? Copy the link and paste it into ${browser}.`,
       "Install from there.",
     ];
-  } else if (isIos) {
+  } else if (onIos) {
     // Since iOS 16.4 other browsers may offer Add to Home Screen, but Firefox doesn't.
     return /FxiOS/.test(agent)
       ? [

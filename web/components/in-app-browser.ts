@@ -13,6 +13,15 @@ const MARKED: [RegExp, string][] = [
   [/\bGSA\//, "the Google app"],
 ];
 
+/** Whether the page is on an iPhone or iPad. */
+export function isIos(agent: string, touchPoints: number): boolean {
+  // An iPad has reported itself as a Macintosh since iPadOS 13; the touch points give it away.
+  return (
+    /iPhone|iPad|iPod/.test(agent) ||
+    (/Macintosh/.test(agent) && touchPoints > 1)
+  );
+}
+
 // Names the app whose embedded browser shows the page, or null for a real browser.
 // SFSafariViewController and Android Custom Tabs send the browser's own user agent, so they read as Safari or Chrome.
 export function inAppBrowser(agent: string): string | null {
