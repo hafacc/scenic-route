@@ -16,7 +16,7 @@ const LEAF = "M0 0 C 9 -10, 9 -28, 0 -40 C -9 -28, -9 -10, 0 0 Z";
   <clipPath id={holeId}>
     <path
       clip-rule="evenodd"
-      d="M0 0H100V100H0Z M54 52A4 4 0 1 0 46 52A4 4 0 1 0 54 52Z"
+      d="M0 0H100V100H0Z M54 56.8A4 4 0 1 0 46 56.8A4 4 0 1 0 54 56.8Z"
     />
   </clipPath>
   <rect
@@ -26,7 +26,7 @@ const LEAF = "M0 0 C 9 -10, 9 -28, 0 -40 C -9 -28, -9 -10, 0 0 Z";
     class="fill-[#f3f1e7] dark:fill-[#0d1a14]"
   />
   <g clip-path="url(#{holeId})">
-    <g transform="translate(50 52)">
+    <g transform="translate(50 56.8)">
       {#each [90, 180, 270] as angle (angle)}
         <path
           class="fill-[#9cc9a9] dark:fill-[#2f6b52]"
