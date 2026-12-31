@@ -560,10 +560,21 @@ function placeFactor(
 }
 
 // Streets also read spelled out, as indexed, so "fifth avenue" names all of 5th Ave but not 55th Ave.
-function spellingsOf(kind: DocKind, name: string): string[][] {
+// A place asked for in full but for its "The", which few type: "Bronx Zoo" is The Bronx Zoo.
+function spellingsOf(
+  kind: DocKind,
+  name: string,
+  queryWords: number,
+): string[][] {
   const words = tokenize(name);
-  const spelled = kind === "street" ? spelledOrdinals(words) : null;
-  return spelled === null ? [words] : [words, spelled];
+  if (kind === "street") {
+    const spelled = spelledOrdinals(words);
+    return spelled === null ? [words] : [words, spelled];
+  } else {
+    return words.length === queryWords + 1 && words[0] === "the"
+      ? [words, words.slice(1)]
+      : [words];
+  }
 }
 
 // Whether a query word matches a name word.
@@ -841,7 +852,7 @@ export function searchNames(
     const name = docName(index, doc);
     const kind = unpackKind(index.kindFlags[doc]);
     let best = { text: 0, score: 0 };
-    for (const nameWords of spellingsOf(kind, name)) {
+    for (const nameWords of spellingsOf(kind, name, tokens.length)) {
       const reaches = reachesOf(queryWords, nameWords);
       const answered = named - doubledWords(queryWords, nameWords, reaches);
       const leads = nameWords.length > 0 && nameWords[0].startsWith(tokens[0]);
