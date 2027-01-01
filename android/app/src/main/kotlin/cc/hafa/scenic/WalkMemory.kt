@@ -1,6 +1,7 @@
 package cc.hafa.scenic
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
@@ -40,6 +41,9 @@ internal fun walkLog(message: String) {
 private const val ON = "remember"
 private const val BLOCKED = "blocked"
 
+/** The "walks" preference that says a notification ask was once answered or closed. */
+internal const val NOTIFICATIONS_ANSWERED = "notifications-answered"
+
 /**
  * What the phone allows "Remember where I walk", and the permissions Android no longer asks for,
  * which only the app's settings can grant.
@@ -53,7 +57,6 @@ class WalkPermissions(private val context: Context) {
             location = granted(Manifest.permission.ACCESS_FINE_LOCATION),
             activity = granted(Manifest.permission.ACTIVITY_RECOGNITION),
             background = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
-            notifications = granted(Manifest.permission.POST_NOTIFICATIONS),
             playServices = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
                 ConnectionResult.SUCCESS,
         )
@@ -70,6 +73,24 @@ class WalkPermissions(private val context: Context) {
     /** Records that Android stopped showing the dialog for [permission]. */
     fun block(permission: String) {
         preferences.edit { putStringSet(BLOCKED, preferences.getStringSet(BLOCKED, null).orEmpty() + permission) }
+    }
+
+    /**
+     * Whether a notification ask was ever answered, there or on the system's page, or closed after
+     * the button's tap. Android tells of an answer only until the last refusal, so [activity] reads
+     * it on each return to the front.
+     */
+    fun notificationsAnswered(activity: Activity): Boolean {
+        val ask = Manifest.permission.POST_NOTIFICATIONS
+        if (granted(ask) || activity.shouldShowRequestPermissionRationale(ask)) {
+            answerNotifications()
+        }
+        return preferences.getBoolean(NOTIFICATIONS_ANSWERED, false)
+    }
+
+    /** Records that a notification ask was answered or closed. */
+    fun answerNotifications() {
+        preferences.edit { putBoolean(NOTIFICATIONS_ANSWERED, true) }
     }
 
     private fun granted(permission: String): Boolean =

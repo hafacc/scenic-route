@@ -22,8 +22,8 @@ import org.junit.runner.RunWith
 private const val WAIT_MS = 10_000L
 
 /**
- * The History section and the start of the switch's flow, on a phone where the location and
- * notifications are allowed but physical activity and "Allow all the time" are not yet.
+ * The History section and the start of the switch's flow, on a phone where the location is allowed
+ * but physical activity and "Allow all the time" are not yet.
  */
 @RunWith(AndroidJUnit4::class)
 class HistorySectionTest {
@@ -31,7 +31,6 @@ class HistorySectionTest {
     val permissions: GrantPermissionRule = GrantPermissionRule.grant(
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION,
-        Manifest.permission.POST_NOTIFICATIONS,
     )
 
     @get:Rule
@@ -75,6 +74,7 @@ class HistorySectionTest {
         compose.onNodeWithText("Remember walks with the app closed?").assertDoesNotExist()
         compose.onNodeWithText("Remembering only while the app is\u00A0open.").assertIsDisplayed()
         compose.onNodeWithText("Allow all the time").assertIsDisplayed()
+        compose.onNodeWithText("Show a notification while walking").assertDoesNotExist()
     }
 
     @Test

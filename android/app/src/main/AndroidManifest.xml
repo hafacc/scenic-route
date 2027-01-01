@@ -24,7 +24,7 @@
          goes on for as long as the download takes, with its own notification. -->
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
     <!-- For the walk's and the download's notifications, asked when directions first open, a
-         download starts or walks are first remembered with the app closed. -->
+         download starts or "Show a notification while walking" is tapped. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
