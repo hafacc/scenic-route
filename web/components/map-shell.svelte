@@ -83,6 +83,7 @@ import { setCity as provideCity } from "./city-context";
 import FollowToggle from "./follow-toggle.svelte";
 import Icon from "./icon.svelte";
 import LayerLegend from "./layer-legend.svelte";
+import { blockedLocationHint } from "./location-help";
 import type { MapTarget, SearchPin } from "./map-types";
 import { OVERLAY_VIEWS } from "./overlay-views";
 import PinEditor from "./pin-editor.svelte";
@@ -301,12 +302,13 @@ onMount(() =>
   }),
 );
 
-// iOS copies cookies from Safari only at install, so the installed app has its own permissions.
 const locationHint = $derived(
   locationError === "denied"
-    ? standalone.current
-      ? "Location is blocked for this app — allow it in iOS Settings › Privacy & Security › Location Services › Scenic Route, then tap the location button. If Scenic Route is not listed, remove it from the Home Screen and add it again."
-      : "Location access is blocked — enable it in your browser settings."
+    ? blockedLocationHint(
+        window.navigator.userAgent,
+        window.navigator.maxTouchPoints,
+        standalone.current,
+      )
     : locationError === "unavailable"
       ? "Couldn't get your location. Make sure location services are on."
       : null,
