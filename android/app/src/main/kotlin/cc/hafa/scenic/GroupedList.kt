@@ -86,10 +86,12 @@ internal fun Caption(text: String) {
 }
 
 /** One row of a group: a label over what it stands at, tappable when it does something. */
+@Suppress("LongParameterList") // the row's place, its words, its slots and the tap
 @Composable
 internal fun GroupRow(
     place: GroupPlace,
     label: String,
+    modifier: Modifier = Modifier,
     detail: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
@@ -100,7 +102,7 @@ internal fun GroupRow(
     if (onClick == null) {
         SegmentedListItem(
             shapes = shapes,
-            modifier = Modifier.inGroup(place),
+            modifier = modifier.inGroup(place),
             supportingContent = detail,
             trailingContent = trailing,
             colors = colors,
@@ -109,7 +111,7 @@ internal fun GroupRow(
         SegmentedListItem(
             onClick = onClick,
             shapes = shapes,
-            modifier = Modifier.inGroup(place),
+            modifier = modifier.inGroup(place),
             supportingContent = detail,
             trailingContent = trailing,
             colors = colors,

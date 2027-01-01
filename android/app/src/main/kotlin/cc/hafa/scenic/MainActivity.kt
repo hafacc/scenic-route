@@ -104,7 +104,6 @@ class MainActivity : ComponentActivity() {
                 getSystemService(UiModeManager::class.java).setApplicationNightMode(theme.nightMode)
             }
             var screen by rememberSaveable { mutableStateOf(launch.screen) }
-            var aboutRegion by rememberSaveable { mutableStateOf(opened?.id ?: app.regions.cities.first().id) }
             val epochMs = rememberClock(pinned)
             ScenicTheme(dark) {
                 Box {
@@ -115,10 +114,7 @@ class MainActivity : ComponentActivity() {
                             MapLook(dark, epochMs),
                             ScreenActions(
                                 onSettings = { screen = Screen.SETTINGS },
-                                onAbout = {
-                                    aboutRegion = it.id
-                                    screen = Screen.ABOUT
-                                },
+                                onAbout = { screen = Screen.ABOUT },
                                 onShare = ::share,
                                 onLink = ::openLink,
                             ),
@@ -137,7 +133,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBack = close,
                             )
-                            Screen.ABOUT -> AboutScreen(app, app.regions.region(aboutRegion), close)
+                            Screen.ABOUT -> AboutScreen(app, close)
                             Screen.MAP -> Unit
                         }
                     }

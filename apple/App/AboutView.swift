@@ -4,16 +4,14 @@ import SwiftUI
 /// About: what the app does in lens mode, every region's data sources, and links to the
 /// site and the source code.
 struct AboutView: View {
-  /// The map's region, whose sources are open from the start.
-  let region: Region
   /// Every region.
   let regions: [Region]
   /// The data sources.
   let credits: Credits
 
   @Environment(\.dismiss) private var dismiss
-  // The regions opened or closed by hand.
-  @State private var unfolded: [String: Bool] = [:]
+  // Held here, since a row scrolled out of the list would forget it was open.
+  @State private var unfolded: Set<String> = []
 
   // Lens mode in the web's words; its dialog's text describes the explorer, which the app lacks.
   private var intro: String {
@@ -87,8 +85,10 @@ struct AboutView: View {
 
   private func isUnfolded(_ city: Region) -> Binding<Bool> {
     Binding(
-      get: { unfolded[city.id] ?? (city.id == region.id) },
-      set: { unfolded[city.id] = $0 })
+      get: { unfolded.contains(city.id) },
+      set: { open in
+        if open { unfolded.insert(city.id) } else { unfolded.remove(city.id) }
+      })
   }
 }
 

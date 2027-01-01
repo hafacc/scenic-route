@@ -4,6 +4,7 @@
 import BrandMark from "../../../components/brand-mark.svelte";
 import Icon from "../../../components/icon.svelte";
 import PageHead from "../../../components/page-head.svelte";
+import SourceFold from "../../../components/source-fold.svelte";
 import { CITIES, citiesInSentence } from "../../cities";
 import { CITY_SOURCES, type DataSource, SHARED_SOURCES } from "../../credits";
 import { FiExternalLink, SiGithub } from "../../icons/glyphs";
@@ -48,7 +49,7 @@ const LENS_ORDER: readonly LensId[] = [
   "pollen",
 ];
 
-// A city with nothing to credit gets no heading.
+// A city with nothing to credit gets no row.
 const CITY_CREDITS = CITIES.flatMap((city) => {
   const sources = CITY_SOURCES[city.id];
   return sources === undefined ? [] : [{ city, sources }];
@@ -56,7 +57,7 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
 </script>
 
 {#snippet sourceList(sources: readonly DataSource[])}
-  <ul class="mt-3 space-y-2 text-sm">
+  <ul class="mt-1 space-y-2 pb-3 text-sm">
     {#each sources as { label, detail, license } (label)}
       <li class="flex flex-col">
         <span class="font-medium text-slate-700 dark:text-slate-200">
@@ -138,16 +139,13 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
     <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
       {DATA_INTRO}
     </p>
-    {#each CITY_CREDITS as { city, sources } (city.id)}
-      <div class="mt-6">
-        <h3
-          class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500"
-        >
-          {`${city.name} data`}
-        </h3>
-        {@render sourceList(sources)}
-      </div>
-    {/each}
+    <div class="mt-4">
+      {#each CITY_CREDITS as { city, sources } (city.id)}
+        <SourceFold label={city.name}>
+          {@render sourceList(sources)}
+        </SourceFold>
+      {/each}
+    </div>
     <div class="mt-6">
       <h3
         class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500"

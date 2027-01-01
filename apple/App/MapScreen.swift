@@ -289,7 +289,7 @@ struct MapScreen: View {
           offline: offline, regions: setup.regions, walks: walks, recorder: recorder,
           showDownloads: launch.screen == "downloads")
       case .about:
-        AboutView(region: region, regions: setup.regions.cities, credits: setup.credits)
+        AboutView(regions: setup.regions.cities, credits: setup.credits)
       }
     }
   }

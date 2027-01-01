@@ -54,14 +54,25 @@ final class MenuUITests: XCTestCase {
       let city = app.staticTexts["New York City"].firstMatch
       reach(city)
       XCTAssertFalse(canopy.exists)
-      // The map's own region is open from the start.
-      reach(app.staticTexts["Tree canopy"].firstMatch)
-      keep("ios-about-regions-\(theme)")
-      app.swipeDown()
-      reach(city)
+      // Every region is closed at first, the map's own too.
+      let own = app.staticTexts["Bay Area"].firstMatch
+      reach(own)
+      XCTAssertFalse(app.staticTexts["Tree canopy"].exists)
       city.tap()
       XCTAssertTrue(canopy.waitForExistence(timeout: 10))
+      keep("ios-about-open-\(theme)")
+      // Opening another leaves the first open.
+      reach(own)
+      own.tap()
+      for _ in 0..<12 where !canopy.exists { app.swipeDown(velocity: .slow) }
+      XCTAssertTrue(canopy.exists)
+      // A row under the bar still counts as hittable, but the bar takes its tap.
+      let bar = app.navigationBars["About"].frame.maxY
+      for _ in 0..<12 where !city.exists || city.frame.minY < bar {
+        app.swipeDown(velocity: .slow)
+      }
       city.tap()
+      XCTAssertTrue(canopy.waitForNonExistence(timeout: 10))
       reach(app.staticTexts["Tree pollen"].firstMatch)
       keep("ios-about-all-\(theme)")
       reach(app.staticTexts["Source code"].firstMatch)

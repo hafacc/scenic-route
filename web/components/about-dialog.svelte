@@ -1,20 +1,14 @@
 <script lang="ts">
 import { CITIES, citiesInSentence } from "../src/cities";
 import { CITY_SOURCES, type DataSource, SHARED_SOURCES } from "../src/credits";
-import {
-  FiChevronRight,
-  FiExternalLink,
-  FiInfo,
-  FiX,
-  SiGithub,
-} from "../src/icons/glyphs";
+import { FiExternalLink, FiInfo, FiX, SiGithub } from "../src/icons/glyphs";
 import { ABOUT_PAGE, PRIVACY_PAGE } from "../src/pages";
 import { REPO_URL } from "../src/site";
 import BrandMark from "./brand-mark.svelte";
-import { useCity } from "./city-context";
 import Icon from "./icon.svelte";
 import Sheet from "./sheet.svelte";
 import { SHEET_SCROLL } from "./sheet-shell";
+import SourceFold from "./source-fold.svelte";
 
 // Whole strings, since a line break inside markup text would reach the DOM.
 const USE_DIRECTIONS =
@@ -29,10 +23,6 @@ interface AboutDialogProps {
 }
 
 const { onClose }: AboutDialogProps = $props();
-
-const active = useCity();
-// Read once, so moving to another city never folds what the reader opened.
-const openCity = active().id;
 </script>
 
 {#snippet heading(text: string)}
@@ -41,19 +31,6 @@ const openCity = active().id;
   >
     {text}
   </h3>
-{/snippet}
-
-{#snippet fold(label: string)}
-  <summary
-    class="flex cursor-pointer list-none items-center justify-between gap-2 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 [&::-webkit-details-marker]:hidden"
-  >
-    {label}
-    <Icon
-      icon={FiChevronRight}
-      class="shrink-0 text-slate-400 transition-transform group-open:rotate-90 motion-reduce:transition-none dark:text-slate-500"
-      aria-hidden="true"
-    />
-  </summary>
 {/snippet}
 
 {#snippet sourceList(sources: readonly DataSource[])}
@@ -123,10 +100,9 @@ const openCity = active().id;
       {@render heading("Data sources")}
       <div class="mt-1">
         {#each CITIES as city (city.id)}
-          <details class="group" open={city.id === openCity}>
-            {@render fold(city.name)}
+          <SourceFold label={city.name}>
             {@render sourceList(CITY_SOURCES[city.id] ?? [])}
-          </details>
+          </SourceFold>
         {/each}
       </div>
       <div class="mt-4">
