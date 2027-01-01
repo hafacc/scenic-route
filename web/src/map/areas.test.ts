@@ -2,12 +2,8 @@ import { expect, test } from "bun:test";
 import type { Polygon as GeoPolygon, MultiPolygon, Position } from "geojson";
 import { encodePolygons } from "../../scripts/geometry";
 import type { Polygon } from "../../scripts/overpass";
-import {
-  areaFeatures,
-  decodePolygons,
-  historicLayers,
-  industrialLayer,
-} from "./areas";
+import { areaFeatures, decodePolygons, industrialLayer } from "./areas";
+import { mapStyle } from "./style";
 
 // Runs the real encoder (scripts/geometry.ts) into the real decoder, so a one-sided change fails.
 
@@ -115,10 +111,9 @@ test("abutting lots are filled without antialiased edges", () => {
   }
 });
 
-test("historic districts are a fill and an outline over one source", () => {
-  const layers = historicLayers("light");
-  expect(layers.map((layer) => layer.type)).toEqual(["fill", "line"]);
-  expect(
-    new Set(layers.map((layer) => ("source" in layer ? layer.source : null))),
-  ).toEqual(new Set(["historic"]));
+test("historic districts are one fill, with no outline", () => {
+  const layers = mapStyle("light").layers.filter(
+    (layer) => "source" in layer && layer.source === "historic",
+  );
+  expect(layers.map((layer) => layer.type)).toEqual(["fill"]);
 });

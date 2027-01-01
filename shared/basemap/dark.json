@@ -922,14 +922,6 @@
       "type": "fill"
     },
     {
-      "id": "historic-outline",
-      "layout": { "line-join": "round", "visibility": "none" },
-      "minzoom": 10,
-      "paint": { "line-color": "#d98f75", "line-opacity": 0.45, "line-width": 1 },
-      "source": "historic",
-      "type": "line"
-    },
-    {
       "id": "commercial",
       "layout": { "visibility": "none" },
       "minzoom": 9,
