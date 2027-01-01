@@ -52,17 +52,16 @@ private const val PREFETCH_DELAY_MS = 2000L
 internal const val DAY_MS = 24L * 60 * 60 * 1000
 
 /**
- * How the map looks: the theme in force, the instant drawn and the theme chosen.
+ * How the map looks: the theme in force and the instant drawn.
  * @property dark Whether the dark theme is in force.
  * @property epochMs The instant drawn.
- * @property theme The theme chosen.
  */
-data class MapLook(val dark: Boolean, val epochMs: Long, val theme: Theme)
+data class MapLook(val dark: Boolean, val epochMs: Long)
 
 /**
  * The full-screen map with the web's main page (lens mode): the panel with the lens row, the
  * search and the trip's fields; the lens's layers; the trip's markers; the location and its
- * follow button; the banners; and the menu (region, theme, Settings). While [covered] by Settings
+ * follow button; the banners; and the menu. While [covered] by Settings
  * or About, the location stops unless directions are open.
  */
 @Suppress("LongMethod") // the screen's parts and their effects, gathered in one place
@@ -126,12 +125,10 @@ fun MapScreen(
             app = app,
             region = region,
             location = if (launch.location || launch.fix != null) screen.following && routable else null,
-            theme = look.theme,
             actions = MapControls(
                 onRegion = screen::pickRegion,
                 onLocate = { screen.tapFollow(fix(), located.ask) },
                 onShare = { actions.onShare(viewLink(app, shareState(trip, model, lensState, trees.choice, screen))) },
-                onTheme = actions.onTheme,
                 onSettings = actions.onSettings,
                 onAbout = { actions.onAbout(region) },
             ),
@@ -183,10 +180,8 @@ private fun TripBack(trip: TripState, model: TripModel, plans: Plans, close: () 
 private fun TripState.markers(accent: Color, drawing: RouteDrawing?) =
     TripMarkerState(endpoints.manualStart?.point, endpoints.dest, pin, accent, drawing?.markers)
 
-/** What the map screen asks of the activity: the theme, Settings, About, sharing and a link to open. */
+/** What the map screen asks of the activity: Settings, About, sharing and a link to open. */
 class ScreenActions(
-    /** Keeps a theme choice. */
-    val onTheme: (Theme) -> Unit,
     /** Opens Settings. */
     val onSettings: () -> Unit,
     /** Opens About for the region in view. */

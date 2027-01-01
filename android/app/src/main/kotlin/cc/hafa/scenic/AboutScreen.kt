@@ -1,6 +1,6 @@
 package cc.hafa.scenic
 
-import androidx.activity.compose.BackHandler
+import android.icu.text.ListFormatter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,7 +27,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,25 +48,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import cc.hafa.scenic.core.CreditSource
 import cc.hafa.scenic.core.Region
+import java.util.Locale
 
-// The web's lens-mode wording; its dialog's text describes the explorer, which the app lacks.
-private fun intro(region: Region) =
-    "Scenic Route finds nicer ways to walk across ${region.nameInSentence}. Pick a lens — trees, shelter from " +
-        "the rain, history, street life or low pollen — and say where you're going; it offers a few routes that " +
-        "trade a little time for more of what the lens looks for, and shows how much of it each one picks up. " +
-        "The switches beside the lenses add sun or shade, fewer hills, and whether ferries count."
+// Lens mode in the web's words; its dialog's text describes the explorer, which the app lacks.
+private fun intro(regions: List<Region>) =
+    "Pick a lens — trees, shelter from the rain, history, street life or low pollen — and say where you're going. " +
+        "Scenic Route offers a few routes that trade a little time for more of what the lens looks for, and shows " +
+        "how much of it each one picks up. The switches beside the lenses add sun or shade, fewer hills, and " +
+        "whether ferries count. It works in ${NAME_LIST.format(regions.map(Region::nameInSentence))}."
 
-// The web's About page's pollen paragraph, verbatim.
-private const val POLLEN =
-    "The tree pollen overlay is an estimate, not a pollen count. It spreads each inventoried tree's expected " +
-        "pollen over its crown and a few dozen meters around it, colored by the kind of tree, and turns each " +
-        "kind on as its usual flowering season comes round on the date you pick. Canopy the tree inventories " +
-        "don't name is counted as the city's average mix at half weight and drawn in sage. Zoomed in, it also " +
-        "leans that spread up to 300 meters downwind with the hour's forecast wind from the National Weather " +
-        "Service. The forecast is for open ground; real streets steer and block the wind in ways this does not " +
-        "know. Tap a tree in its key to leave it out of the map. The Pollen lens, offered while something is in " +
-        "flower, walks you around the trees still switched on. On a windy hour it also counts pollen blown onto " +
-        "your route from trees upwind."
+// British, as the web's, for a list with no comma before "and".
+private val NAME_LIST = ListFormatter.getInstance(Locale.UK)
 
 private const val SITE_ABOUT = "https://scenic.hafa.cc/about"
 private const val SOURCE_CODE = "https://github.com/hafacc/scenic-route"
@@ -69,37 +67,67 @@ private const val SOURCE_CODE = "https://github.com/hafacc/scenic-route"
 private const val ICON_ART_SCALE = 108f / 72f
 
 /**
- * About: what the app does in lens mode, the pollen estimate, [region]'s data sources with their
- * licenses, links to the site and the source code, and the app's version. Back closes it.
+ * About: what the app does in lens mode, [region]'s data sources and the ones every region shares
+ * with their licenses, a page for each other region's, links to the site and the source code, and
+ * the app's version. Back closes it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(app: ScenicApplication, region: Region?, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val shown = region ?: app.regions.cities.first()
-    val sources = remember(shown.id) { app.credits.sources(shown.id) }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.about)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(contentPadding = padding) {
-            item { Header() }
-            item { Paragraph(intro(shown)) }
-            item { Paragraph(POLLEN) }
-            item { SectionTitle(stringResource(R.string.about_data, shown.name)) }
-            items(sources, key = CreditSource::label) { SourceRow(it) }
-            item { LinkRow(stringResource(R.string.about_more), SITE_ABOUT) }
-            item { LinkRow(stringResource(R.string.about_source), SOURCE_CODE) }
-            item { Version() }
+    val here = region ?: app.regions.cities.first()
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    Page(stringResource(R.string.about), onBack) { aboutItems(app, here) { opened = it.id } }
+    Over(opened, nothing = null) { id ->
+        val other = id?.let(app.regions::region)
+        if (other != null) {
+            Page(other.name, onBack = { opened = null }) {
+                items(app.credits.regions[other.id].orEmpty(), key = CreditSource::label) { SourceRow(it) }
+            }
         }
+    }
+}
+
+// A page with its title and back arrow over a scrolling list.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Page(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+    BackPage(onBack) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(title) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                        }
+                    },
+                )
+            },
+        ) { padding -> GroupedPage(padding, content) }
+    }
+}
+
+private fun LazyListScope.aboutItems(app: ScenicApplication, here: Region, onRegion: (Region) -> Unit) {
+    val others = app.regions.cities.filter { it.id != here.id }
+    item { Header() }
+    item { Paragraph(intro(app.regions.cities)) }
+    item { SectionTitle(stringResource(R.string.about_data, here.name)) }
+    items(app.credits.regions[here.id].orEmpty(), key = { "here ${it.label}" }) { SourceRow(it) }
+    item { SectionTitle(stringResource(R.string.about_everywhere)) }
+    items(app.credits.shared, key = { "shared ${it.label}" }) { SourceRow(it) }
+    item { Heading(stringResource(R.string.about_other_regions)) }
+    itemsIndexed(others, key = { _, other -> other.id }) { index, other ->
+        GroupRow(
+            GroupPlace(index, others.size),
+            other.name,
+            trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null) },
+            onClick = { onRegion(other) },
+        )
+    }
+    item {
+        Spacer(Modifier.height(24.dp))
+        LinkRow(GroupPlace(0, 2), stringResource(R.string.about_more), SITE_ABOUT)
+        LinkRow(GroupPlace(1, 2), stringResource(R.string.about_source), SOURCE_CODE)
+        Version()
     }
 }
 
@@ -172,14 +200,16 @@ private fun SourceRow(source: CreditSource) {
     ) { Text(source.label, style = MaterialTheme.typography.bodyMedium) }
 }
 
+// A row opening a page in the browser.
 @Composable
-private fun LinkRow(label: String, url: String) {
+private fun LinkRow(place: GroupPlace, label: String, url: String) {
     val context = LocalContext.current
-    ListItem(
-        modifier = Modifier.clickable(role = Role.Button) {
-            context.openLink(url)
-        },
-    ) { Text(label, color = MaterialTheme.colorScheme.primary) }
+    GroupRow(
+        place,
+        label,
+        trailing = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
+        onClick = { context.openLink(url) },
+    )
 }
 
 // The app's version and build, as plain small text.
@@ -189,7 +219,7 @@ private fun Version() {
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
     Text(
         stringResource(R.string.about_version, info.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(info)),
-        Modifier.padding(PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)),
+        Modifier.padding(PaddingValues(start = 32.dp, end = 32.dp, top = 12.dp, bottom = 24.dp)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

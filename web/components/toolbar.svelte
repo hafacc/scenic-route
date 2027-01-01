@@ -231,15 +231,7 @@ function openAbout(): void {
             onclick={installApp}
             class={`${MENU_ITEM} ${MENU_DIVIDER}`}
           >
-            <Icon icon={FiDownload} />
-            <span class="flex min-w-0 flex-col">
-              <span>Install app</span>
-              <span
-                class="mt-0.5 text-xs font-normal text-slate-400 dark:text-slate-500"
-              >
-                Add it to your home screen
-              </span>
-            </span>
+            <Icon icon={FiDownload} />Install app
           </button>
         {/if}
         <a
@@ -250,15 +242,7 @@ function openAbout(): void {
           onclick={closeMenu}
           class={`${MENU_ITEM} ${MENU_DIVIDER}`}
         >
-          <Icon icon={FiMessageSquare} />
-          <span class="flex min-w-0 flex-col">
-            <span>Feedback</span>
-            <span
-              class="mt-0.5 text-xs font-normal text-slate-400 dark:text-slate-500"
-            >
-              Tell me about a problem or an idea
-            </span>
-          </span>
+          <Icon icon={FiMessageSquare} />Feedback
         </a>
         <button
           type="button"

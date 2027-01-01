@@ -26,7 +26,9 @@ class ClearStoredMapsTest {
     fun theButtonAsksAndCancelLeavesSettingsAsItWas() {
         val app = compose.activity.application as ScenicApplication
         app.start()
-        compose.setContent { ScenicTheme(dark = false) { SettingsScreen(app, onBack = {}) } }
+        compose.setContent {
+            ScenicTheme(dark = false) { SettingsScreen(app, Theme.SYSTEM, onTheme = {}, onBack = {}) }
+        }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Clear stored maps"))
         compose.onNodeWithText("Clear stored maps").performClick()
         compose.onNodeWithText("Clear stored maps?").assertIsDisplayed()

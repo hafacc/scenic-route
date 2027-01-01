@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -18,11 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,7 +51,6 @@ internal class MapControls(
     val onRegion: (Region) -> Unit,
     val onLocate: () -> Unit,
     val onShare: () -> Unit,
-    val onTheme: (Theme) -> Unit,
     val onSettings: () -> Unit,
     val onAbout: () -> Unit,
 )
@@ -60,29 +61,30 @@ private const val FEEDBACK_URL = "https://github.com/hafacc/scenic-route/issues/
 // The widest a banner gets on a wide window.
 private val BANNER_WIDTH = 480.dp
 
-/** How far the map's buttons stand from the screen's top and end. */
-internal val CONTROL_MARGIN = 16.dp
+/** How far the map's buttons' touch targets stand from the screen's top and end. */
+internal val CONTROL_MARGIN = 12.dp
 
-/** A map button's side. */
-internal val CONTROL_SIZE = 40.dp
+/** The side of a map button's touch target, which its circle sits in the middle of. */
+internal val CONTROL_TARGET = 48.dp
 
-/** Which list the menu shows: its rows, or one row's choices. */
-private enum class MenuPage { ROWS, REGION, THEME }
+// A map button's circle, and the gap between two touch targets, which leaves 16 dp between circles.
+private val CONTROL_SIZE = 40.dp
+private val CONTROL_GAP = 8.dp
 
 // Follow (when the location is offered; `location` says whether a usable fix is followed), share and the menu, top end:
 // a column, or over a side panel a row.
-@Suppress("LongParameterList") // the region and theme each menu page marks, and what the buttons do
+@Suppress("LongParameterList") // the region the menu names, what the buttons do and where they stand
 @Composable
 internal fun Controls(
     app: ScenicApplication,
     region: Region,
     location: Boolean?,
-    theme: Theme,
     actions: MapControls,
     inRow: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var page by remember { mutableStateOf<MenuPage?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     val buttons = @Composable {
         if (location != null) {
             val icon = if (location) R.drawable.ic_my_location else R.drawable.ic_location_searching
@@ -90,39 +92,19 @@ internal fun Controls(
         }
         MapButton(R.drawable.ic_share, R.string.share, actions.onShare)
         Box {
-            MapButton(R.drawable.ic_more_vert, R.string.menu) { page = MenuPage.ROWS }
-            DropdownMenu(expanded = page != null, onDismissRequest = { page = null }) {
-                when (page) {
-                    MenuPage.REGION -> for (city in app.regions.cities) {
-                        DropdownMenuItem(
-                            text = { Text(city.name) },
-                            leadingIcon = { Checked(city.id == region.id) },
-                            onClick = {
-                                page = null
-                                actions.onRegion(city)
-                            },
-                        )
-                    }
-                    MenuPage.THEME -> for (option in Theme.entries) {
-                        DropdownMenuItem(
-                            text = { Text(option.label) },
-                            leadingIcon = { Checked(option == theme) },
-                            onClick = {
-                                page = null
-                                actions.onTheme(option)
-                            },
-                        )
-                    }
-                    else -> MenuRows(actions, onPage = { page = it }, close = { page = null })
-                }
-            }
+            MapButton(R.drawable.ic_more_vert, R.string.menu) { menu = true }
+            MapMenu(menu, region, actions, onRegion = { choosing = true }, onClose = { menu = false })
         }
     }
     val place = modifier.safeDrawingPadding().padding(top = CONTROL_MARGIN, end = CONTROL_MARGIN)
     if (inRow) {
-        Row(place, horizontalArrangement = Arrangement.spacedBy(16.dp)) { buttons() }
+        Row(place, horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP)) { buttons() }
     } else {
-        Column(place, verticalArrangement = Arrangement.spacedBy(16.dp)) { buttons() }
+        Column(place, verticalArrangement = Arrangement.spacedBy(CONTROL_GAP)) { buttons() }
+    }
+    if (choosing) {
+        val choices = app.regions.cities.map { Choice(it, it.name) }
+        ChoiceDialog(R.string.region, choices, region, onDismiss = { choosing = false }, onChoose = actions.onRegion)
     }
 }
 
@@ -131,70 +113,63 @@ internal fun Controls(
 private fun MapButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(CONTROL_SIZE).semantics { role = Role.Button },
+        modifier = Modifier.semantics { role = Role.Button },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         shadowElevation = 3.dp,
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), stringResource(label)) }
+        // Sized here and not on the surface, which reserves the touch target around it.
+        Box(Modifier.size(CONTROL_SIZE), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), stringResource(label))
+        }
     }
 }
 
-@Composable
-private fun Checked(checked: Boolean) {
-    if (checked) {
-        Icon(painterResource(R.drawable.ic_check), null)
-    } else {
-        Spacer(Modifier.size(24.dp))
-    }
-}
+/** One row of the menu: its icon, its label and, for Region, the one in view. */
+private class MenuRow(
+    @DrawableRes val icon: Int,
+    @StringRes val label: Int,
+    val detail: String? = null,
+    val onClick: () -> Unit,
+)
 
-// The menu's rows in the web's order less the rows the apps leave out: Region, Theme, Feedback, Settings, About.
+// The menu under its button: Region, then About, Settings and Feedback, every measure Material's own.
 @Composable
-private fun MenuRows(actions: MapControls, onPage: (MenuPage) -> Unit, close: () -> Unit) {
+private fun MapMenu(
+    open: Boolean,
+    region: Region,
+    actions: MapControls,
+    onRegion: () -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
-    val more = @Composable { Icon(painterResource(R.drawable.ic_chevron_right), null) }
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.region)) },
-        trailingIcon = more,
-        onClick = { onPage(MenuPage.REGION) },
+    val rows = listOf(
+        MenuRow(R.drawable.ic_map, R.string.region, region.name, onRegion),
+        MenuRow(R.drawable.ic_info, R.string.about, onClick = actions.onAbout),
+        MenuRow(R.drawable.ic_settings, R.string.settings, onClick = actions.onSettings),
+        MenuRow(R.drawable.ic_chat_bubble, R.string.feedback) { context.openLink(FEEDBACK_URL) },
     )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.theme)) },
-        trailingIcon = more,
-        onClick = { onPage(MenuPage.THEME) },
-    )
-    DropdownMenuItem(
-        text = {
-            Column {
-                Text(stringResource(R.string.feedback))
-                Text(
-                    stringResource(R.string.feedback_detail),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    DropdownMenuPopup(expanded = open, onDismissRequest = onClose) {
+        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+            rows.forEachIndexed { index, row ->
+                // Region is about the map; the rest are about the app.
+                if (index == 1) HorizontalDivider(Modifier.padding(MenuDefaults.HorizontalDividerPadding))
+                DropdownMenuItem(
+                    onClick = {
+                        onClose()
+                        row.onClick()
+                    },
+                    text = { Text(stringResource(row.label)) },
+                    shape = MenuDefaults.itemShape(index, rows.size).shape,
+                    leadingIcon = {
+                        Icon(painterResource(row.icon), null, Modifier.size(MenuDefaults.LeadingIconSize))
+                    },
+                    supportingText = row.detail?.let { { Text(it) } },
                 )
             }
-        },
-        onClick = {
-            close()
-            context.openLink(FEEDBACK_URL)
-        },
-    )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.settings)) },
-        onClick = {
-            close()
-            actions.onSettings()
-        },
-    )
-    DropdownMenuItem(
-        text = { Text(stringResource(R.string.about)) },
-        onClick = {
-            close()
-            actions.onAbout()
-        },
-    )
+        }
+    }
 }
 
 // The banner slot over the layer card: the basemap failing, a newer data generation, and the location blocked.

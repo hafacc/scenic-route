@@ -23,9 +23,6 @@ data class CreditSource(val label: String, val detail: String, val license: Stri
  * @property shared The sources every region shares.
  */
 class Credits(val regions: Map<String, List<CreditSource>>, val shared: List<CreditSource>) {
-    /** A region's sources, then the shared ones, as the web's About lists them. */
-    fun sources(region: String): List<CreditSource> = regions[region].orEmpty() + shared
-
     /** Reads credits. */
     companion object {
         /** Reads `credits.json`. */

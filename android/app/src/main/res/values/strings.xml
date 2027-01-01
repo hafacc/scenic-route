@@ -7,11 +7,12 @@
     <string name="about">About</string>
     <string name="about_tagline">Nicer ways to walk the city</string>
     <string name="about_data">%s data</string>
+    <string name="about_everywhere">All regions</string>
+    <string name="about_other_regions">Other regions</string>
     <string name="about_more">More about Scenic Route</string>
     <string name="about_source">Source code</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="feedback">Feedback</string>
-    <string name="feedback_detail">Tell me about a problem or an idea</string>
     <string name="menu">Menu</string>
     <string name="back">Back</string>
     <string name="dismiss">Dismiss</string>
@@ -33,8 +34,10 @@
     <string name="disclosure_body">Scenic Route collects location data to remember the streets you walk, even when the app is closed or not in use, while your phone senses you walking. It is kept on this phone alone — never synced or sent — so a route can prefer familiar streets or new ones.</string>
     <string name="disclosure_continue">Continue</string>
     <string name="disclosure_not_now">Not now</string>
+    <string name="appearance">Appearance</string>
     <string name="offline_maps">Offline maps</string>
     <string name="offline_caption">Ground you have looked at is kept, so a walk works with no signal. The routes themselves are always kept.</string>
+    <string name="storage_limit">Storage limit</string>
     <string name="clear_stored_maps">Clear stored maps</string>
     <string name="clear_title">Clear stored maps?</string>
     <string name="clear_body">This erases the maps kept from places you have looked at. Downloaded regions stay.</string>
@@ -45,7 +48,7 @@
     <string name="cellular_title">Download on mobile data?</string>
     <string name="wait_for_wifi">Wait for Wi-Fi</string>
     <string name="cancel">Cancel</string>
-    <string name="remove_download">Remove download</string>
+    <string name="remove">Remove</string>
     <string name="where_to">Where to?</string>
     <string name="my_location">My location</string>
     <string name="pick_a_start">Pick a starting point</string>

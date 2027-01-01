@@ -1,21 +1,28 @@
 import AppCore
 import SwiftUI
 
-/// About: what the app does in lens mode, the pollen estimate, the region's data sources, and
-/// links to the site and the source code.
+/// About: what the app does in lens mode, every region's data sources, and links to the
+/// site and the source code.
 struct AboutView: View {
+  /// The map's region, whose sources are open from the start.
   let region: Region
+  /// Every region.
+  let regions: [Region]
+  /// The data sources.
   let credits: Credits
 
   @Environment(\.dismiss) private var dismiss
+  // The regions opened or closed by hand.
+  @State private var unfolded: [String: Bool] = [:]
 
-  // The web's lens-mode wording; its dialog's text describes the explorer, which the app lacks.
+  // Lens mode in the web's words; its dialog's text describes the explorer, which the app lacks.
   private var intro: String {
-    "Scenic Route finds nicer ways to walk across \(region.inSentence). Pick a lens — trees, shelter from the rain, history, street life or low pollen — and say where you're going; it offers a few routes that trade a little time for more of what the lens looks for, and shows how much of it each one picks up. The switches beside the lenses add sun or shade, fewer hills, and whether ferries count."
+    // British, as the web's, for a list with no comma before "and".
+    let names = regions.map(\.inSentence).formatted(
+      .list(type: .and).locale(Locale(identifier: "en_GB")))
+    return
+      "Pick a lens — trees, shelter from the rain, history, street life or low pollen — and say where you're going. Scenic Route offers a few routes that trade a little time for more of what the lens looks for, and shows how much of it each one picks up. The switches beside the lenses add sun or shade, fewer hills, and whether ferries count. It works in \(names)."
   }
-
-  private static let pollen =
-    "The tree pollen overlay is an estimate, not a pollen count. It spreads each inventoried tree's expected pollen over its crown and a few dozen meters around it, colored by the kind of tree, and turns each kind on as its usual flowering season comes round on the date you pick. Canopy the tree inventories don't name is counted as the city's average mix at half weight and drawn in sage. Zoomed in, it also leans that spread up to 300 meters downwind with the hour's forecast wind from the National Weather Service. The forecast is for open ground; real streets steer and block the wind in ways this does not know. Tap a tree in its key to leave it out of the map. The Pollen lens, offered while something is in flower, walks you around the trees still switched on. On a windy hour it also counts pollen blown onto your route from trees upwind."
 
   private var version: String {
     let info = Bundle.main.infoDictionary
@@ -41,13 +48,17 @@ struct AboutView: View {
           }
           .accessibilityElement(children: .combine)
           Text(intro)
-          Text(Self.pollen)
         }
         .listRowSeparator(.hidden)
-        Section("\(region.name) data") {
-          ForEach(credits.sources(for: region.id), id: \.label) { source in
-            SourceRow(source: source)
+        Section("Data sources") {
+          ForEach(regions) { city in
+            DisclosureGroup(city.name, isExpanded: isUnfolded(city)) {
+              ForEach(credits.regions[city.id] ?? [], id: \.label) { SourceRow(source: $0) }
+            }
           }
+        }
+        Section("All regions") {
+          ForEach(credits.shared, id: \.label) { SourceRow(source: $0) }
         }
         Section {
           Link(destination: URL(string: "https://scenic.hafa.cc/about")!) {
@@ -69,6 +80,12 @@ struct AboutView: View {
       }
     }
     .presentationDetents([.large])
+  }
+
+  private func isUnfolded(_ city: Region) -> Binding<Bool> {
+    Binding(
+      get: { unfolded[city.id] ?? (city.id == region.id) },
+      set: { unfolded[city.id] = $0 })
   }
 }
 
