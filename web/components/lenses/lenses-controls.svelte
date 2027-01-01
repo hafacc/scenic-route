@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
+import { MediaQuery } from "svelte/reactivity";
 import { lensIconHref } from "../../src/lenses/favicon";
 import {
   type LensId,
@@ -43,6 +44,8 @@ const lenses = $derived(lensesForCity(city, lensDay.current));
 const lens = $derived(lensForCity(city, deck.lensId, lensDay.current));
 
 const color = $derived(lens.color);
+// The browser's own setting, not the site's theme button, so the icon matches the tabs around it.
+const darkTabs = new MediaQuery("(prefers-color-scheme: dark)");
 // Both are restored on unmount, so Explorer and the installed app keep the app's green.
 $effect(() => {
   const tint = color;
@@ -53,7 +56,10 @@ $effect(() => {
   );
   const iconWas = icon?.getAttribute("href") ?? null;
   const themeWas = themeColor?.getAttribute("content") ?? null;
-  icon?.setAttribute("href", lensIconHref(tint));
+  icon?.setAttribute(
+    "href",
+    lensIconHref(tint, darkTabs.current ? "dark" : "light"),
+  );
   themeColor?.setAttribute("content", tint);
   return () => {
     if (iconWas !== null) {

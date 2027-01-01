@@ -6,17 +6,17 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <!-- The hole at the pivot: the circle winds against the square, so it is left out. -->
-    <clip-path android:pathData="M0,0 H108 V108 H0 Z M56.88,55.44 A2.88,2.88 0 1 0 51.12,55.44 A2.88,2.88 0 1 0 56.88,55.44 Z" />
+    <clip-path android:pathData="M0,0 H108 V108 H0 Z M56.88,58.896 A2.88,2.88 0 1 0 51.12,58.896 A2.88,2.88 0 1 0 56.88,58.896 Z" />
     <path
         android:fillColor="#2f6b52"
-        android:pathData="M54,55.44 C58.752,59.717 67.306,59.717 73.008,55.44 C67.306,51.163 58.752,51.163 54,55.44 Z" />
+        android:pathData="M54,58.896 C58.752,63.173 67.306,63.173 73.008,58.896 C67.306,54.619 58.752,54.619 54,58.896 Z" />
     <path
         android:fillColor="#2f6b52"
-        android:pathData="M54,55.44 C49.723,60.192 49.723,68.746 54,74.448 C58.277,68.746 58.277,60.192 54,55.44 Z" />
+        android:pathData="M54,58.896 C49.723,63.648 49.723,72.202 54,77.904 C58.277,72.202 58.277,63.648 54,58.896 Z" />
     <path
         android:fillColor="#2f6b52"
-        android:pathData="M54,55.44 C49.248,51.163 40.694,51.163 34.992,55.44 C40.694,59.717 49.248,59.717 54,55.44 Z" />
+        android:pathData="M54,58.896 C49.248,54.619 40.694,54.619 34.992,58.896 C40.694,63.173 49.248,63.173 54,58.896 Z" />
     <path
         android:fillColor="#34d399"
-        android:pathData="M54,55.44 C60.48,48.24 60.48,35.28 54,26.64 C47.52,35.28 47.52,48.24 54,55.44 Z" />
+        android:pathData="M54,58.896 C60.48,51.696 60.48,38.736 54,30.096 C47.52,38.736 47.52,51.696 54,58.896 Z" />
 </vector>

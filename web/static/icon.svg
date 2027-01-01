@@ -1,17 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 100 100">
+  <!-- dark follows the browser, not the site's theme button, so the tab matches the tabs around it -->
+  <style>
+    .tile { fill: #f3f1e7 }
+    .side { fill: #9cc9a9 }
+    .north { fill: #0f5e4f }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #0d1a14 }
+      .side { fill: #2f6b52 }
+      .north { fill: #34d399 }
+    }
+  </style>
   <defs>
     <path id="leaf" d="M0 0 C 9 -10, 9 -28, 0 -40 C -9 -28, -9 -10, 0 0 Z"/>
     <clipPath id="hole">
-      <path clip-rule="evenodd" d="M0 0H100V100H0Z M54 52A4 4 0 1 0 46 52A4 4 0 1 0 54 52Z"/>
+      <path clip-rule="evenodd" d="M0 0H100V100H0Z M54 56.8A4 4 0 1 0 46 56.8A4 4 0 1 0 54 56.8Z"/>
     </clipPath>
   </defs>
-  <rect width="100" height="100" rx="22" fill="#f3f1e7"/>
+  <rect class="tile" width="100" height="100" rx="22"/>
   <g clip-path="url(#hole)">
-    <g transform="translate(50 52)">
-      <use href="#leaf" fill="#9cc9a9" transform="rotate(90) scale(0.66)"/>
-      <use href="#leaf" fill="#9cc9a9" transform="rotate(180) scale(0.66)"/>
-      <use href="#leaf" fill="#9cc9a9" transform="rotate(270) scale(0.66)"/>
-      <use href="#leaf" fill="#0f5e4f"/>
+    <g transform="translate(50 56.8)">
+      <use class="side" href="#leaf" transform="rotate(90) scale(0.66)"/>
+      <use class="side" href="#leaf" transform="rotate(180) scale(0.66)"/>
+      <use class="side" href="#leaf" transform="rotate(270) scale(0.66)"/>
+      <use class="north" href="#leaf"/>
     </g>
   </g>
 </svg>
