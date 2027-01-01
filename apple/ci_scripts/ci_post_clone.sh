@@ -1,7 +1,7 @@
 #!/bin/sh
 # Xcode Cloud runs this after cloning. It has no Rust, so this installs rustup and builds the
 # core's xcframework and Swift bindings, which the AppCore package needs and git does not hold.
-# The `tests` workflow, which .github/workflows/build.yml waits for, also checks the project file
+# The `tests` workflow, which .github/workflows/xcode-cloud.yml waits for, also checks the project file
 # and the formatting first.
 set -eu
 

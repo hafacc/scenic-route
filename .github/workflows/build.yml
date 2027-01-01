@@ -49,7 +49,7 @@ jobs:
             all:
               - .github/workflows/build.yml
             web:
-              - '!{apple/**,android/**,.github/workflows/android*.yml}'
+              - '!{apple/**,android/**,.github/workflows/android*.yml,.github/workflows/ios-cut.yml,.github/workflows/xcode-cloud.yml}'
             android:
               - android/**
               - crates/core/**
@@ -223,57 +223,10 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android.yml
 
-  # The iPhone tests run in Xcode Cloud, because GitHub's Macs are often all taken: wait for its
-  # `tests` workflow on this commit and take its result.
   xcode-cloud:
     needs: changes
     if: needs.changes.outputs.apple == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 243 # past the script's own limit, so that its message shows
+    uses: ./.github/workflows/xcode-cloud.yml
     permissions:
+      contents: read # its checkout, which only a cut asks for
       checks: read # see xcode cloud's result
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          # a pull request's own last commit; github.sha there is github's merge of it into main
-          commit: ${{ github.event.pull_request.head.sha || github.sha }}
-          workflow: tests
-          actions: '["Test - iOS"]' # all must have run; any other must pass too
-          appear_seconds: 7200 # its queue can be hours long
-          finish_seconds: 14400 # from the job's start; Rust builds from scratch there
-          poll_seconds: 15
-        run: |
-          while true; do
-            # a failed call decides nothing; the next one may work
-            state=unknown
-            if checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs?per_page=100" \
-              --jq '.check_runs[]'); then
-              # xcode cloud names a check "<product> | <workflow> | <action> - <platform>"; a rebuild
-              # can leave the earlier check in place, so only the newest of each name counts
-              state=$(jq -rs --arg workflow "$workflow" --argjson actions "$actions" '
-                map(select(.app.name == "Xcode Cloud") | .path = (.name | ascii_downcase | split(" | "))
-                  | select(.path[-2] == ($workflow | ascii_downcase)))
-                | group_by(.path) | map(max_by(.id))
-                | map(.path[-1]) as $found
-                | ($actions | map(select(ascii_downcase | IN($found[]) | not))) as $missing
-                | if any(.status == "completed" and .conclusion != "success") then "failed"
-                  elif $missing != [] then "missing \($missing | join(", "))"
-                  elif all(.status == "completed") then "passed"
-                  else "running" end' <<< "$checks") || state=unknown
-            fi
-            echo "${SECONDS}s: $state"
-
-            if [ "$state" = passed ]; then
-              exit 0
-            elif [ "$state" = failed ]; then
-              echo "::error::Xcode Cloud's $workflow workflow did not pass on $commit. Its check on the commit links to the build."
-              exit 1
-            elif [[ "$state" = missing* ]] && [ "$SECONDS" -ge "$appear_seconds" ]; then
-              echo "::error::Xcode Cloud never ran ${state#missing } on $commit. Start its $workflow workflow for that commit in App Store Connect, then re-run this job."
-              exit 1
-            elif [ "$SECONDS" -ge "$finish_seconds" ]; then
-              echo "::error::No result from Xcode Cloud's $workflow workflow on $commit in $((finish_seconds / 60)) minutes. Once it has finished, re-run this job."
-              exit 1
-            fi
-            sleep "$poll_seconds"
-          done

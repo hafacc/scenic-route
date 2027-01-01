@@ -46,8 +46,8 @@ targets:
       # Listed apart so it isn't copied in as a resource.
       - path: App/Info.plist
         buildPhase: none
-      # What the app and its core read that Apple asks a reason for: its own settings, and the
-      # sizes and dates of the store's files.
+      # What the app and its core read that Apple asks a reason for: its own settings, the
+      # sizes and dates of the store's files, and the disk they are on, which its SQLite looks at.
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources
       # The map style, its glyphs, the regions, the lenses and their key, and the tree data manifest,
