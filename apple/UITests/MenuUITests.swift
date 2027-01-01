@@ -65,6 +65,7 @@ final class MenuUITests: XCTestCase {
       reach(app.staticTexts["Tree pollen"].firstMatch)
       keep("ios-about-all-\(theme)")
       reach(app.staticTexts["Source code"].firstMatch)
+      XCTAssertTrue(app.staticTexts["Privacy policy"].firstMatch.exists)
       keep("ios-about-end-\(theme)")
     }
   }

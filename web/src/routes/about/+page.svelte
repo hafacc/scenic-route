@@ -8,7 +8,7 @@ import { CITIES, citiesInSentence } from "../../cities";
 import { CITY_SOURCES, type DataSource, SHARED_SOURCES } from "../../credits";
 import { FiExternalLink, SiGithub } from "../../icons/glyphs";
 import type { LensId } from "../../lenses/lenses";
-import { EXPLORER_PAGE, LENSES_PAGE } from "../../pages";
+import { EXPLORER_PAGE, LENSES_PAGE, PRIVACY_PAGE } from "../../pages";
 import { pageMetadata, REPO_URL } from "../../site";
 
 // Whole strings, since a line break inside markup text would reach the DOM.
@@ -173,6 +173,12 @@ const CITY_CREDITS = CITIES.flatMap((city) => {
       class="text-brand-600 hover:underline dark:text-brand-400"
     >
       {EXPLORER_PAGE.label}
+    </a>
+    <a
+      href={PRIVACY_PAGE.href}
+      class="text-brand-600 hover:underline dark:text-brand-400"
+    >
+      {PRIVACY_PAGE.label}
     </a>
     <a
       href={REPO_URL}

@@ -59,6 +59,7 @@ class PagesTest {
             back()
             compose.onNodeWithText("Other regions").assertIsDisplayed()
         }
+        scrollTo("Privacy policy")
         assertEquals(0, closed)
         back()
         assertEquals(1, closed)

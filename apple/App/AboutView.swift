@@ -64,6 +64,9 @@ struct AboutView: View {
           Link(destination: URL(string: "https://scenic.hafa.cc/about")!) {
             Label("More about Scenic Route", systemImage: "info.circle")
           }
+          Link(destination: URL(string: "https://scenic.hafa.cc/privacy")!) {
+            Label("Privacy policy", systemImage: "hand.raised")
+          }
           Link(destination: URL(string: "https://github.com/hafacc/scenic-route")!) {
             Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
           }

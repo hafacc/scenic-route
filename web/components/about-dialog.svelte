@@ -8,7 +8,7 @@ import {
   FiX,
   SiGithub,
 } from "../src/icons/glyphs";
-import { ABOUT_PAGE } from "../src/pages";
+import { ABOUT_PAGE, PRIVACY_PAGE } from "../src/pages";
 import { REPO_URL } from "../src/site";
 import BrandMark from "./brand-mark.svelte";
 import { useCity } from "./city-context";
@@ -144,6 +144,12 @@ const openCity = active().id;
         class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
       >
         <Icon icon={FiInfo} class="h-3.5 w-3.5" aria-hidden="true" />{MORE}
+      </a>
+      <a
+        href={PRIVACY_PAGE.href}
+        class="inline-flex items-center text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+      >
+        {PRIVACY_PAGE.label}
       </a>
       <a
         href={REPO_URL}
