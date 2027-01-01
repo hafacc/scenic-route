@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 private const val BAR = "bar"
 private const val CLOSE = "close"
 
-/** The lens row, whose chosen lens drops its name when a trip's buttons leave the lenses too little room. */
+/** The lens row, whose chosen lens is named only with no trip open. */
 @RunWith(AndroidJUnit4::class)
 class LensBarTest {
     @get:Rule
@@ -70,14 +70,17 @@ class LensBarTest {
     }
 
     @Test
-    fun theChosenLensDropsItsNameOnlyWhenATripLeavesTooLittleRoom() {
+    fun theChosenLensIsNamedOnlyWithNoTripOpen() {
         show()
         assertRow(411.dp, buttons = 0, named = true)
-        assertRow(411.dp, buttons = 1, named = true)
+        assertRow(411.dp, buttons = 1, named = false)
         assertRow(411.dp, buttons = 2, named = false)
         assertRow(393.dp, buttons = 2, named = false)
         assertRow(360.dp, buttons = 1, named = false)
         assertRow(360.dp, buttons = 2, named = false)
+        // Wide enough for the name too.
+        assertRow(800.dp, buttons = 2, named = false)
+        assertRow(411.dp, buttons = 0, named = true)
     }
 
     @Test
