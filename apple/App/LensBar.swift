@@ -32,8 +32,8 @@ struct SwitchesOffered {
 
 /// The sheet's first row, as the web's lens-bar.svelte on a phone: the lens row, then beside a
 /// divider the routing switches the region answers, which never scroll away, then ``trailing``,
-/// beside which the picked lens drops its name when the lenses don't all fit. It grows with the
-/// text size up to the largest short of the accessibility sizes, where the row still fits.
+/// beside which no lens is named. It grows with the text size up to the largest short of the
+/// accessibility sizes, where the row still fits.
 struct LensBar<Trailing: View>: View {
   let lenses: [Lens]
   let active: String
@@ -83,8 +83,8 @@ extension LensBar where Trailing == EmptyView {
   }
 }
 
-/// The lens chips, as lens-row.svelte: only the picked one is named and filled with its color. A
-/// crowded row whose chips don't all fit leaves that name out too.
+/// The lens chips, as lens-row.svelte: only the picked one is filled with its color and, unless the
+/// row is crowded, named.
 private struct LensRow: View {
   let lenses: [Lens]
   let active: String
@@ -93,31 +93,17 @@ private struct LensRow: View {
   @ScaledMetric(relativeTo: .body) private var side: CGFloat = 32
 
   var body: some View {
-    Group {
-      if crowded {
-        ViewThatFits(in: .horizontal) {
-          chips(named: true)
-          scroller(named: false)
+    LensScroller(active: active) {
+      HStack(spacing: 4) {
+        ForEach(lenses) { lens in
+          LensChip(lens: lens, picked: lens.id == active, named: !crowded) { pick(lens.id) }
+            .id(lens.id)
         }
-      } else {
-        scroller(named: true)
       }
     }
+    .animation(.snappy(duration: 0.25), value: crowded)
     // Outside the scroller, which takes no taps past its own height.
     .padding(.vertical, (side - max(side, 44)) / 2)
-  }
-
-  private func scroller(named: Bool) -> some View {
-    LensScroller(active: active) { chips(named: named) }
-  }
-
-  private func chips(named: Bool) -> some View {
-    HStack(spacing: 4) {
-      ForEach(lenses) { lens in
-        LensChip(lens: lens, picked: lens.id == active, named: named) { pick(lens.id) }
-          .id(lens.id)
-      }
-    }
   }
 }
 

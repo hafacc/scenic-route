@@ -149,11 +149,10 @@ struct MapScreen: View {
       map
         .sheet(isPresented: .constant(true)) {
           sheet
-            .onGeometryChange(for: [CGFloat].self) {
-              [$0.size.height, $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom]
-            } action: { heights in
-              trip.sheetMeasured(
-                height: heights[0], outer: heights[1], screen: screenSize.size.height)
+            .onGeometryChange(for: CGFloat.self) {
+              $0.size.height
+            } action: { height in
+              trip.sheetMeasured(height: height, screen: screenSize.size.height)
             }
         }
     }
