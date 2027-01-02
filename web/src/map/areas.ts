@@ -16,23 +16,13 @@ import { glZoom } from "./zoom";
 
 // Historic districts and industrial lots, each one GeoJSON source of filled polygons.
 
-/** The two area overlays; each is its own source id. */
+/** The two area overlays; each is its own source id and layer id. */
 export type AreaOverlayId = "historic" | "industrial";
-
-/** The outline layer drawn over the historic districts' fill. */
-const HISTORIC_OUTLINE_LAYER = "historic-outline";
-
-/** Each area overlay's layers, which turn on and off together. */
-export const AREA_LAYERS: Record<AreaOverlayId, readonly string[]> = {
-  historic: ["historic", HISTORIC_OUTLINE_LAYER],
-  industrial: ["industrial"],
-};
 
 // Shown from this tile zoom, as the worker images were.
 const AREAS_MIN_ZOOM = 11;
 // Streets and buildings under an area read through; a layer opacity, so areas that overlap do not darken.
 const FILL_OPACITY = 0.45;
-const OUTLINE_WIDTH_PX = 1;
 
 /** Read the encodePolygons layout (scripts/geometry.ts): per polygon, its rings, filled even-odd. */
 export function decodePolygons(buffer: ArrayBuffer): Polyline[][] {
@@ -121,33 +111,19 @@ export function areaFeatures(
   return { type: "FeatureCollection", features };
 }
 
-/** The historic districts' fill and its outline, which stands in for the old soft edge. */
-export function historicLayers(theme: ThemeName): LayerSpecification[] {
-  return [
-    {
-      id: "historic",
-      type: "fill",
-      source: "historic",
-      minzoom: glZoom(AREAS_MIN_ZOOM),
-      layout: { visibility: "none" },
-      paint: {
-        "fill-color": HISTORIC_COLOR[theme],
-        "fill-layer-opacity": FILL_OPACITY,
-      },
+/** The historic districts' fill. */
+export function historicLayer(theme: ThemeName): LayerSpecification {
+  return {
+    id: "historic",
+    type: "fill",
+    source: "historic",
+    minzoom: glZoom(AREAS_MIN_ZOOM),
+    layout: { visibility: "none" },
+    paint: {
+      "fill-color": HISTORIC_COLOR[theme],
+      "fill-layer-opacity": FILL_OPACITY,
     },
-    {
-      id: HISTORIC_OUTLINE_LAYER,
-      type: "line",
-      source: "historic",
-      minzoom: glZoom(AREAS_MIN_ZOOM),
-      layout: { visibility: "none", "line-join": "round" },
-      paint: {
-        "line-color": HISTORIC_COLOR[theme],
-        "line-layer-opacity": FILL_OPACITY,
-        "line-width": OUTLINE_WIDTH_PX,
-      },
-    },
-  ];
+  };
 }
 
 /** The industrial lots' fill. */

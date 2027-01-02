@@ -13,7 +13,7 @@ import { BASEMAP_SOURCE, basemapLayers } from "../basemap/rules";
 import type { ThemeName } from "../theme/palette";
 import { STROKE_MIN_ZOOM } from "../tiles/path-strokes";
 import { GLYPHS_URL, tileTemplate } from "../tiles/source";
-import { historicLayers, industrialLayer } from "./areas";
+import { historicLayer, industrialLayer } from "./areas";
 import { ferryLayer, highwayLayers } from "./lines";
 import { POINT_OVERLAYS, pointDotLayer, pointNameLayer } from "./points";
 import { ROUTE_SOURCE, routeLayers } from "./route";
@@ -235,7 +235,7 @@ export function mapStyle(theme: ThemeName): StyleSpecification {
       ...IMAGE_OVERLAYS.slice(0, WASHES_BELOW).map(imageLayer),
       streetScoreLayer(theme),
       treeDotsLayer(),
-      ...historicLayers(theme),
+      historicLayer(theme),
       industrialLayer(theme),
       ...IMAGE_OVERLAYS.slice(WASHES_BELOW, TREE_COVER_BELOW).map(imageLayer),
       imageLayer(overlayNamed("tree-cover-pyramid")),
