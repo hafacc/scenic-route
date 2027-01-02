@@ -4,9 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import cc.hafa.scenic.core.Region
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -46,24 +50,36 @@ class PagesTest {
         compose.waitForIdle()
     }
 
+    private fun row(city: Region) = compose.onNode(hasText(city.name) and hasClickAction())
+
     @Test
-    fun everyOtherRegionHasAPageAndBackReturnsToAbout() {
-        compose.setContent {
-            ScenicTheme(dark = false) { AboutScreen(app, app.regions.region("sf"), onBack = { closed++ }) }
-        }
-        compose.onNodeWithText("Bay Area data").assertExists()
-        for (city in app.regions.cities.filter { it.id != "sf" }) {
+    fun everyRegionStartsClosedAndStaysOpenUntilClosed() {
+        compose.setContent { ScenicTheme(dark = false) { AboutScreen(app, onBack = { closed++ }) } }
+        val cities = app.regions.cities
+        for (city in cities) {
             scrollTo(city.name)
-            compose.onNodeWithText(city.name).performClick()
-            compose.onNodeWithText(app.credits.regions.getValue(city.id).first().detail).assertIsDisplayed()
-            back()
-            compose.onNodeWithText("Other regions").assertIsDisplayed()
+            row(city).assert(hasStateDescription("Collapsed"))
+            compose.onNodeWithText(firstSource(city)).assertDoesNotExist()
+        }
+        for (city in cities) {
+            scrollTo(city.name)
+            row(city).performClick().assert(hasStateDescription("Expanded"))
+            scrollTo(firstSource(city))
+            compose.onNodeWithText(firstSource(city)).assertIsDisplayed()
+        }
+        for (city in cities) {
+            scrollTo(firstSource(city))
+            scrollTo(city.name)
+            row(city).performClick().assert(hasStateDescription("Collapsed"))
+            compose.onNodeWithText(firstSource(city)).assertDoesNotExist()
         }
         scrollTo("Privacy policy")
         assertEquals(0, closed)
         back()
         assertEquals(1, closed)
     }
+
+    private fun firstSource(city: Region) = app.credits.regions.getValue(city.id).first().detail
 
     @Test
     fun theThemeIsPickedInADialog() {

@@ -130,7 +130,7 @@ fun MapScreen(
                 onLocate = { screen.tapFollow(fix(), located.ask) },
                 onShare = { actions.onShare(viewLink(app, shareState(trip, model, lensState, trees.choice, screen))) },
                 onSettings = actions.onSettings,
-                onAbout = { actions.onAbout(region) },
+                onAbout = { actions.onAbout() },
             ),
             inRow = panel.sideWidth != null,
             modifier = Modifier.align(Alignment.TopEnd),
@@ -185,7 +185,7 @@ class ScreenActions(
     /** Opens Settings. */
     val onSettings: () -> Unit,
     /** Opens About for the region in view. */
-    val onAbout: (Region) -> Unit,
+    val onAbout: () -> Unit,
     /** Opens the system share sheet for a link. */
     val onShare: (String) -> Unit,
     /** Opens a scenic.hafa.cc link as if it had been tapped. */

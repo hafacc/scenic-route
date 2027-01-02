@@ -6,9 +6,10 @@
     <string name="settings">Settings</string>
     <string name="about">About</string>
     <string name="about_tagline">Nicer ways to walk the city</string>
-    <string name="about_data">%s data</string>
+    <string name="about_data">Data sources</string>
+    <string name="about_region_open">Expanded</string>
+    <string name="about_region_closed">Collapsed</string>
     <string name="about_everywhere">All regions</string>
-    <string name="about_other_regions">Other regions</string>
     <string name="about_more">More about Scenic Route</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_source">Source code</string>

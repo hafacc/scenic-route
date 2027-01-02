@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -68,34 +69,19 @@ private const val SOURCE_CODE = "https://github.com/hafacc/scenic-route"
 private const val ICON_ART_SCALE = 108f / 72f
 
 /**
- * About: what the app does in lens mode, [region]'s data sources and the ones every region shares
- * with their licenses, a page for each other region's, links to the site and the source code, and
- * the app's version. Back closes it.
+ * About: what the app does in lens mode, a row for each region that opens onto its data sources,
+ * the sources every region shares, all with their licenses, links to the site and the source code,
+ * and the app's version. Back closes it.
  */
-@Composable
-fun AboutScreen(app: ScenicApplication, region: Region?, onBack: () -> Unit) {
-    val here = region ?: app.regions.cities.first()
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    Page(stringResource(R.string.about), onBack) { aboutItems(app, here) { opened = it.id } }
-    Over(opened, nothing = null) { id ->
-        val other = id?.let(app.regions::region)
-        if (other != null) {
-            Page(other.name, onBack = { opened = null }) {
-                items(app.credits.regions[other.id].orEmpty(), key = CreditSource::label) { SourceRow(it) }
-            }
-        }
-    }
-}
-
-// A page with its title and back arrow over a scrolling list.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Page(title: String, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+fun AboutScreen(app: ScenicApplication, onBack: () -> Unit) {
+    var opened by rememberSaveable { mutableStateOf(emptyList<String>()) }
     BackPage(onBack) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(title) },
+                    title = { Text(stringResource(R.string.about)) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
@@ -103,27 +89,30 @@ private fun Page(title: String, onBack: () -> Unit, content: LazyListScope.() ->
                     },
                 )
             },
-        ) { padding -> GroupedPage(padding, content) }
+        ) { padding ->
+            GroupedPage(padding) {
+                aboutItems(app, opened) { id -> opened = if (id in opened) opened - id else opened + id }
+            }
+        }
     }
 }
 
-private fun LazyListScope.aboutItems(app: ScenicApplication, here: Region, onRegion: (Region) -> Unit) {
-    val others = app.regions.cities.filter { it.id != here.id }
+private fun LazyListScope.aboutItems(app: ScenicApplication, opened: List<String>, onRegion: (String) -> Unit) {
+    val cities = app.regions.cities
     item { Header() }
-    item { Paragraph(intro(app.regions.cities)) }
-    item { SectionTitle(stringResource(R.string.about_data, here.name)) }
-    items(app.credits.regions[here.id].orEmpty(), key = { "here ${it.label}" }) { SourceRow(it) }
+    item { Paragraph(intro(cities)) }
+    item { Heading(stringResource(R.string.about_data)) }
+    cities.forEachIndexed { index, city ->
+        val open = city.id in opened
+        item(key = city.id) { RegionRow(GroupPlace(index, cities.size), city.name, open) { onRegion(city.id) } }
+        if (open) {
+            items(app.credits.regions[city.id].orEmpty(), key = { "${city.id} ${it.label}" }) {
+                SourceRow(it, Modifier.animateItem().padding(horizontal = 16.dp))
+            }
+        }
+    }
     item { SectionTitle(stringResource(R.string.about_everywhere)) }
     items(app.credits.shared, key = { "shared ${it.label}" }) { SourceRow(it) }
-    item { Heading(stringResource(R.string.about_other_regions)) }
-    itemsIndexed(others, key = { _, other -> other.id }) { index, other ->
-        GroupRow(
-            GroupPlace(index, others.size),
-            other.name,
-            trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null) },
-            onClick = { onRegion(other) },
-        )
-    }
     item {
         Spacer(Modifier.height(24.dp))
         LinkRow(GroupPlace(0, 3), stringResource(R.string.about_more), SITE_ABOUT)
@@ -131,6 +120,19 @@ private fun LazyListScope.aboutItems(app: ScenicApplication, here: Region, onReg
         LinkRow(GroupPlace(2, 3), stringResource(R.string.about_source), SOURCE_CODE)
         Version()
     }
+}
+
+// A region's name, which opens and closes its sources under it.
+@Composable
+private fun LazyItemScope.RegionRow(place: GroupPlace, name: String, open: Boolean, onClick: () -> Unit) {
+    val state = stringResource(if (open) R.string.about_region_open else R.string.about_region_closed)
+    GroupRow(
+        place,
+        name,
+        Modifier.animateItem().semantics { stateDescription = state },
+        trailing = { Icon(painterResource(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down), null) },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -181,7 +183,7 @@ private fun SectionTitle(text: String) {
 
 // A source's label over its detail; a detail with a license file links to it.
 @Composable
-private fun SourceRow(source: CreditSource) {
+private fun SourceRow(source: CreditSource, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val url = source.licenseUrl
     ListItem(
@@ -195,9 +197,9 @@ private fun SourceRow(source: CreditSource) {
             )
         },
         modifier = if (url != null) {
-            Modifier.clickable(role = Role.Button) { context.openLink(url) }
+            modifier.clickable(role = Role.Button) { context.openLink(url) }
         } else {
-            Modifier
+            modifier
         },
     ) { Text(source.label, style = MaterialTheme.typography.bodyMedium) }
 }
