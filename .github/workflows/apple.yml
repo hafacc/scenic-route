@@ -1,0 +1,86 @@
+# Test the iPhone app. Run by build.yml when a change touches the app or what it is built from, and
+# by ios-cut.yml before it releases. GitHub cancels the job when it has no Mac free: re-run it by hand.
+name: apple
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: commit to test; the caller's own when empty
+        type: string
+        default: ""
+    outputs:
+      sha:
+        description: the commit tested
+        value: ${{ jobs.apple.outputs.sha }}
+
+permissions:
+  contents: read
+
+env:
+  # the image's default is older, and another version's swift format can want other formatting
+  XCODE: "27.3"
+
+jobs:
+  apple:
+    outputs:
+      sha: ${{ steps.checkout.outputs.commit }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      # Pointers only: nothing here reads data/, and the golden test skips without the local graphs.
+      - uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ inputs.ref }}
+          lfs: false
+      - name: select xcode
+        run: sudo xcode-select --switch "/Applications/Xcode_$XCODE.app"
+      # pinned: each xcodegen release writes the project a little differently, so an unpinned one
+      # fails the check below whenever Homebrew moves on
+      - name: install xcodegen
+        env:
+          version: 2.49.1
+          sha256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip" -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "$sha256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      # Xcode Cloud archives the committed project, so it must be what project.yml generates
+      - name: check the project matches project.yml
+        run: |
+          xcodegen generate
+          # changed or untracked files alike
+          changed=$(git status --porcelain -- Scenic.xcodeproj)
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            git diff -- Scenic.xcodeproj | head -100
+            echo "::error::Scenic.xcodeproj is out of date: run xcodegen generate in apple/ and commit it."
+            exit 1
+          fi
+      - run: swift format lint --recursive --strict App Tests UITests AppCore/Package.swift AppCore/Sources/AppCore/*.swift
+      # Only what the build leaves, not target/: the website's rendered tiles need the cache's room.
+      - uses: actions/cache@v6
+        id: core
+        with:
+          path: |
+            apple/AppCore/ScenicFFI.xcframework
+            apple/AppCore/Sources/AppCore/Generated
+          # shared/ too: the core compiles some of its files in
+          key: xcframework-dev-${{ env.XCODE }}-${{ hashFiles('crates/core/**', 'crates/ffi/**', 'shared/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'apple/scripts/build-xcframework.sh') }}
+      - name: build the rust core
+        if: steps.core.outputs.cache-hit != 'true'
+        env:
+          PROFILE: dev # builds faster, and nothing here ships
+        run: |
+          # the toolchain rust-toolchain.toml pins, then the iOS targets beside it
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          scripts/build-xcframework.sh
+      # The newest runtime: on iOS 27.0 the image's iPhone 18 Pro can hang (actions/runner-images#15609).
+      # The team's signing certificate isn't on the runner, and the tests don't need it.
+      - run: xcodebuild test -project Scenic.xcodeproj -scheme Scenic -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=latest' CODE_SIGNING_ALLOWED=NO

@@ -41,7 +41,7 @@ an xcframework, which git does not hold:
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 cd apple
 scripts/build-xcframework.sh   # PROFILE=dev builds faster; the default, release, is what ships
-xcodegen generate              # after editing project.yml; commit Scenic.xcodeproj, Xcode Cloud builds it
+xcodegen generate              # after editing project.yml; commit Scenic.xcodeproj, Xcode Cloud archives it
 swift format lint --recursive --strict App Tests UITests AppCore/Package.swift AppCore/Sources/AppCore/*.swift
 xcodebuild test -project Scenic.xcodeproj -scheme Scenic -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 ```
