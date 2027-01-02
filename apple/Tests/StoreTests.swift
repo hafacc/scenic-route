@@ -64,22 +64,22 @@ private final class Heard: ProgressListener, @unchecked Sendable {
       "https://data.example/b": (500, Data("oops".utf8)),
     ])
     #expect(
-      try transport.get(url: "https://data.example/a", timeoutMs: 3000)
+      try transport.get(url: "https://data.example/a", timeoutMs: 30000)
         == HttpReply(status: 200, body: Data("hello".utf8)))
     #expect(
-      try transport.get(url: "https://data.example/b", timeoutMs: 3000)
+      try transport.get(url: "https://data.example/b", timeoutMs: 30000)
         == HttpReply(status: 500, body: Data()))
-    #expect(try transport.get(url: "https://data.example/c", timeoutMs: 3000).status == 404)
-    #expect(StubServer.seen.map(\.timeout) == [3, 3, 3])
+    #expect(try transport.get(url: "https://data.example/c", timeoutMs: 30000).status == 404)
+    #expect(StubServer.seen.map(\.timeout) == [30, 30, 30])
   }
 
   @Test func theWaitIsTheStoresAndOnlyProtomapsHearsTheOrigin() throws {
     let tile = "https://api.protomaps.com/tiles/v4/15/9649/12315.mvt?key=k"
     let transport = stubbed([tile: (200, Data([1, 2])), "https://data.example/a": (200, Data())])
-    _ = try transport.get(url: tile, timeoutMs: 30000)
-    _ = try transport.get(url: "https://data.example/a", timeoutMs: 3000)
+    _ = try transport.get(url: tile, timeoutMs: 60000)
+    _ = try transport.get(url: "https://data.example/a", timeoutMs: 30000)
     #expect(StubServer.seen.map(\.origin) == ["https://scenic.hafa.cc", nil])
-    #expect(StubServer.seen.map(\.timeout) == [30, 3])
+    #expect(StubServer.seen.map(\.timeout) == [60, 30])
   }
 
   @Test func anOfflineTransportFailsWithoutAsking() {
@@ -158,13 +158,6 @@ private final class OneFileDeploy: Transport, @unchecked Sendable {
   ) throws -> UInt16 { 404 }
 
   func size(url: String) -> UInt64? { nil }
-}
-
-// Waits up to two seconds for work the settings run off the main thread.
-@MainActor private func eventually(_ condition: () -> Bool) async {
-  for _ in 0..<200 where !condition() {
-    try? await Task.sleep(for: .milliseconds(10))
-  }
 }
 
 @MainActor @Test func aCoverageChoiceReachesTheStoreAndTheUsageLineCountsViewedFiles() async throws

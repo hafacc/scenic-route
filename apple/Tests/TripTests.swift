@@ -233,15 +233,14 @@ private func north(of point: LatLng, meters: Double) -> LatLng {
 }
 
 @Suite @MainActor struct DebouncerTests {
-  @Test func onlyTheLastActionRunsAfterTheWait() async throws {
+  @Test func onlyTheLastActionRunsAfterTheWait() async {
     let debouncer = Debouncer(delay: .milliseconds(50))
     var ran: [Int] = []
     for value in 1...5 {
       debouncer.schedule { ran.append(value) }
-      try await Task.sleep(for: .milliseconds(10))
     }
     #expect(ran.isEmpty)
-    try await Task.sleep(for: .milliseconds(150))
+    await eventually { !ran.isEmpty }
     #expect(ran == [5])
   }
 

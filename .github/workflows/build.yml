@@ -21,6 +21,12 @@ on:
       R2_ACCOUNT_ID:
         required: false
 
+# A newer push to a pull request cancels its older run. Every other run has a group of its own, by
+# its run id, which is deploy.yml's own when that calls this.
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Which jobs a push or pull request runs: those whose folder or workflow the change touches, and
   # all of them when it touches this file. Called from deploy.yml it is skipped, and only the web
@@ -34,8 +40,7 @@ jobs:
     outputs:
       web: ${{ steps.touched.outputs.web == 'true' || steps.touched.outputs.all == 'true' }}
       android: ${{ steps.touched.outputs.android == 'true' || steps.touched.outputs.all == 'true' }}
-      # not `all`: xcode cloud can't watch .github, so it starts no build for a change to this file alone
-      apple: ${{ steps.touched.outputs.apple == 'true' }}
+      apple: ${{ steps.touched.outputs.apple == 'true' || steps.touched.outputs.all == 'true' }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'push'
@@ -49,7 +54,7 @@ jobs:
             all:
               - .github/workflows/build.yml
             web:
-              - '!{apple/**,android/**,.github/workflows/android*.yml,.github/workflows/ios-cut.yml,.github/workflows/xcode-cloud.yml}'
+              - '!{apple/**,android/**,.github/workflows/android*.yml,.github/workflows/apple.yml,.github/workflows/ios-cut.yml}'
             android:
               - android/**
               - crates/core/**
@@ -67,6 +72,7 @@ jobs:
               - Cargo.lock
               - rust-toolchain.toml
               - shared/**
+              - .github/workflows/apple.yml
 
   build:
     needs: changes
@@ -223,10 +229,7 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android.yml
 
-  xcode-cloud:
+  apple:
     needs: changes
     if: needs.changes.outputs.apple == 'true'
-    uses: ./.github/workflows/xcode-cloud.yml
-    permissions:
-      contents: read # its checkout, which only a cut asks for
-      checks: read # see xcode cloud's result
+    uses: ./.github/workflows/apple.yml

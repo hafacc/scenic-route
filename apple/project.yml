@@ -1,5 +1,5 @@
 # Xcode project spec (generate with: xcodegen generate). The generated Scenic.xcodeproj is committed,
-# since Xcode Cloud builds it as it is.
+# since Xcode Cloud archives releases from it as it is.
 #
 # One iPhone app over the AppCore Swift package, which holds the Rust core: the xcframework and
 # its Swift bindings, both built from crates/ffi by `scripts/build-xcframework.sh` (Xcode Cloud
@@ -98,7 +98,7 @@ targets:
     platform: iOS
     sources:
       - path: Tests
-      # What the tests read of shared/, since Xcode Cloud runs them on a machine without the repo.
+      # What the tests read of shared/, which Tests/SharedFiles.swift finds in their own bundle.
       - path: ../shared/basemap
         group: Shared
         type: folder
